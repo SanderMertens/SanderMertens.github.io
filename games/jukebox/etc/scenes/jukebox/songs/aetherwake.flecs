@@ -1,4 +1,5 @@
 using box.audio
+using box.audio.synth
 using box.material
 // AETHERWAKE — entirely original instrumental, 154 BPM, B minor.
 // 96 bars. All melodic hooks use SIMULTANEOUS 3- or 4-note voicings.
@@ -8,44 +9,224 @@ using box.material
 // Original synths and notes, no external samples or vocals.
 box { audio { Song { Rgb: {95, 138, 196} } } }
 assets {
-  aw_master_eq { Equalizer: {bands: [{kind: AudioEqLowCut, frequency: 27}, {kind: AudioEqPeak, frequency: 280, gain: -1.6, q: 1.1}, {kind: AudioEqHighShelf, frequency: 9000, gain: 1.0, q: 0.8}] } }
-  aw_master_glue { Compressor: {threshold: -16, ratio: 2.1, attack: 0.020, release: 0.2, knee: 4, makeup: 0.0, mix: 0.65} }
-  aw_mix { AudioBus: {output: master, volume: 0.88, kind: AudioChannelGroup, effects: [aw_master_eq, aw_master_glue]}; AudioMeter: {} }
-  aw_reverb_hp { AudioFilter: {kind: SynthHighPass, cutoff: 240} }
-  aw_echo_hp { AudioFilter: {kind: SynthHighPass, cutoff: 315} }
-  aw_hall { AudioBus: {output: aw_mix, volume: 0.37, kind: AudioChannelReturn, effects: [aw_hall, aw_reverb_hp]}; Reverb: {decay: 3.3, damping: 0.55, predelay: 0.035, size: 0.86, mix: 1} }
-  aw_delay { AudioBus: {output: aw_mix, volume: 0.34, kind: AudioChannelReturn, effects: [aw_delay, aw_echo_hp]}; Delay: {sync: 0.75, feedback: 0.34, mix: 1, ping_pong: true, damping: 4800} }
-  aw_drums { AudioBus: {output: aw_mix, volume: 0.80, kind: AudioChannelGroup}; AudioMeter: {} }
-  aw_music_lp { AudioFilter: {kind: SynthLowPass, cutoff: 14000, resonance: 0.09} }
-  aw_music { AudioBus: {output: aw_mix, volume: 0.78, kind: AudioChannelGroup, effects: [aw_music_lp]}; AudioMeter: {} }
-  aw_kick_eq { Equalizer: {bands: [{kind: AudioEqLowCut, frequency: 26}, {kind: AudioEqPeak, frequency: 61, gain: 1.2, q: 1.1}, {kind: AudioEqPeak, frequency: 260, gain: -2, q: 0.85}]} }
-  aw_sub_hp { AudioFilter: {kind: SynthHighPass, cutoff: 28} }
-  aw_mid_hp { AudioFilter: {kind: SynthHighPass, cutoff: 113} }
-  aw_mid_lp { AudioFilter: {kind: SynthLowPass, cutoff: 2600} }
-  aw_stab_hp { AudioFilter: {kind: SynthHighPass, cutoff: 190} }
-  aw_offbeat_hp { AudioFilter: {kind: SynthHighPass, cutoff: 190} }
-  aw_saw_hp { AudioFilter: {kind: SynthHighPass, cutoff: 190} }
-  aw_saw_lp { AudioFilter: {kind: SynthLowPass, cutoff: 8000} }
-  aw_choir_hp { AudioFilter: {kind: SynthHighPass, cutoff: 290} }
-  aw_pad_hp { AudioFilter: {kind: SynthHighPass, cutoff: 210} }
-  aw_chord_chorus { Chorus: {voices: 3, rate: 0.18, depth: 3.9, delay: 15, mix: 0.31, spread: 0.86} }
+  aw_master_eq {
+    Equalizer: {
+      bands: [
+        {kind: EqLowCut, frequency: 27},
+        {kind: EqPeak, frequency: 280, gain: -1.6, q: 1.1},
+        {kind: EqHighShelf, frequency: 9000, gain: 1.0, q: 0.8}
+      ]
+    }
+  }
+
+  aw_master_glue {
+    Compressor: {
+      threshold: -16,
+      ratio: 2.1,
+      attack: 0.020,
+      release: 0.2,
+      knee: 4,
+      makeup: 0.0,
+      mix: 0.65
+    }
+  }
+
+  aw_mix {
+    Bus: {output: master, volume: 0.88, kind: ChannelGroup, effects: [aw_master_eq, aw_master_glue]}
+    Meter: {}
+  }
+
+  aw_reverb_hp { box.audio.Filter: {kind: HighPass, cutoff: 240} }
+  aw_echo_hp { box.audio.Filter: {kind: HighPass, cutoff: 315} }
+  aw_hall {
+    Bus: {output: aw_mix, volume: 0.37, kind: ChannelReturn, effects: [aw_hall, aw_reverb_hp]}
+    Reverb: {decay: 3.3, damping: 0.55, predelay: 0.035, size: 0.86, mix: 1}
+  }
+
+  aw_delay {
+    Bus: {output: aw_mix, volume: 0.34, kind: ChannelReturn, effects: [aw_delay, aw_echo_hp]}
+    Delay: {sync: 0.75, feedback: 0.34, mix: 1, ping_pong: true, damping: 4800}
+  }
+
+  aw_drums { Bus: {output: aw_mix, volume: 0.80, kind: ChannelGroup}; Meter: {} }
+  aw_music_lp { box.audio.Filter: {kind: LowPass, cutoff: 14000, resonance: 0.09} }
+  aw_music {
+    Bus: {output: aw_mix, volume: 0.78, kind: ChannelGroup, effects: [aw_music_lp]}
+    Meter: {}
+  }
+
+  aw_kick_eq {
+    Equalizer: {
+      bands: [
+        {kind: EqLowCut, frequency: 26},
+        {kind: EqPeak, frequency: 61, gain: 1.2, q: 1.1},
+        {kind: EqPeak, frequency: 260, gain: -2, q: 0.85}
+      ]
+    }
+  }
+
+  aw_sub_hp { box.audio.Filter: {kind: HighPass, cutoff: 28} }
+  aw_mid_hp { box.audio.Filter: {kind: HighPass, cutoff: 113} }
+  aw_mid_lp { box.audio.Filter: {kind: LowPass, cutoff: 2600} }
+  aw_stab_hp { box.audio.Filter: {kind: HighPass, cutoff: 190} }
+  aw_offbeat_hp { box.audio.Filter: {kind: HighPass, cutoff: 190} }
+  aw_saw_hp { box.audio.Filter: {kind: HighPass, cutoff: 190} }
+  aw_saw_lp { box.audio.Filter: {kind: LowPass, cutoff: 8000} }
+  aw_choir_hp { box.audio.Filter: {kind: HighPass, cutoff: 290} }
+  aw_pad_hp { box.audio.Filter: {kind: HighPass, cutoff: 210} }
+  aw_chord_chorus {
+    Chorus: {voices: 3, rate: 0.18, depth: 3.9, delay: 15, mix: 0.31, spread: 0.86}
+  }
+
   aw_poly_chorus { Chorus: {voices: 3, rate: 0.18, depth: 3.9, delay: 15, mix: 0.31, spread: 0.86} }
 
-  prefab aw_kick_s { SynthSound: {seed: 501}; aw_low { SynthOscillator: {wave: SynthSine, frequency: 60, level: 0.8}; SynthEnvelope: {attack: 0.001, decay: 0.30, curve: 5}; SynthPitchEnvelope: {amount: 43, decay: 0.057, curve: 5} }; aw_click { SynthOscillator: {wave: SynthNoise, level: 0.16}; SynthEnvelope: {attack: 0.001, decay: 0.017} } }
-  prefab aw_snare_s { SynthSound: {seed: 502}; SynthFilter: {kind: SynthHighPass, cutoff: 590}; aw_noise { SynthOscillator: {wave: SynthNoise, color: SynthNoisePink, level: 0.50}; SynthEnvelope: {attack: 0.002, decay: 0.16, curve: 4} }; aw_body { SynthOscillator: {wave: SynthTriangle, frequency: 190, level: 0.18}; SynthEnvelope: {attack: 0.001, decay: 0.11} } }
-  prefab aw_hat_s { SynthSound: {seed: 503}; SynthOscillator: {wave: SynthNoise, level: 0.28}; SynthEnvelope: {attack: 0.001, decay: 0.07}; SynthFilter: {kind: SynthHighPass, cutoff: 6900} }
-  prefab aw_open_s { SynthSound: {seed: 504}; SynthOscillator: {wave: SynthNoise, level: 0.22}; SynthEnvelope: {attack: 0.001, decay: 0.27}; SynthFilter: {kind: SynthHighPass, cutoff: 6800} }
-  prefab aw_perc_s { SynthSound: {seed: 505}; SynthOscillator: {wave: SynthNoise, level: 0.24}; SynthEnvelope: {attack: 0.001, decay: 0.06}; SynthFilter: {kind: SynthBandPass, cutoff: 1700, resonance: 0.19} }
-  prefab aw_sub_s { SynthSound: {seed: 506}; SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.79, sub: 0.2}; SynthEnvelope: {attack: 0.005, decay: 0.16, sustain: 0.76, release: 0.07} }
-  prefab aw_growl_s { SynthSound: {seed: 507, drift: 2}; SynthEnvelope: {attack: 0.009, decay: 0.28, sustain: 0.45, release: 0.09}; SynthDrive: {drive: 0.30}; SynthFilter: {kind: SynthFormant, vowel: 2.2, resonance: 0.37}; SynthFilterEnvelope: {attack: 0.01, decay: 0.28, sustain: 0.23, vowel: -1.1}; aw_mid_saw { SynthOscillator: {wave: SynthSaw, frequency: 440, level: 0.38}; SynthUnison: {voices: 2, detune: 5.0, width: 0.45} } }
-  prefab aw_pad_s { SynthSound: {seed: 508, drift: 4, free_phase: true}; SynthEnvelope: {attack: 0.31, decay: 0.5, sustain: 0.72, release: 1.2}; SynthFilter: {kind: SynthLowPass, cutoff: 2600}; aw_pad_wave { SynthOscillator: {wave: SynthSaw, frequency: 440, level: 0.20}; SynthUnison: {voices: 3, detune: 7, width: 0.86} }; aw_pad_sine { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.17} } }
-  prefab aw_choir_s { SynthSound: {seed: 509, free_phase: true}; SynthEnvelope: {attack: 0.48, decay: 0.5, sustain: 0.70, release: 1.2}; SynthFilter: {kind: SynthLowPass, cutoff: 3600}; aw_choir_wave { SynthOscillator: {wave: SynthTriangle, frequency: 440, level: 0.25}; SynthUnison: {voices: 3, detune: 5.5, width: 0.9} } }
-  prefab aw_poly_s { SynthSound: {seed: 510, drift: 2}; SynthEnvelope: {attack: 0.008, decay: 0.16, sustain: 0.44, release: 0.20}; SynthFilter: {kind: SynthLowPass, cutoff: 6500, resonance: 0.12}; aw_poly_wave { SynthOscillator: {wave: SynthSaw, frequency: 440, level: 0.28}; SynthUnison: {voices: 5, detune: 9, width: 0.91} }; aw_poly_sine { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.09} } }
-  prefab aw_saw_s { SynthSound: {seed: 511, drift: 4}; SynthEnvelope: {attack: 0.015, decay: 0.2, sustain: 0.6, release: 0.22}; SynthDrive: {drive: 0.18}; aw_saw_wave { SynthOscillator: {wave: SynthSaw, frequency: 440, level: 0.32}; SynthUnison: {voices: 6, detune: 12.5, width: 0.93} } }
-  prefab aw_offbeat_s { SynthSound: {seed: 512, drift: 2}; SynthEnvelope: {attack: 0.008, decay: 0.19, sustain: 0.14, release: 0.1}; SynthFilter: {kind: SynthLowPass, cutoff: 3900}; aw_stab_osc { SynthOscillator: {wave: SynthSaw, frequency: 440, level: 0.29}; SynthUnison: {voices: 3, detune: 6.0, width: 0.65} } }
-  prefab aw_glass_s { SynthSound: {seed: 513}; SynthEnvelope: {attack: 0.002, decay: 1.8, sustain: 0.0, release: 0.32}; aw_glass_sin { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.44} }; aw_glass_tri { SynthOscillator: {wave: SynthTriangle, frequency: 440, level: 0.16} } }
-  prefab aw_impact_s { SynthSound: {seed: 514}; aw_boom { SynthOscillator: {wave: SynthSine, frequency: 68, level: 0.50}; SynthEnvelope: {attack: 0.001, decay: 1.1}; SynthPitchEnvelope: {amount: 21, decay: 0.12} }; aw_air { SynthOscillator: {wave: SynthNoise, level: 0.22}; SynthEnvelope: {attack: 0.002, decay: 1.1}; SynthFilter: {kind: SynthHighPass, cutoff: 1900} } }
-  prefab aw_rise_s { SynthSound: {seed: 515}; SynthOscillator: {wave: SynthNoise, color: SynthNoisePink, level: 0.26}; SynthEnvelope: {attack: 1.35, decay: 0.2, sustain: 0, release: 0.15, attack_curve: -1}; SynthFilter: {kind: SynthHighPass, cutoff: 430} }
+  prefab aw_kick_s {
+    Sound: {seed: 501}
+    aw_low {
+      Oscillator: {wave: Sine, frequency: 60, level: 0.8}
+      Envelope: {attack: 0.001, decay: 0.30, curve: 5}
+      PitchEnvelope: {amount: 43, decay: 0.057, curve: 5}
+    }
+
+    aw_click { Oscillator: {wave: Noise, level: 0.16}; Envelope: {attack: 0.001, decay: 0.017} }
+  }
+
+  prefab aw_snare_s {
+    Sound: {seed: 502}
+    Filter: {kind: HighPass, cutoff: 590}
+    aw_noise {
+      Oscillator: {wave: Noise, color: NoisePink, level: 0.50}
+      Envelope: {attack: 0.002, decay: 0.16, curve: 4}
+    }
+
+    aw_body {
+      Oscillator: {wave: Triangle, frequency: 190, level: 0.18}
+      Envelope: {attack: 0.001, decay: 0.11}
+    }
+  }
+
+  prefab aw_hat_s {
+    Sound: {seed: 503}
+    Oscillator: {wave: Noise, level: 0.28}
+    Envelope: {attack: 0.001, decay: 0.07}
+    Filter: {kind: HighPass, cutoff: 6900}
+  }
+
+  prefab aw_open_s {
+    Sound: {seed: 504}
+    Oscillator: {wave: Noise, level: 0.22}
+    Envelope: {attack: 0.001, decay: 0.27}
+    Filter: {kind: HighPass, cutoff: 6800}
+  }
+
+  prefab aw_perc_s {
+    Sound: {seed: 505}
+    Oscillator: {wave: Noise, level: 0.24}
+    Envelope: {attack: 0.001, decay: 0.06}
+    Filter: {kind: BandPass, cutoff: 1700, resonance: 0.19}
+  }
+
+  prefab aw_sub_s {
+    Sound: {seed: 506}
+    Oscillator: {wave: Sine, frequency: 440, level: 0.79, sub: 0.2}
+    Envelope: {attack: 0.005, decay: 0.16, sustain: 0.76, release: 0.07}
+  }
+
+  prefab aw_growl_s {
+    Sound: {seed: 507, drift: 2}
+    Envelope: {attack: 0.009, decay: 0.28, sustain: 0.45, release: 0.09}
+    Drive: {drive: 0.30}
+    Filter: {kind: Formant, vowel: 2.2, resonance: 0.37}
+    FilterEnvelope: {attack: 0.01, decay: 0.28, sustain: 0.23, vowel: -1.1}
+    aw_mid_saw {
+      Oscillator: {wave: Saw, frequency: 440, level: 0.38}
+      Unison: {voices: 2, detune: 5.0, width: 0.45}
+    }
+  }
+
+  prefab aw_pad_s {
+    Sound: {seed: 508, drift: 4, free_phase: true}
+    Envelope: {attack: 0.31, decay: 0.5, sustain: 0.72, release: 1.2}
+    Filter: {kind: LowPass, cutoff: 2600}
+    aw_pad_wave {
+      Oscillator: {wave: Saw, frequency: 440, level: 0.20}
+      Unison: {voices: 3, detune: 7, width: 0.86}
+    }
+
+    aw_pad_sine { Oscillator: {wave: Sine, frequency: 440, level: 0.17} }
+  }
+
+  prefab aw_choir_s {
+    Sound: {seed: 509, free_phase: true}
+    Envelope: {attack: 0.48, decay: 0.5, sustain: 0.70, release: 1.2}
+    Filter: {kind: LowPass, cutoff: 3600}
+    aw_choir_wave {
+      Oscillator: {wave: Triangle, frequency: 440, level: 0.25}
+      Unison: {voices: 3, detune: 5.5, width: 0.9}
+    }
+  }
+
+  prefab aw_poly_s {
+    Sound: {seed: 510, drift: 2}
+    Envelope: {attack: 0.008, decay: 0.16, sustain: 0.44, release: 0.20}
+    Filter: {kind: LowPass, cutoff: 6500, resonance: 0.12}
+    aw_poly_wave {
+      Oscillator: {wave: Saw, frequency: 440, level: 0.28}
+      Unison: {voices: 5, detune: 9, width: 0.91}
+    }
+
+    aw_poly_sine { Oscillator: {wave: Sine, frequency: 440, level: 0.09} }
+  }
+
+  prefab aw_saw_s {
+    Sound: {seed: 511, drift: 4}
+    Envelope: {attack: 0.015, decay: 0.2, sustain: 0.6, release: 0.22}
+    Drive: {drive: 0.18}
+    aw_saw_wave {
+      Oscillator: {wave: Saw, frequency: 440, level: 0.32}
+      Unison: {voices: 6, detune: 12.5, width: 0.93}
+    }
+  }
+
+  prefab aw_offbeat_s {
+    Sound: {seed: 512, drift: 2}
+    Envelope: {attack: 0.008, decay: 0.19, sustain: 0.14, release: 0.1}
+    Filter: {kind: LowPass, cutoff: 3900}
+    aw_stab_osc {
+      Oscillator: {wave: Saw, frequency: 440, level: 0.29}
+      Unison: {voices: 3, detune: 6.0, width: 0.65}
+    }
+  }
+
+  prefab aw_glass_s {
+    Sound: {seed: 513}
+    Envelope: {attack: 0.002, decay: 1.8, sustain: 0.0, release: 0.32}
+    aw_glass_sin { Oscillator: {wave: Sine, frequency: 440, level: 0.44} }
+    aw_glass_tri { Oscillator: {wave: Triangle, frequency: 440, level: 0.16} }
+  }
+
+  prefab aw_impact_s {
+    Sound: {seed: 514}
+    aw_boom {
+      Oscillator: {wave: Sine, frequency: 68, level: 0.50}
+      Envelope: {attack: 0.001, decay: 1.1}
+      PitchEnvelope: {amount: 21, decay: 0.12}
+    }
+
+    aw_air {
+      Oscillator: {wave: Noise, level: 0.22}
+      Envelope: {attack: 0.002, decay: 1.1}
+      Filter: {kind: HighPass, cutoff: 1900}
+    }
+  }
+
+  prefab aw_rise_s {
+    Sound: {seed: 515}
+    Oscillator: {wave: Noise, color: NoisePink, level: 0.26}
+    Envelope: {attack: 1.35, decay: 0.2, sustain: 0, release: 0.15, attack_curve: -1}
+    Filter: {kind: HighPass, cutoff: 430}
+  }
+
   aw_kick_inst { Instrument: {sound: aw_kick_s, root: 36, gate: false } }
   aw_snare_inst { Instrument: {sound: aw_snare_s, root: 36, gate: false } }
   aw_hats_inst { Instrument: {sound: aw_hat_s, root: 36, gate: false } }
@@ -62,7 +243,41 @@ assets {
   aw_impact_inst { Instrument: {sound: aw_impact_s, root: 36, gate: false } }
   aw_rise_inst { Instrument: {sound: aw_rise_s, root: 36, gate: false } }
 
-  prefab aw_lp_auto { AutomationClip: {target: aw_music_lp, component: AudioFilter, member: "cutoff", length: 384, curve: {keys: [{time: 0, value: 1700}, {time: 24, value: 2400}, {time: 32, value: 3500}, {time: 60, value: 2300}, {time: 63.8, value: 900}, {time: 64, value: 14000}, {time: 120, value: 11000}, {time: 127.8, value: 1300}, {time: 128, value: 15000}, {time: 158, value: 7000}, {time: 160, value: 1000}, {time: 176, value: 1400}, {time: 208, value: 1000}, {time: 224, value: 1800}, {time: 240, value: 5500}, {time: 255.8, value: 700}, {time: 256, value: 16000}, {time: 310, value: 14200}, {time: 319.8, value: 1100}, {time: 320, value: 15800}, {time: 352, value: 5200}, {time: 383, value: 650}, {time: 384, value: 550}]} } }
+  prefab aw_lp_auto {
+    AutomationClip: {
+      target: aw_music_lp,
+      component: box.audio.Filter,
+      member: "cutoff",
+      length: 384,
+      curve: {
+        keys: [
+          {time: 0, value: 1700},
+          {time: 24, value: 2400},
+          {time: 32, value: 3500},
+          {time: 60, value: 2300},
+          {time: 63.8, value: 900},
+          {time: 64, value: 14000},
+          {time: 120, value: 11000},
+          {time: 127.8, value: 1300},
+          {time: 128, value: 15000},
+          {time: 158, value: 7000},
+          {time: 160, value: 1000},
+          {time: 176, value: 1400},
+          {time: 208, value: 1000},
+          {time: 224, value: 1800},
+          {time: 240, value: 5500},
+          {time: 255.8, value: 700},
+          {time: 256, value: 16000},
+          {time: 310, value: 14200},
+          {time: 319.8, value: 1100},
+          {time: 320, value: 15800},
+          {time: 352, value: 5200},
+          {time: 383, value: 650},
+          {time: 384, value: 550}
+        ]
+      }
+    }
+  }
 
   prefab aw_clip_glass_keys_00 {
     NoteClip: {length: 32, notes: [
@@ -110,6 +325,7 @@ assets {
       {start: 31.4500, duration: 0.3300, pitch: 71, velocity: 0.180}
     ]}
   }
+
   prefab aw_clip_glass_keys_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.1000, duration: 0.6500, pitch: 66, velocity: 0.320},
@@ -126,6 +342,7 @@ assets {
       {start: 24.1000, duration: 0.6500, pitch: 66, velocity: 0.320}
     ]}
   }
+
   prefab aw_clip_glass_keys_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.1000, duration: 0.6500, pitch: 66, velocity: 0.320},
@@ -142,6 +359,7 @@ assets {
       {start: 24.1000, duration: 0.6500, pitch: 66, velocity: 0.320}
     ]}
   }
+
   prefab aw_clip_glass_keys_05 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 1.7500, pitch: 62, velocity: 0.370},
@@ -188,6 +406,7 @@ assets {
       {start: 31.4500, duration: 0.3300, pitch: 71, velocity: 0.180}
     ]}
   }
+
   prefab aw_clip_glass_keys_06 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 1.7500, pitch: 62, velocity: 0.370},
@@ -234,6 +453,7 @@ assets {
       {start: 31.4500, duration: 0.3300, pitch: 71, velocity: 0.180}
     ]}
   }
+
   prefab aw_clip_glass_keys_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.1000, duration: 0.6500, pitch: 66, velocity: 0.320},
@@ -250,6 +470,7 @@ assets {
       {start: 24.1000, duration: 0.6500, pitch: 66, velocity: 0.320}
     ]}
   }
+
   prefab aw_clip_glass_keys_11 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 1.7500, pitch: 62, velocity: 0.370},
@@ -299,6 +520,7 @@ assets {
       {start: 31.4500, duration: 0.3300, pitch: 71, velocity: 0.180}
     ]}
   }
+
   prefab aw_clip_warm_pad_00 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.228},
@@ -335,6 +557,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.228}
     ]}
   }
+
   prefab aw_clip_warm_pad_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.300},
@@ -371,6 +594,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.300}
     ]}
   }
+
   prefab aw_clip_warm_pad_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.399},
@@ -407,6 +631,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.399}
     ]}
   }
+
   prefab aw_clip_warm_pad_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.399},
@@ -443,6 +668,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.399}
     ]}
   }
+
   prefab aw_clip_warm_pad_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.359},
@@ -479,6 +705,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.359}
     ]}
   }
+
   prefab aw_clip_warm_pad_05 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.213},
@@ -515,6 +742,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.213}
     ]}
   }
+
   prefab aw_clip_warm_pad_06 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.213},
@@ -551,6 +779,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.213}
     ]}
   }
+
   prefab aw_clip_warm_pad_07 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.263},
@@ -583,6 +812,7 @@ assets {
       {start: 24.0200, duration: 3.7000, pitch: 66, velocity: 0.263}
     ]}
   }
+
   prefab aw_clip_warm_pad_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.430},
@@ -619,6 +849,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.430}
     ]}
   }
+
   prefab aw_clip_warm_pad_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.430},
@@ -655,6 +886,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.430}
     ]}
   }
+
   prefab aw_clip_warm_pad_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.393},
@@ -691,6 +923,7 @@ assets {
       {start: 28.0200, duration: 3.7000, pitch: 71, velocity: 0.393}
     ]}
   }
+
   prefab aw_clip_warm_pad_11 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 3.7000, pitch: 62, velocity: 0.253},
@@ -731,6 +964,7 @@ assets {
       {start: 31.0000, duration: 2.0000, pitch: 73, velocity: 0.550}
     ]}
   }
+
   prefab aw_clip_air_choir_00 {
     NoteClip: {length: 32, notes: [
       {start: 0.1200, duration: 7.3000, pitch: 78, velocity: 0.188},
@@ -747,6 +981,7 @@ assets {
       {start: 24.1200, duration: 7.3000, pitch: 78, velocity: 0.188}
     ]}
   }
+
   prefab aw_clip_air_choir_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 6.4000, pitch: 78, velocity: 0.170},
@@ -763,6 +998,7 @@ assets {
       {start: 24.0500, duration: 6.4000, pitch: 78, velocity: 0.170}
     ]}
   }
+
   prefab aw_clip_air_choir_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 6.4000, pitch: 78, velocity: 0.170},
@@ -779,6 +1015,7 @@ assets {
       {start: 24.0500, duration: 6.4000, pitch: 78, velocity: 0.170}
     ]}
   }
+
   prefab aw_clip_air_choir_05 {
     NoteClip: {length: 32, notes: [
       {start: 0.1200, duration: 7.3000, pitch: 78, velocity: 0.184},
@@ -795,6 +1032,7 @@ assets {
       {start: 24.1200, duration: 7.3000, pitch: 78, velocity: 0.184}
     ]}
   }
+
   prefab aw_clip_air_choir_06 {
     NoteClip: {length: 32, notes: [
       {start: 0.1200, duration: 7.3000, pitch: 78, velocity: 0.184},
@@ -811,6 +1049,7 @@ assets {
       {start: 24.1200, duration: 7.3000, pitch: 78, velocity: 0.184}
     ]}
   }
+
   prefab aw_clip_air_choir_07 {
     NoteClip: {length: 32, notes: [
       {start: 0.1200, duration: 7.3000, pitch: 78, velocity: 0.197},
@@ -827,6 +1066,7 @@ assets {
       {start: 24.1200, duration: 7.3000, pitch: 78, velocity: 0.197}
     ]}
   }
+
   prefab aw_clip_air_choir_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 6.4000, pitch: 78, velocity: 0.170},
@@ -843,6 +1083,7 @@ assets {
       {start: 24.0500, duration: 6.4000, pitch: 78, velocity: 0.170}
     ]}
   }
+
   prefab aw_clip_air_choir_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 6.4000, pitch: 78, velocity: 0.170},
@@ -859,6 +1100,7 @@ assets {
       {start: 24.0500, duration: 6.4000, pitch: 78, velocity: 0.170}
     ]}
   }
+
   prefab aw_clip_air_choir_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 6.4000, pitch: 78, velocity: 0.170},
@@ -875,6 +1117,7 @@ assets {
       {start: 24.0500, duration: 6.4000, pitch: 78, velocity: 0.170}
     ]}
   }
+
   prefab aw_clip_air_choir_11 {
     NoteClip: {length: 32, notes: [
       {start: 0.1200, duration: 7.3000, pitch: 78, velocity: 0.194},
@@ -891,6 +1134,7 @@ assets {
       {start: 24.1200, duration: 7.3000, pitch: 78, velocity: 0.194}
     ]}
   }
+
   prefab aw_clip_poly_hook_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.3600, pitch: 62, velocity: 0.500},
@@ -967,6 +1211,7 @@ assets {
       {start: 30.7500, duration: 0.3600, pitch: 70, velocity: 0.455}
     ]}
   }
+
   prefab aw_clip_poly_hook_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.5000, pitch: 62, velocity: 0.680},
@@ -1091,6 +1336,7 @@ assets {
       {start: 31.2500, duration: 0.5000, pitch: 70, velocity: 0.578}
     ]}
   }
+
   prefab aw_clip_poly_hook_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.5000, pitch: 62, velocity: 0.680},
@@ -1215,6 +1461,7 @@ assets {
       {start: 31.2500, duration: 0.5000, pitch: 70, velocity: 0.578}
     ]}
   }
+
   prefab aw_clip_poly_hook_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.3600, pitch: 62, velocity: 0.500},
@@ -1315,6 +1562,7 @@ assets {
       {start: 31.5000, duration: 0.2700, pitch: 64, velocity: 0.350}
     ]}
   }
+
   prefab aw_clip_poly_hook_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.5000, pitch: 62, velocity: 0.680},
@@ -1439,6 +1687,7 @@ assets {
       {start: 31.2500, duration: 0.5000, pitch: 70, velocity: 0.578}
     ]}
   }
+
   prefab aw_clip_poly_hook_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.5000, pitch: 62, velocity: 0.680},
@@ -1563,6 +1812,7 @@ assets {
       {start: 31.2500, duration: 0.5000, pitch: 70, velocity: 0.578}
     ]}
   }
+
   prefab aw_clip_poly_hook_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.3600, pitch: 62, velocity: 0.500},
@@ -1663,6 +1913,7 @@ assets {
       {start: 31.5000, duration: 0.2700, pitch: 64, velocity: 0.350}
     ]}
   }
+
   prefab aw_clip_offbeat_chords_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2300, pitch: 66, velocity: 0.320},
@@ -1739,6 +1990,7 @@ assets {
       {start: 31.0000, duration: 0.2300, pitch: 71, velocity: 0.320}
     ]}
   }
+
   prefab aw_clip_offbeat_chords_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2900, pitch: 66, velocity: 0.424},
@@ -1839,6 +2091,7 @@ assets {
       {start: 31.5000, duration: 0.2900, pitch: 70, velocity: 0.360}
     ]}
   }
+
   prefab aw_clip_offbeat_chords_07 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8000, pitch: 66, velocity: 0.200},
@@ -2035,6 +2288,7 @@ assets {
       {start: 31.7500, duration: 0.2000, pitch: 70, velocity: 0.410}
     ]}
   }
+
   prefab aw_clip_offbeat_chords_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2900, pitch: 66, velocity: 0.484},
@@ -2135,6 +2389,7 @@ assets {
       {start: 31.5000, duration: 0.2900, pitch: 70, velocity: 0.411}
     ]}
   }
+
   prefab aw_clip_sub_bass_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.5800, pitch: 35, velocity: 0.676},
@@ -2179,6 +2434,7 @@ assets {
       {start: 31.5200, duration: 0.4000, pitch: 30, velocity: 0.676}
     ]}
   }
+
   prefab aw_clip_sub_bass_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.6600, pitch: 35, velocity: 0.900},
@@ -2223,6 +2479,7 @@ assets {
       {start: 31.5200, duration: 0.3500, pitch: 30, velocity: 0.900}
     ]}
   }
+
   prefab aw_clip_sub_bass_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.6600, pitch: 35, velocity: 0.900},
@@ -2267,6 +2524,7 @@ assets {
       {start: 31.5200, duration: 0.3500, pitch: 30, velocity: 0.900}
     ]}
   }
+
   prefab aw_clip_sub_bass_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.5800, pitch: 35, velocity: 0.809},
@@ -2311,6 +2569,7 @@ assets {
       {start: 31.5200, duration: 0.4000, pitch: 30, velocity: 0.809}
     ]}
   }
+
   prefab aw_clip_sub_bass_07 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 1.3000, pitch: 35, velocity: 0.592},
@@ -2331,6 +2590,7 @@ assets {
       {start: 30.5200, duration: 1.1000, pitch: 30, velocity: 0.592}
     ]}
   }
+
   prefab aw_clip_sub_bass_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.6600, pitch: 35, velocity: 0.970},
@@ -2375,6 +2635,7 @@ assets {
       {start: 31.5200, duration: 0.3500, pitch: 30, velocity: 0.970}
     ]}
   }
+
   prefab aw_clip_sub_bass_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.6600, pitch: 35, velocity: 0.970},
@@ -2419,6 +2680,7 @@ assets {
       {start: 31.5200, duration: 0.3500, pitch: 30, velocity: 0.970}
     ]}
   }
+
   prefab aw_clip_sub_bass_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.5800, pitch: 35, velocity: 0.886},
@@ -2463,6 +2725,7 @@ assets {
       {start: 31.5200, duration: 0.4000, pitch: 30, velocity: 0.886}
     ]}
   }
+
   prefab aw_clip_sub_bass_11 {
     NoteClip: {length: 32, notes: [
       {start: 0.0200, duration: 0.9000, pitch: 35, velocity: 0.571},
@@ -2484,6 +2747,7 @@ assets {
       {start: 31.0000, duration: 1.0000, pitch: 35, velocity: 0.450}
     ]}
   }
+
   prefab aw_clip_kick_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1800, pitch: 36, velocity: 0.870},
@@ -2520,6 +2784,7 @@ assets {
       {start: 31.0000, duration: 0.1800, pitch: 36, velocity: 0.740}
     ]}
   }
+
   prefab aw_clip_kick_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1900, pitch: 36, velocity: 0.910},
@@ -2542,6 +2807,7 @@ assets {
       {start: 31.5000, duration: 0.1900, pitch: 36, velocity: 0.760}
     ]}
   }
+
   prefab aw_clip_kick_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1900, pitch: 36, velocity: 0.910},
@@ -2564,6 +2830,7 @@ assets {
       {start: 31.5000, duration: 0.1900, pitch: 36, velocity: 0.760}
     ]}
   }
+
   prefab aw_clip_kick_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1800, pitch: 36, velocity: 0.870},
@@ -2600,6 +2867,7 @@ assets {
       {start: 31.0000, duration: 0.1800, pitch: 36, velocity: 0.740}
     ]}
   }
+
   prefab aw_clip_kick_07 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1800, pitch: 36, velocity: 0.480},
@@ -2628,6 +2896,7 @@ assets {
       {start: 31.0000, duration: 0.1800, pitch: 36, velocity: 0.725}
     ]}
   }
+
   prefab aw_clip_kick_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1900, pitch: 36, velocity: 0.910},
@@ -2650,6 +2919,7 @@ assets {
       {start: 31.5000, duration: 0.1900, pitch: 36, velocity: 0.760}
     ]}
   }
+
   prefab aw_clip_kick_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1900, pitch: 36, velocity: 0.910},
@@ -2672,6 +2942,7 @@ assets {
       {start: 31.5000, duration: 0.1900, pitch: 36, velocity: 0.760}
     ]}
   }
+
   prefab aw_clip_kick_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1800, pitch: 36, velocity: 0.870},
@@ -2708,6 +2979,7 @@ assets {
       {start: 31.0000, duration: 0.1800, pitch: 36, velocity: 0.740}
     ]}
   }
+
   prefab aw_clip_kick_11 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1500, pitch: 36, velocity: 0.440},
@@ -2720,6 +2992,7 @@ assets {
       {start: 14.0000, duration: 0.1500, pitch: 36, velocity: 0.440}
     ]}
   }
+
   prefab aw_clip_snare_01 {
     NoteClip: {length: 32, notes: [
       {start: 1.0000, duration: 0.1700, pitch: 38, velocity: 0.590},
@@ -2740,6 +3013,7 @@ assets {
       {start: 31.0000, duration: 0.1700, pitch: 38, velocity: 0.590}
     ]}
   }
+
   prefab aw_clip_snare_02 {
     NoteClip: {length: 32, notes: [
       {start: 2.0000, duration: 0.1700, pitch: 38, velocity: 0.770},
@@ -2754,6 +3028,7 @@ assets {
       {start: 31.7500, duration: 0.1200, pitch: 38, velocity: 0.340}
     ]}
   }
+
   prefab aw_clip_snare_03 {
     NoteClip: {length: 32, notes: [
       {start: 2.0000, duration: 0.1700, pitch: 38, velocity: 0.770},
@@ -2768,6 +3043,7 @@ assets {
       {start: 31.7500, duration: 0.1200, pitch: 38, velocity: 0.340}
     ]}
   }
+
   prefab aw_clip_snare_04 {
     NoteClip: {length: 32, notes: [
       {start: 1.0000, duration: 0.1700, pitch: 38, velocity: 0.730},
@@ -2788,6 +3064,7 @@ assets {
       {start: 31.0000, duration: 0.1700, pitch: 38, velocity: 0.730}
     ]}
   }
+
   prefab aw_clip_snare_07 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 38, velocity: 0.210},
@@ -2856,6 +3133,7 @@ assets {
       {start: 31.7500, duration: 0.1000, pitch: 38, velocity: 0.611}
     ]}
   }
+
   prefab aw_clip_snare_08 {
     NoteClip: {length: 32, notes: [
       {start: 2.0000, duration: 0.1700, pitch: 38, velocity: 0.900},
@@ -2870,6 +3148,7 @@ assets {
       {start: 31.7500, duration: 0.1200, pitch: 38, velocity: 0.340}
     ]}
   }
+
   prefab aw_clip_snare_09 {
     NoteClip: {length: 32, notes: [
       {start: 2.0000, duration: 0.1700, pitch: 38, velocity: 0.900},
@@ -2884,6 +3163,7 @@ assets {
       {start: 31.7500, duration: 0.1200, pitch: 38, velocity: 0.340}
     ]}
   }
+
   prefab aw_clip_snare_10 {
     NoteClip: {length: 32, notes: [
       {start: 1.0000, duration: 0.1700, pitch: 38, velocity: 0.730},
@@ -2904,6 +3184,7 @@ assets {
       {start: 31.0000, duration: 0.1700, pitch: 38, velocity: 0.730}
     ]}
   }
+
   prefab aw_clip_hats_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.237},
@@ -2940,6 +3221,7 @@ assets {
       {start: 31.0240, duration: 0.1000, pitch: 42, velocity: 0.179}
     ]}
   }
+
   prefab aw_clip_hats_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.327},
@@ -3008,6 +3290,7 @@ assets {
       {start: 31.5240, duration: 0.1000, pitch: 42, velocity: 0.237}
     ]}
   }
+
   prefab aw_clip_hats_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.327},
@@ -3076,6 +3359,7 @@ assets {
       {start: 31.5240, duration: 0.1000, pitch: 42, velocity: 0.237}
     ]}
   }
+
   prefab aw_clip_hats_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.291},
@@ -3144,6 +3428,7 @@ assets {
       {start: 31.5240, duration: 0.1000, pitch: 42, velocity: 0.214}
     ]}
   }
+
   prefab aw_clip_hats_07 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.204},
@@ -3196,6 +3481,7 @@ assets {
       {start: 31.5240, duration: 0.1000, pitch: 42, velocity: 0.158}
     ]}
   }
+
   prefab aw_clip_hats_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.355},
@@ -3264,6 +3550,7 @@ assets {
       {start: 31.5240, duration: 0.1000, pitch: 42, velocity: 0.255}
     ]}
   }
+
   prefab aw_clip_hats_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.355},
@@ -3332,6 +3619,7 @@ assets {
       {start: 31.5240, duration: 0.1000, pitch: 42, velocity: 0.255}
     ]}
   }
+
   prefab aw_clip_hats_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.321},
@@ -3400,6 +3688,7 @@ assets {
       {start: 31.5240, duration: 0.1000, pitch: 42, velocity: 0.233}
     ]}
   }
+
   prefab aw_clip_hats_11 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.1000, pitch: 42, velocity: 0.195},
@@ -3428,6 +3717,7 @@ assets {
       {start: 23.0240, duration: 0.1000, pitch: 42, velocity: 0.152}
     ]}
   }
+
   prefab aw_clip_perc_01 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.162},
@@ -3440,6 +3730,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.162}
     ]}
   }
+
   prefab aw_clip_perc_02 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.252},
@@ -3452,6 +3743,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.252}
     ]}
   }
+
   prefab aw_clip_perc_03 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.252},
@@ -3464,6 +3756,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.252}
     ]}
   }
+
   prefab aw_clip_perc_04 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.216},
@@ -3476,6 +3769,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.216}
     ]}
   }
+
   prefab aw_clip_perc_07 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.129},
@@ -3488,6 +3782,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.129}
     ]}
   }
+
   prefab aw_clip_perc_08 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.280},
@@ -3500,6 +3795,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.280}
     ]}
   }
+
   prefab aw_clip_perc_09 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.280},
@@ -3512,6 +3808,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.280}
     ]}
   }
+
   prefab aw_clip_perc_10 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.246},
@@ -3524,6 +3821,7 @@ assets {
       {start: 31.2500, duration: 0.1000, pitch: 37, velocity: 0.246}
     ]}
   }
+
   prefab aw_clip_perc_11 {
     NoteClip: {length: 32, notes: [
       {start: 5.7500, duration: 0.1000, pitch: 37, velocity: 0.120},
@@ -3534,6 +3832,7 @@ assets {
       {start: 23.2500, duration: 0.1000, pitch: 37, velocity: 0.120}
     ]}
   }
+
   prefab aw_clip_saw_stack_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.6500, pitch: 66, velocity: 0.529},
@@ -3654,6 +3953,7 @@ assets {
       {start: 30.7500, duration: 0.3500, pitch: 70, velocity: 0.403}
     ]}
   }
+
   prefab aw_clip_saw_stack_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.6500, pitch: 66, velocity: 0.529},
@@ -3774,6 +4074,7 @@ assets {
       {start: 30.7500, duration: 0.3500, pitch: 70, velocity: 0.403}
     ]}
   }
+
   prefab aw_clip_saw_stack_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.6500, pitch: 66, velocity: 0.588},
@@ -3894,6 +4195,7 @@ assets {
       {start: 30.7500, duration: 0.3500, pitch: 70, velocity: 0.448}
     ]}
   }
+
   prefab aw_clip_saw_stack_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.6500, pitch: 66, velocity: 0.588},
@@ -4014,6 +4316,7 @@ assets {
       {start: 30.7500, duration: 0.3500, pitch: 70, velocity: 0.448}
     ]}
   }
+
   prefab aw_clip_growl_bass_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 0.5700, pitch: 47, velocity: 0.495},
@@ -4058,6 +4361,7 @@ assets {
       {start: 31.5500, duration: 0.3800, pitch: 42, velocity: 0.495}
     ]}
   }
+
   prefab aw_clip_growl_bass_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 0.5700, pitch: 47, velocity: 0.495},
@@ -4102,6 +4406,7 @@ assets {
       {start: 31.5500, duration: 0.3800, pitch: 42, velocity: 0.495}
     ]}
   }
+
   prefab aw_clip_growl_bass_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 0.5700, pitch: 47, velocity: 0.550},
@@ -4146,6 +4451,7 @@ assets {
       {start: 31.5500, duration: 0.3800, pitch: 42, velocity: 0.550}
     ]}
   }
+
   prefab aw_clip_growl_bass_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.0500, duration: 0.5700, pitch: 47, velocity: 0.550},
@@ -4190,6 +4496,7 @@ assets {
       {start: 31.5500, duration: 0.3800, pitch: 42, velocity: 0.550}
     ]}
   }
+
   prefab aw_clip_open_hat_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2000, pitch: 46, velocity: 0.330},
@@ -4210,6 +4517,7 @@ assets {
       {start: 30.5000, duration: 0.2000, pitch: 46, velocity: 0.330}
     ]}
   }
+
   prefab aw_clip_open_hat_03 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2000, pitch: 46, velocity: 0.330},
@@ -4230,6 +4538,7 @@ assets {
       {start: 30.5000, duration: 0.2000, pitch: 46, velocity: 0.330}
     ]}
   }
+
   prefab aw_clip_open_hat_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2000, pitch: 46, velocity: 0.390},
@@ -4250,6 +4559,7 @@ assets {
       {start: 30.5000, duration: 0.2000, pitch: 46, velocity: 0.390}
     ]}
   }
+
   prefab aw_clip_open_hat_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2000, pitch: 46, velocity: 0.390},
@@ -4270,6 +4580,7 @@ assets {
       {start: 30.5000, duration: 0.2000, pitch: 46, velocity: 0.390}
     ]}
   }
+
   prefab aw_clip_open_hat_09 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2000, pitch: 46, velocity: 0.390},
@@ -4290,6 +4601,7 @@ assets {
       {start: 30.5000, duration: 0.2000, pitch: 46, velocity: 0.390}
     ]}
   }
+
   prefab aw_clip_open_hat_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.5000, duration: 0.2000, pitch: 46, velocity: 0.390},
@@ -4310,71 +4622,85 @@ assets {
       {start: 30.5000, duration: 0.2000, pitch: 46, velocity: 0.390}
     ]}
   }
+
   prefab aw_clip_impact_01 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8500, pitch: 49, velocity: 0.490}
     ]}
   }
+
   prefab aw_clip_impact_02 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8500, pitch: 49, velocity: 0.860}
     ]}
   }
+
   prefab aw_clip_impact_04 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8500, pitch: 49, velocity: 0.490}
     ]}
   }
+
   prefab aw_clip_impact_05 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8500, pitch: 49, velocity: 0.490}
     ]}
   }
+
   prefab aw_clip_impact_08 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8500, pitch: 49, velocity: 0.860}
     ]}
   }
+
   prefab aw_clip_impact_10 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8500, pitch: 49, velocity: 0.490}
     ]}
   }
+
   prefab aw_clip_impact_11 {
     NoteClip: {length: 32, notes: [
       {start: 0.0000, duration: 0.8500, pitch: 49, velocity: 0.490}
     ]}
   }
+
   prefab aw_clip_rise_00 {
     NoteClip: {length: 32, notes: [
       {start: 28.0000, duration: 3.8500, pitch: 49, velocity: 0.450}
     ]}
   }
+
   prefab aw_clip_rise_01 {
     NoteClip: {length: 32, notes: [
       {start: 28.0000, duration: 3.8500, pitch: 49, velocity: 0.740}
     ]}
   }
+
   prefab aw_clip_rise_03 {
     NoteClip: {length: 32, notes: [
       {start: 28.0000, duration: 3.8500, pitch: 49, velocity: 0.450}
     ]}
   }
+
   prefab aw_clip_rise_06 {
     NoteClip: {length: 32, notes: [
       {start: 28.0000, duration: 3.8500, pitch: 49, velocity: 0.450}
     ]}
   }
+
   prefab aw_clip_rise_07 {
     NoteClip: {length: 32, notes: [
       {start: 28.0000, duration: 3.8500, pitch: 49, velocity: 0.740}
     ]}
   }
+
   prefab aw_clip_rise_09 {
     NoteClip: {length: 32, notes: [
       {start: 28.0000, duration: 3.8500, pitch: 49, velocity: 0.450}
     ]}
   }
+
   prefab aw_clip_rise_10 {
     NoteClip: {length: 32, notes: [
       {start: 28.0000, duration: 3.8500, pitch: 49, velocity: 0.450}
@@ -4382,9 +4708,9 @@ assets {
   }
 
   aw_kick_track {
-   Track: {instrument: aw_kick_inst}
-   AudioBus: {output: aw_drums, volume: 1.0, effects: [aw_kick_eq]}
-   AudioMeter: {}
+    Track: {instrument: aw_kick_inst}
+    Bus: {output: aw_drums, volume: 1.0, effects: [aw_kick_eq]}
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_kick_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_kick_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_kick_03, start: 96, duration: 32} }
@@ -4395,15 +4721,70 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_kick_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_kick_11, start: 352, duration: 32} }
   }
-  aw_poly_duck { Compressor: {threshold: -26, ratio: 5, attack: 0.003, release: 0.17, knee: 3, sidechain: aw_kick_track} }
-  aw_offbeat_duck { Compressor: {threshold: -26, ratio: 5, attack: 0.003, release: 0.17, knee: 3, sidechain: aw_kick_track} }
-  aw_sub_duck { Compressor: {threshold: -26, ratio: 5, attack: 0.003, release: 0.17, knee: 3, sidechain: aw_kick_track} }
-  aw_saw_duck { Compressor: {threshold: -26, ratio: 5, attack: 0.003, release: 0.17, knee: 3, sidechain: aw_kick_track} }
-  aw_growl_duck { Compressor: {threshold: -26, ratio: 5, attack: 0.003, release: 0.17, knee: 3, sidechain: aw_kick_track} }
+
+  aw_poly_duck {
+    Compressor: {
+      threshold: -26,
+      ratio: 5,
+      attack: 0.003,
+      release: 0.17,
+      knee: 3,
+      sidechain: aw_kick_track
+    }
+  }
+
+  aw_offbeat_duck {
+    Compressor: {
+      threshold: -26,
+      ratio: 5,
+      attack: 0.003,
+      release: 0.17,
+      knee: 3,
+      sidechain: aw_kick_track
+    }
+  }
+
+  aw_sub_duck {
+    Compressor: {
+      threshold: -26,
+      ratio: 5,
+      attack: 0.003,
+      release: 0.17,
+      knee: 3,
+      sidechain: aw_kick_track
+    }
+  }
+
+  aw_saw_duck {
+    Compressor: {
+      threshold: -26,
+      ratio: 5,
+      attack: 0.003,
+      release: 0.17,
+      knee: 3,
+      sidechain: aw_kick_track
+    }
+  }
+
+  aw_growl_duck {
+    Compressor: {
+      threshold: -26,
+      ratio: 5,
+      attack: 0.003,
+      release: 0.17,
+      knee: 3,
+      sidechain: aw_kick_track
+    }
+  }
+
   aw_glass_keys_track {
-   Track: {instrument: aw_glass_keys_inst}
-   AudioBus: {output: aw_music, volume: 0.46, sends: [{bus: aw_hall, level: 0.28}, {bus: aw_delay, level: 0.16}]}
-   AudioMeter: {}
+    Track: {instrument: aw_glass_keys_inst}
+    Bus: {
+      output: aw_music,
+      volume: 0.46,
+      sends: [{bus: aw_hall, level: 0.28}, {bus: aw_delay, level: 0.16}]
+    }
+    Meter: {}
     c00 { ClipPlacement: {clip: aw_clip_glass_keys_00, start: 0, duration: 32} }
     c01 { ClipPlacement: {clip: aw_clip_glass_keys_01, start: 32, duration: 32} }
     c04 { ClipPlacement: {clip: aw_clip_glass_keys_04, start: 128, duration: 32} }
@@ -4412,10 +4793,16 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_glass_keys_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_glass_keys_11, start: 352, duration: 32} }
   }
+
   aw_warm_pad_track {
-   Track: {instrument: aw_warm_pad_inst}
-   AudioBus: {output: aw_music, volume: 0.43, effects: [aw_pad_hp, aw_chord_chorus], sends: [{bus: aw_hall, level: 0.28}]}
-   AudioMeter: {}
+    Track: {instrument: aw_warm_pad_inst}
+    Bus: {
+      output: aw_music,
+      volume: 0.43,
+      effects: [aw_pad_hp, aw_chord_chorus],
+      sends: [{bus: aw_hall, level: 0.28}]
+    }
+    Meter: {}
     c00 { ClipPlacement: {clip: aw_clip_warm_pad_00, start: 0, duration: 32} }
     c01 { ClipPlacement: {clip: aw_clip_warm_pad_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_warm_pad_02, start: 64, duration: 32} }
@@ -4429,10 +4816,16 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_warm_pad_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_warm_pad_11, start: 352, duration: 32} }
   }
+
   aw_air_choir_track {
-   Track: {instrument: aw_air_choir_inst}
-   AudioBus: {output: aw_music, volume: 0.37, effects: [aw_choir_hp], sends: [{bus: aw_hall, level: 0.28}]}
-   AudioMeter: {}
+    Track: {instrument: aw_air_choir_inst}
+    Bus: {
+      output: aw_music,
+      volume: 0.37,
+      effects: [aw_choir_hp],
+      sends: [{bus: aw_hall, level: 0.28}]
+    }
+    Meter: {}
     c00 { ClipPlacement: {clip: aw_clip_air_choir_00, start: 0, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_air_choir_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_air_choir_03, start: 96, duration: 32} }
@@ -4444,10 +4837,16 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_air_choir_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_air_choir_11, start: 352, duration: 32} }
   }
+
   aw_poly_hook_track {
-   Track: {instrument: aw_poly_hook_inst}
-   AudioBus: {output: aw_music, volume: 0.78, effects: [aw_stab_hp, aw_poly_chorus, aw_poly_duck], sends: [{bus: aw_hall, level: 0.16}, {bus: aw_delay, level: 0.13}]}
-   AudioMeter: {}
+    Track: {instrument: aw_poly_hook_inst}
+    Bus: {
+      output: aw_music,
+      volume: 0.78,
+      effects: [aw_stab_hp, aw_poly_chorus, aw_poly_duck],
+      sends: [{bus: aw_hall, level: 0.16}, {bus: aw_delay, level: 0.13}]
+    }
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_poly_hook_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_poly_hook_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_poly_hook_03, start: 96, duration: 32} }
@@ -4456,19 +4855,26 @@ assets {
     c09 { ClipPlacement: {clip: aw_clip_poly_hook_09, start: 288, duration: 32} }
     c10 { ClipPlacement: {clip: aw_clip_poly_hook_10, start: 320, duration: 32} }
   }
+
   aw_offbeat_chords_track {
-   Track: {instrument: aw_offbeat_chords_inst}
-   AudioBus: {output: aw_music, volume: 0.44, effects: [aw_offbeat_hp, aw_offbeat_duck], sends: [{bus: aw_delay, level: 0.11}]}
-   AudioMeter: {}
+    Track: {instrument: aw_offbeat_chords_inst}
+    Bus: {
+      output: aw_music,
+      volume: 0.44,
+      effects: [aw_offbeat_hp, aw_offbeat_duck],
+      sends: [{bus: aw_delay, level: 0.11}]
+    }
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_offbeat_chords_01, start: 32, duration: 32} }
     c04 { ClipPlacement: {clip: aw_clip_offbeat_chords_04, start: 128, duration: 32} }
     c07 { ClipPlacement: {clip: aw_clip_offbeat_chords_07, start: 224, duration: 32} }
     c10 { ClipPlacement: {clip: aw_clip_offbeat_chords_10, start: 320, duration: 32} }
   }
+
   aw_sub_bass_track {
-   Track: {instrument: aw_sub_bass_inst}
-   AudioBus: {output: aw_mix, volume: 0.69, effects: [aw_sub_hp, aw_sub_duck]}
-   AudioMeter: {}
+    Track: {instrument: aw_sub_bass_inst}
+    Bus: {output: aw_mix, volume: 0.69, effects: [aw_sub_hp, aw_sub_duck]}
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_sub_bass_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_sub_bass_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_sub_bass_03, start: 96, duration: 32} }
@@ -4479,10 +4885,11 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_sub_bass_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_sub_bass_11, start: 352, duration: 32} }
   }
+
   aw_snare_track {
-   Track: {instrument: aw_snare_inst}
-   AudioBus: {output: aw_drums, volume: 0.7, sends: [{bus: aw_hall, level: 0.12}]}
-   AudioMeter: {}
+    Track: {instrument: aw_snare_inst}
+    Bus: {output: aw_drums, volume: 0.7, sends: [{bus: aw_hall, level: 0.12}]}
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_snare_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_snare_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_snare_03, start: 96, duration: 32} }
@@ -4492,10 +4899,11 @@ assets {
     c09 { ClipPlacement: {clip: aw_clip_snare_09, start: 288, duration: 32} }
     c10 { ClipPlacement: {clip: aw_clip_snare_10, start: 320, duration: 32} }
   }
+
   aw_hats_track {
-   Track: {instrument: aw_hats_inst}
-   AudioBus: {output: aw_drums, volume: 0.49}
-   AudioMeter: {}
+    Track: {instrument: aw_hats_inst}
+    Bus: {output: aw_drums, volume: 0.49}
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_hats_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_hats_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_hats_03, start: 96, duration: 32} }
@@ -4506,10 +4914,11 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_hats_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_hats_11, start: 352, duration: 32} }
   }
+
   aw_perc_track {
-   Track: {instrument: aw_perc_inst}
-   AudioBus: {output: aw_drums, volume: 0.43}
-   AudioMeter: {}
+    Track: {instrument: aw_perc_inst}
+    Bus: {output: aw_drums, volume: 0.43}
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_perc_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_perc_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_perc_03, start: 96, duration: 32} }
@@ -4520,28 +4929,36 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_perc_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_perc_11, start: 352, duration: 32} }
   }
+
   aw_saw_stack_track {
-   Track: {instrument: aw_saw_stack_inst}
-   AudioBus: {output: aw_music, volume: 0.57, effects: [aw_saw_hp, aw_saw_lp, aw_saw_duck], sends: [{bus: aw_hall, level: 0.12}]}
-   AudioMeter: {}
+    Track: {instrument: aw_saw_stack_inst}
+    Bus: {
+      output: aw_music,
+      volume: 0.57,
+      effects: [aw_saw_hp, aw_saw_lp, aw_saw_duck],
+      sends: [{bus: aw_hall, level: 0.12}]
+    }
+    Meter: {}
     c02 { ClipPlacement: {clip: aw_clip_saw_stack_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_saw_stack_03, start: 96, duration: 32} }
     c08 { ClipPlacement: {clip: aw_clip_saw_stack_08, start: 256, duration: 32} }
     c09 { ClipPlacement: {clip: aw_clip_saw_stack_09, start: 288, duration: 32} }
   }
+
   aw_growl_bass_track {
-   Track: {instrument: aw_growl_bass_inst}
-   AudioBus: {output: aw_mix, volume: 0.51, effects: [aw_mid_hp, aw_mid_lp, aw_growl_duck]}
-   AudioMeter: {}
+    Track: {instrument: aw_growl_bass_inst}
+    Bus: {output: aw_mix, volume: 0.51, effects: [aw_mid_hp, aw_mid_lp, aw_growl_duck]}
+    Meter: {}
     c02 { ClipPlacement: {clip: aw_clip_growl_bass_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_growl_bass_03, start: 96, duration: 32} }
     c08 { ClipPlacement: {clip: aw_clip_growl_bass_08, start: 256, duration: 32} }
     c09 { ClipPlacement: {clip: aw_clip_growl_bass_09, start: 288, duration: 32} }
   }
+
   aw_open_hat_track {
-   Track: {instrument: aw_open_hat_inst}
-   AudioBus: {output: aw_drums, volume: 0.36}
-   AudioMeter: {}
+    Track: {instrument: aw_open_hat_inst}
+    Bus: {output: aw_drums, volume: 0.36}
+    Meter: {}
     c02 { ClipPlacement: {clip: aw_clip_open_hat_02, start: 64, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_open_hat_03, start: 96, duration: 32} }
     c04 { ClipPlacement: {clip: aw_clip_open_hat_04, start: 128, duration: 32} }
@@ -4549,10 +4966,11 @@ assets {
     c09 { ClipPlacement: {clip: aw_clip_open_hat_09, start: 288, duration: 32} }
     c10 { ClipPlacement: {clip: aw_clip_open_hat_10, start: 320, duration: 32} }
   }
+
   aw_impact_track {
-   Track: {instrument: aw_impact_inst}
-   AudioBus: {output: aw_drums, volume: 0.46}
-   AudioMeter: {}
+    Track: {instrument: aw_impact_inst}
+    Bus: {output: aw_drums, volume: 0.46}
+    Meter: {}
     c01 { ClipPlacement: {clip: aw_clip_impact_01, start: 32, duration: 32} }
     c02 { ClipPlacement: {clip: aw_clip_impact_02, start: 64, duration: 32} }
     c04 { ClipPlacement: {clip: aw_clip_impact_04, start: 128, duration: 32} }
@@ -4561,10 +4979,11 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_impact_10, start: 320, duration: 32} }
     c11 { ClipPlacement: {clip: aw_clip_impact_11, start: 352, duration: 32} }
   }
+
   aw_rise_track {
-   Track: {instrument: aw_rise_inst}
-   AudioBus: {output: aw_drums, volume: 0.37}
-   AudioMeter: {}
+    Track: {instrument: aw_rise_inst}
+    Bus: {output: aw_drums, volume: 0.37}
+    Meter: {}
     c00 { ClipPlacement: {clip: aw_clip_rise_00, start: 0, duration: 32} }
     c01 { ClipPlacement: {clip: aw_clip_rise_01, start: 32, duration: 32} }
     c03 { ClipPlacement: {clip: aw_clip_rise_03, start: 96, duration: 32} }
@@ -4574,9 +4993,15 @@ assets {
     c10 { ClipPlacement: {clip: aw_clip_rise_10, start: 320, duration: 32} }
   }
 
-  aw_automation_track { Track: {}; AudioBus: {output: aw_mix}; change_filter { ClipPlacement: {clip: aw_lp_auto, start: 0} } }
-  $ { Song: {title: "Aetherwake — Original Instrumental", tempo: 154, beats_per_bar: 4, beat_unit: 4, beats: 384, loop: false,
-  lanes: [
+  aw_automation_track {
+    Track: {}
+    Bus: {output: aw_mix}
+    change_filter { ClipPlacement: {clip: aw_lp_auto, start: 0} }
+  }
+
+  $ {
+    Song: {title: "Aetherwake — Original Instrumental", tempo: 154, beats_per_bar: 4, beat_unit: 4, beats: 384, loop: false,
+      lanes: [
         {name: "Glass Keys", bus: aw_glass_keys_track},
         {name: "Warm Pad", bus: aw_warm_pad_track},
         {name: "Air Choir", bus: aw_air_choir_track},
@@ -4593,5 +5018,5 @@ assets {
         {name: "Impact", bus: aw_impact_track},
         {name: "Rise", bus: aw_rise_track},
         {name: "Automation / Arrangement Filter", bus: aw_automation_track}
-  ] } }
+      ] } }
 }

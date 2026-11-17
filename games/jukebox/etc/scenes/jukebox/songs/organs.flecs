@@ -1,122 +1,135 @@
 using box.audio
+using box.audio.synth
 using box.material
 
 box { audio { Song { Rgb: {196, 92, 112} } } }
 assets {
 
   og_church {
-    AudioBus: {output: master, kind: AudioChannelReturn, volume: 0.85 * state.reverb_level / 100, effects: [og_church]}
+    Bus: {
+      output: master,
+      kind: ChannelReturn,
+      volume: 0.85 * state.reverb_level / 100,
+      effects: [og_church]
+    }
     Reverb: {decay: 5.5, damping: 0.55, predelay: 0.05, size: 1}
   }
 
   og_club {
-    AudioBus: {output: master, kind: AudioChannelReturn, volume: 0.7 * state.reverb_level / 100, effects: [og_club]}
+    Bus: {
+      output: master,
+      kind: ChannelReturn,
+      volume: 0.7 * state.reverb_level / 100,
+      effects: [og_club]
+    }
     Reverb: {decay: 1.3, damping: 0.6, predelay: 0.015, size: 0.45}
   }
 
   og_tone {
     Equalizer: {bands: [
-      {kind: AudioEqLowCut, frequency: 24},
-      {kind: AudioEqPeak, frequency: 250, gain: -1.5, q: 0.8}
+      {kind: EqLowCut, frequency: 24},
+      {kind: EqPeak, frequency: 250, gain: -1.5, q: 0.8}
     ]}
   }
+
   og_glue { Compressor: {threshold: -14, ratio: 2, attack: 0.03, release: 0.3, knee: 8} }
   og_organs {
-    AudioBus: {output: master, volume: 0.75, effects: [og_tone, og_glue]}
-    AudioMeter: {}
+    Bus: {output: master, volume: 0.75, effects: [og_tone, og_glue]}
+    Meter: {}
   }
 
   prefab og_tonewheel_sound {
-    SynthSound: {seed: 201, free_phase: true}
-    SynthEnvelope: {attack: 0.004, decay: 0.1, sustain: 1, release: 0.04}
-    SynthFilter: {kind: SynthLowPass, cutoff: 7000}
-    sub { SynthOscillator: {wave: SynthSine, frequency: 220, level: 0.13} }
-    fifth { SynthOscillator: {wave: SynthSine, frequency: 660, level: 0.13} }
-    unison { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.13} }
-    octave { SynthOscillator: {wave: SynthSine, frequency: 880, level: 0.13} }
-    bright { SynthOscillator: {wave: SynthSine, frequency: 1760, level: 0.03} }
+    Sound: {seed: 201, free_phase: true}
+    Envelope: {attack: 0.004, decay: 0.1, sustain: 1, release: 0.04}
+    Filter: {kind: LowPass, cutoff: 7000}
+    sub { Oscillator: {wave: Sine, frequency: 220, level: 0.13} }
+    fifth { Oscillator: {wave: Sine, frequency: 660, level: 0.13} }
+    unison { Oscillator: {wave: Sine, frequency: 440, level: 0.13} }
+    octave { Oscillator: {wave: Sine, frequency: 880, level: 0.13} }
+    bright { Oscillator: {wave: Sine, frequency: 1760, level: 0.03} }
     click {
-      SynthOscillator: {wave: SynthNoise, level: 0.05}
-      SynthEnvelope: {attack: 0.001, decay: 0.012, sustain: 0, release: 0.01, curve: 3}
+      Oscillator: {wave: Noise, level: 0.05}
+      Envelope: {attack: 0.001, decay: 0.012, sustain: 0, release: 0.01, curve: 3}
     }
   }
 
   prefab og_jazz_sound {
-    SynthSound: {seed: 202, free_phase: true}
-    SynthEnvelope: {attack: 0.003, decay: 0.1, sustain: 1, release: 0.03}
-    SynthFilter: {kind: SynthLowPass, cutoff: 8000}
-    sub { SynthOscillator: {wave: SynthSine, frequency: 220, level: 0.14} }
-    fifth { SynthOscillator: {wave: SynthSine, frequency: 660, level: 0.14} }
-    unison { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.14} }
+    Sound: {seed: 202, free_phase: true}
+    Envelope: {attack: 0.003, decay: 0.1, sustain: 1, release: 0.03}
+    Filter: {kind: LowPass, cutoff: 8000}
+    sub { Oscillator: {wave: Sine, frequency: 220, level: 0.14} }
+    fifth { Oscillator: {wave: Sine, frequency: 660, level: 0.14} }
+    unison { Oscillator: {wave: Sine, frequency: 440, level: 0.14} }
     percussion {
-      SynthOscillator: {wave: SynthSine, frequency: 1320, level: 0.16}
-      SynthEnvelope: {attack: 0.001, decay: 0.45, sustain: 0, release: 0.05, curve: 3}
+      Oscillator: {wave: Sine, frequency: 1320, level: 0.16}
+      Envelope: {attack: 0.001, decay: 0.45, sustain: 0, release: 0.05, curve: 3}
     }
+
     click {
-      SynthOscillator: {wave: SynthNoise, level: 0.07}
-      SynthEnvelope: {attack: 0.001, decay: 0.01, sustain: 0, release: 0.01, curve: 3}
+      Oscillator: {wave: Noise, level: 0.07}
+      Envelope: {attack: 0.001, decay: 0.01, sustain: 0, release: 0.01, curve: 3}
     }
   }
 
   prefab og_combo_sound {
-    SynthSound: {seed: 203}
-    SynthEnvelope: {attack: 0.003, decay: 0.1, sustain: 1, release: 0.03}
-    SynthFilter: {kind: SynthLowPass, cutoff: 4200, resonance: 0.1, keytrack: 0.4}
-    SynthLfo: {wave: SynthLfoTriangle, rate: 6.4, pitch: 16}
-    reed { SynthOscillator: {wave: SynthSquare, frequency: 440, level: 0.16, pulse_width: 0.32} }
-    flute { SynthOscillator: {wave: SynthTriangle, frequency: 880, level: 0.08} }
-    buzz { SynthOscillator: {wave: SynthSaw, frequency: 1760, level: 0.025} }
+    Sound: {seed: 203}
+    Envelope: {attack: 0.003, decay: 0.1, sustain: 1, release: 0.03}
+    Filter: {kind: LowPass, cutoff: 4200, resonance: 0.1, keytrack: 0.4}
+    Lfo: {wave: LfoTriangle, rate: 6.4, pitch: 16}
+    reed { Oscillator: {wave: Square, frequency: 440, level: 0.16, pulse_width: 0.32} }
+    flute { Oscillator: {wave: Triangle, frequency: 880, level: 0.08} }
+    buzz { Oscillator: {wave: Saw, frequency: 1760, level: 0.025} }
   }
 
   prefab og_flute_sound {
-    SynthSound: {seed: 204, drift: 1.5, free_phase: true}
-    SynthEnvelope: {attack: 0.05, decay: 0.1, sustain: 1, release: 0.15, attack_curve: 1}
-    SynthFilter: {kind: SynthLowPass, cutoff: 2600, keytrack: 0.7}
-    SynthLfo: {rate: 5.6, amplitude: 0.12, pitch: 4}
-    stopped { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.3} }
-    twelfth { SynthOscillator: {wave: SynthSine, frequency: 1320, level: 0.025} }
-    open { SynthOscillator: {wave: SynthSine, frequency: 880, level: 0.1} }
-    breath { SynthOscillator: {wave: SynthNoise, color: SynthNoisePink, level: 0.012} }
+    Sound: {seed: 204, drift: 1.5, free_phase: true}
+    Envelope: {attack: 0.05, decay: 0.1, sustain: 1, release: 0.15, attack_curve: 1}
+    Filter: {kind: LowPass, cutoff: 2600, keytrack: 0.7}
+    Lfo: {rate: 5.6, amplitude: 0.12, pitch: 4}
+    stopped { Oscillator: {wave: Sine, frequency: 440, level: 0.3} }
+    twelfth { Oscillator: {wave: Sine, frequency: 1320, level: 0.025} }
+    open { Oscillator: {wave: Sine, frequency: 880, level: 0.1} }
+    breath { Oscillator: {wave: Noise, color: NoisePink, level: 0.012} }
     chiff {
-      SynthOscillator: {wave: SynthNoise, level: 0.08}
-      SynthEnvelope: {attack: 0.004, decay: 0.06, sustain: 0, release: 0.02, curve: 2}
+      Oscillator: {wave: Noise, level: 0.08}
+      Envelope: {attack: 0.004, decay: 0.06, sustain: 0, release: 0.02, curve: 2}
     }
   }
 
   prefab og_principal_sound {
-    SynthSound: {seed: 205, drift: 1.2, free_phase: true}
-    SynthEnvelope: {attack: 0.06, decay: 0.1, sustain: 1, release: 0.22, attack_curve: 1}
-    SynthFilter: {kind: SynthLowPass, cutoff: 3600, keytrack: 0.5}
-    body { SynthOscillator: {wave: SynthSaw, frequency: 440, level: 0.07} }
-    eight { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.2} }
-    four { SynthOscillator: {wave: SynthSine, frequency: 880, level: 0.11} }
-    twelfth { SynthOscillator: {wave: SynthSine, frequency: 1320, level: 0.05} }
-    two { SynthOscillator: {wave: SynthSine, frequency: 1760, level: 0.06} }
-    mixture { SynthOscillator: {wave: SynthSine, frequency: 2640, level: 0.03} }
+    Sound: {seed: 205, drift: 1.2, free_phase: true}
+    Envelope: {attack: 0.06, decay: 0.1, sustain: 1, release: 0.22, attack_curve: 1}
+    Filter: {kind: LowPass, cutoff: 3600, keytrack: 0.5}
+    body { Oscillator: {wave: Saw, frequency: 440, level: 0.07} }
+    eight { Oscillator: {wave: Sine, frequency: 440, level: 0.2} }
+    four { Oscillator: {wave: Sine, frequency: 880, level: 0.11} }
+    twelfth { Oscillator: {wave: Sine, frequency: 1320, level: 0.05} }
+    two { Oscillator: {wave: Sine, frequency: 1760, level: 0.06} }
+    mixture { Oscillator: {wave: Sine, frequency: 2640, level: 0.03} }
     chiff {
-      SynthOscillator: {wave: SynthNoise, color: SynthNoisePink, level: 0.06}
-      SynthEnvelope: {attack: 0.005, decay: 0.07, sustain: 0, release: 0.02, curve: 2}
+      Oscillator: {wave: Noise, color: NoisePink, level: 0.06}
+      Envelope: {attack: 0.005, decay: 0.07, sustain: 0, release: 0.02, curve: 2}
     }
   }
 
   prefab og_reed_sound {
-    SynthSound: {seed: 206, drift: 1, free_phase: true}
-    SynthEnvelope: {attack: 0.02, decay: 0.1, sustain: 1, release: 0.12}
-    SynthPitchEnvelope: {amount: -0.4, decay: 0.04, curve: 2}
-    SynthDrive: {drive: 0.3, asymmetry: 0.2}
-    SynthFilter: {kind: SynthLowPass, cutoff: 2400, resonance: 0.2, keytrack: 0.7}
-    SynthFilterEnvelope: {attack: 0.015, decay: 0.2, sustain: 0.6, release: 0.1, amount: 0.8}
-    tongue { SynthOscillator: {wave: SynthSaw, frequency: 440, level: 0.26} }
-    shallot { SynthOscillator: {wave: SynthSquare, frequency: 440, level: 0.06, pulse_width: 0.4} }
+    Sound: {seed: 206, drift: 1, free_phase: true}
+    Envelope: {attack: 0.02, decay: 0.1, sustain: 1, release: 0.12}
+    PitchEnvelope: {amount: -0.4, decay: 0.04, curve: 2}
+    Drive: {drive: 0.3, asymmetry: 0.2}
+    Filter: {kind: LowPass, cutoff: 2400, resonance: 0.2, keytrack: 0.7}
+    FilterEnvelope: {attack: 0.015, decay: 0.2, sustain: 0.6, release: 0.1, amount: 0.8}
+    tongue { Oscillator: {wave: Saw, frequency: 440, level: 0.26} }
+    shallot { Oscillator: {wave: Square, frequency: 440, level: 0.06, pulse_width: 0.4} }
   }
 
   prefab og_pedal_sound {
-    SynthSound: {seed: 207, drift: 1, free_phase: true}
-    SynthEnvelope: {attack: 0.07, decay: 0.1, sustain: 1, release: 0.3, attack_curve: 1}
-    subbass { SynthOscillator: {wave: SynthSine, frequency: 220, level: 0.34} }
-    octave { SynthOscillator: {wave: SynthSine, frequency: 440, level: 0.14} }
-    definition { SynthOscillator: {wave: SynthTriangle, frequency: 220, level: 0.06} }
-    choral { SynthOscillator: {wave: SynthSine, frequency: 880, level: 0.04} }
+    Sound: {seed: 207, drift: 1, free_phase: true}
+    Envelope: {attack: 0.07, decay: 0.1, sustain: 1, release: 0.3, attack_curve: 1}
+    subbass { Oscillator: {wave: Sine, frequency: 220, level: 0.34} }
+    octave { Oscillator: {wave: Sine, frequency: 440, level: 0.14} }
+    definition { Oscillator: {wave: Triangle, frequency: 220, level: 0.06} }
+    choral { Oscillator: {wave: Sine, frequency: 880, level: 0.04} }
   }
 
   og_tonewheel { Instrument: {sound: og_tonewheel_sound, velocity_curve: 1} }
@@ -541,8 +554,13 @@ assets {
   og_tonewheel_leslie { Rotary: {speed: 0, drive: 0.35, balance: 0.1} }
   og_track_tonewheel {
     Track: {instrument: og_tonewheel, humanize: {timing: 5}}
-    AudioBus: {output: og_organs, volume: 0.65, effects: [og_tonewheel_leslie], sends: [{bus: og_club, level: 0.35}]}
-    AudioMeter: {}
+    Bus: {
+      output: og_organs,
+      volume: 0.65,
+      effects: [og_tonewheel_leslie],
+      sends: [{bus: og_club, level: 0.35}]
+    }
+    Meter: {}
     og_solo { ClipPlacement: {clip: og_gospel, start: 0} }
     og_tutti { ClipPlacement: {clip: og_hymn_wheel, start: 112, gain: 0.55} }
   }
@@ -550,61 +568,82 @@ assets {
   og_jazz_leslie { Rotary: {speed: 0, drive: 0.5, balance: 0.25} }
   og_track_jazz {
     Track: {instrument: og_jazz, swing: 0.3, humanize: {timing: 6}}
-    AudioBus: {output: og_organs, volume: 1, effects: [og_jazz_leslie], sends: [{bus: og_club, level: 0.3}]}
-    AudioMeter: {}
+    Bus: {
+      output: og_organs,
+      volume: 1,
+      effects: [og_jazz_leslie],
+      sends: [{bus: og_club, level: 0.3}]
+    }
+    Meter: {}
     og_solo { ClipPlacement: {clip: og_jazz_line, start: 16} }
     og_tutti { ClipPlacement: {clip: og_hymn_stabs, start: 128, gain: 0.5} }
   }
 
   og_combo_tone {
     Equalizer: {bands: [
-      {kind: AudioEqLowCut, frequency: 120},
-      {kind: AudioEqPeak, frequency: 2200, gain: 2.5, q: 0.9}
+      {kind: EqLowCut, frequency: 120},
+      {kind: EqPeak, frequency: 2200, gain: 2.5, q: 0.9}
     ]}
   }
+
   og_track_combo {
     Track: {instrument: og_combo, humanize: {timing: 5}}
-    AudioBus: {output: og_organs, volume: 0.55, pan: 0.2, effects: [og_combo_tone], sends: [{bus: og_club, level: 0.4}]}
-    AudioMeter: {}
+    Bus: {
+      output: og_organs,
+      volume: 0.55,
+      pan: 0.2,
+      effects: [og_combo_tone],
+      sends: [{bus: og_club, level: 0.4}]
+    }
+    Meter: {}
     og_solo { ClipPlacement: {clip: og_combo_riff, start: 32} }
     og_tutti { ClipPlacement: {clip: og_hymn_combo, start: 128, gain: 0.4} }
   }
 
   og_track_flute {
     Track: {instrument: og_flute, humanize: {timing: 4}}
-    AudioBus: {output: og_organs, volume: 0.4, pan: -0.15, sends: [{bus: og_church, level: 0.55}]}
-    AudioMeter: {}
+    Bus: {output: og_organs, volume: 0.4, pan: -0.15, sends: [{bus: og_church, level: 0.55}]}
+    Meter: {}
     og_solo { ClipPlacement: {clip: og_flute_tune, start: 48} }
-    og_tutti { ClipPlacement: {clip: og_hymn_melody, start: 128, offset: 16, transpose: 12, gain: 0.6} }
+    og_tutti {
+      ClipPlacement: {clip: og_hymn_melody, start: 128, offset: 16, transpose: 12, gain: 0.6}
+    }
   }
 
   og_track_principal {
     Track: {instrument: og_principal, humanize: {timing: 4}}
-    AudioBus: {output: og_organs, volume: 0.35, sends: [{bus: og_church, level: 0.6}]}
-    AudioMeter: {}
+    Bus: {output: og_organs, volume: 0.35, sends: [{bus: og_church, level: 0.6}]}
+    Meter: {}
     og_solo { ClipPlacement: {clip: og_chorale, start: 64} }
     og_tutti { ClipPlacement: {clip: og_hymn_inner, start: 112} }
   }
 
   og_reed_tone {
     Equalizer: {bands: [
-      {kind: AudioEqLowCut, frequency: 70},
-      {kind: AudioEqPeak, frequency: 1400, gain: 2.5, q: 1},
-      {kind: AudioEqHighShelf, frequency: 6000, gain: -3}
+      {kind: EqLowCut, frequency: 70},
+      {kind: EqPeak, frequency: 1400, gain: 2.5, q: 1},
+      {kind: EqHighShelf, frequency: 6000, gain: -3}
     ]}
   }
+
   og_track_reed {
     Track: {instrument: og_reed, humanize: {timing: 4}}
-    AudioBus: {output: og_organs, volume: 0.45, pan: 0.15, effects: [og_reed_tone], sends: [{bus: og_church, level: 0.55}]}
-    AudioMeter: {}
+    Bus: {
+      output: og_organs,
+      volume: 0.45,
+      pan: 0.15,
+      effects: [og_reed_tone],
+      sends: [{bus: og_church, level: 0.55}]
+    }
+    Meter: {}
     og_solo { ClipPlacement: {clip: og_fanfare, start: 80} }
     og_tutti { ClipPlacement: {clip: og_hymn_melody, start: 112, gain: 0.8} }
   }
 
   og_track_pedal {
     Track: {instrument: og_pedal, humanize: {timing: 4}}
-    AudioBus: {output: og_organs, volume: 0.42, sends: [{bus: og_church, level: 0.4}]}
-    AudioMeter: {}
+    Bus: {output: og_organs, volume: 0.42, sends: [{bus: og_church, level: 0.4}]}
+    Meter: {}
     og_solo { ClipPlacement: {clip: og_pedal_walk, start: 96} }
     og_tutti { ClipPlacement: {clip: og_hymn_bass, start: 112} }
   }
@@ -616,6 +655,7 @@ assets {
         {127.99, 0}, {128, 1}, {144, 1}
       ]}}
   }
+
   og_automation {
     Track: {}
     og_leslie { ClipPlacement: {clip: og_leslie_switch, start: 0} }

@@ -16,9 +16,24 @@ assets {
   template StationConnector {
     prop span: f32 = 1.2
 
-    tube : StationPanel { Position: {0, 0.55, 0}; Rotation: {0, 0, 1.5708}; Cylinder: {radius: 0.42, length: span, segments: 18, smooth: true} }
-    rib_a : StationDark { Position: {-span * 0.3, 0.55, 0}; Rotation: {0, 0, 1.5708}; Cylinder: {radius: 0.47, length: 0.1, segments: 18, smooth: true} }
-    rib_b : StationDark { Position: {span * 0.3, 0.55, 0}; Rotation: {0, 0, 1.5708}; Cylinder: {radius: 0.47, length: 0.1, segments: 18, smooth: true} }
+    tube : StationPanel {
+      Position: {0, 0.55, 0}
+      Rotation: {0, 0, 1.5708}
+      Cylinder: {radius: 0.42, length: span, segments: 18, smooth: true}
+    }
+
+    rib_a : StationDark {
+      Position: {-span * 0.3, 0.55, 0}
+      Rotation: {0, 0, 1.5708}
+      Cylinder: {radius: 0.47, length: 0.1, segments: 18, smooth: true}
+    }
+
+    rib_b : StationDark {
+      Position: {span * 0.3, 0.55, 0}
+      Rotation: {0, 0, 1.5708}
+      Cylinder: {radius: 0.47, length: 0.1, segments: 18, smooth: true}
+    }
+
     light : StationCyanLight { Position: {0, 0.98, 0}; Box: {span * 0.5, 0.02, 0.1} }
     StationPipeX feed_a(length: span, radius: 0.05, clamps: 2) { Position: {0, 0.2, 0.3} }
     StationPipeX feed_b(length: span, radius: 0.05, clamps: 2) { Position: {0, 0.2, -0.3} }
@@ -49,6 +64,7 @@ assets {
     pad : StationBayFloor {
       Position: {0, 0.03, 0}
       Box: {5.6, 0.06, 5.6}
+
       if can_place && hover {
         Rgb: {110, 240, 150}
         Emissive: {strength: 1.6, color: {80, 255, 130}}
@@ -68,6 +84,7 @@ assets {
         Rgb: {150, 160, 172}
         Emissive: {strength: 0, color: {0, 0, 0}}
       }
+
       Transition: [Rgb: {duration: 0.12}, Emissive: {duration: 0.12}]
     }
 
@@ -78,14 +95,19 @@ assets {
     if east {
       StationConnector link_e(span: 2.2) { Position: {st_pitch / 2, 0, 0} }
     }
+
     if south {
-      StationConnector link_s(span: 2.2) { Position: {0, 0, st_pitch / 2}; Rotation: {0, 1.5708, 0} }
+      StationConnector link_s(span: 2.2) {
+        Position: {0, 0, st_pitch / 2}
+        Rotation: {0, 1.5708, 0}
+      }
     }
 
     unit {
       const lift = rising ? -4.5 : 0.06
       Position: {0, lift, 0}
       Transition: [Position: {duration: 1.1, timing_function: EaseOut}]
+
       if kind == K_HUB {
         StationHubBody body()
       } else if kind == K_SOLAR {
@@ -111,7 +133,7 @@ assets {
 
     welder {
       Position: {0, 0.3, 0}
-      ParticleEmitter: {
+      Emitter: {
         max: 240,
         rate: sparks ? 160 : 0,
         shape: EmitterBox, extents: {2.5, 0.05, 2.5},
@@ -119,16 +141,22 @@ assets {
         lifetime: {0.25, 0.7}, size: {0.03, 0.09}, opacity: {0.6, 1},
         acceleration: {0, -3, 0}, color: {255, 214, 140}, seed: 40 + idx
       }
-      ParticleAppearance: {blend: ParticleAdditive, stretch: 0.06}
-      ParticleCurves: {
+      Appearance: {blend: Additive, stretch: 0.06}
+      Curves: {
         opacity: {keys: [{0, 1}, {0.7, 0.8}, {1, 0}]},
         color: {keys: [{0, {255, 255, 235}}, {0.35, {255, 200, 110}}, {1, {255, 90, 40}}]}
       }
-      ParticleCollision: {height: 0.07, bounce: 0.35, friction: 0.4}
+      Collision: {height: 0.07, bounce: 0.35, friction: 0.4}
+
       if sparks {
         Rgb: {255, 196, 130}
         PointLight: {intensity: 6, range: 5}
-        ParticleLight: {intensity: 6, curve: {keys: [{0, 1}, {0.25, 0.35}, {0.5, 1.3}, {0.75, 0.6}, {1, 1}]}, period: 0.18, loop: true}
+        box.particle.Light: {
+          intensity: 6,
+          curve: {keys: [{0, 1}, {0.25, 0.35}, {0.5, 1.3}, {0.75, 0.6}, {1, 1}]},
+          period: 0.18,
+          loop: true
+        }
       }
     }
   }
@@ -166,6 +194,7 @@ assets {
     async {
       while true {
         const e = await Built
+
         if e.slot == idx {
           st_rising[idx] = true
           st_sparks[idx] = true

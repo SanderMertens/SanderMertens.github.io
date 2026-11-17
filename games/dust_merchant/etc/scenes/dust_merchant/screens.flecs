@@ -49,6 +49,7 @@ assets {
 
     Position: {x, y, 2}
     Rect: {7, 7}
+
     if lit {
       Rgb: {170, 255, 200}
       Transition: [Rgb: {duration: 0.05}]
@@ -56,8 +57,9 @@ assets {
       Rgb: {6, 26, 16}
       Transition: [Rgb: {duration: 2.4, timing_function: EaseOut}]
     }
+
     BlendMode: Additive
-    SpatialIgnore
+    Ignore
   }
 
   template NavNode {
@@ -73,6 +75,7 @@ assets {
     Rect: {196, 92}
     Rgb: {0, 0, 0}
     BlendMode: Additive
+
     if hover && !home {
       Border: {width: 1.5, color: {110, 255, 160, 255}}
     } else {
@@ -86,13 +89,25 @@ assets {
       Rgb: {0, 0, 0}
       BlendMode: Additive
       Border: {width: 2, color: {110, 255, 160, 255}}
-      SpatialIgnore
+      Ignore
     }
+
     if home {
-      core { Position: {0, 16, 1}; Circle: {5}; Rgb: NAV_INK; SpatialIgnore }
+      core { Position: {0, 16, 1}; Circle: {5}; Rgb: NAV_INK; Ignore }
     }
-    Ink words(text: dest_name(dest), size: 30, align: Center, hue: picked || hover ? NAV_INK : NAV_DIM) { Position: {0, -8, 1} }
-    Ink code(text: home ? "CURRENT" : dest_code(dest), size: 24, align: Center, hue: NAV_DIM) { Position: {0, -30, 1} }
+
+    Ink words(
+      text: dest_name(dest),
+      size: 30,
+      align: Center,
+      hue: picked || hover ? NAV_INK : NAV_DIM
+    ) {
+      Position: {0, -8, 1}
+    }
+
+    Ink code(text: home ? "CURRENT" : dest_code(dest), size: 24, align: Center, hue: NAV_DIM) {
+      Position: {0, -30, 1}
+    }
 
     async {
       while true {
@@ -120,10 +135,15 @@ assets {
       Scale: {range_k, range_k, 1}
 
       for i in 0..9 {
-        "gx_{i}" { Stroke: {x1: (i - 4) * 100, y1: -280, x2: (i - 4) * 100, y2: 280, w: 1, hue: NAV_FAINT} }
+        "gx_{i}" {
+          Stroke: {x1: (i - 4) * 100, y1: -280, x2: (i - 4) * 100, y2: 280, w: 1, hue: NAV_FAINT}
+        }
       }
+
       for i in 0..7 {
-        "gy_{i}" { Stroke: {x1: -420, y1: (i - 3) * 80, x2: 420, y2: (i - 3) * 80, w: 1, hue: NAV_FAINT} }
+        "gy_{i}" {
+          Stroke: {x1: -420, y1: (i - 3) * 80, x2: 420, y2: (i - 3) * 80, w: 1, hue: NAV_FAINT}
+        }
       }
 
       RingLine r1(r: 90, w: 1, hue: NAV_FAINT) { Position: {0, 0, 0} }
@@ -133,6 +153,7 @@ assets {
       beam {
         Rotation: {0, 0, sweep}
         Stroke main(x1: 0, y1: 0, x2: 330, y2: 0, w: 2.5, hue: {130, 255, 170})
+
         for i in 0..7 {
           "tail_{i}" {
             Rotation: {0, 0, (i + 1) * 0.045}
@@ -156,7 +177,14 @@ assets {
         route {
           const dx = dest_x(course) - dest_x(here)
           const dy = dest_y(course) - dest_y(here)
-          Stroke line(x1: dest_x(here), y1: dest_y(here) + 16, x2: dest_x(here) + dx * plot, y2: dest_y(here) + 16 + dy * plot, w: 3.5, hue: {150, 255, 190})
+          Stroke line(
+            x1: dest_x(here),
+            y1: dest_y(here) + 16,
+            x2: dest_x(here) + dx * plot,
+            y2: dest_y(here) + 16 + dy * plot,
+            w: 3.5,
+            hue: {150, 255, 190}
+          )
         }
       }
 
@@ -197,10 +225,11 @@ assets {
     prop show: bool = false
 
     Layout: {direction: Row}
-    LayoutItem: {width: {mode: Grow}}
+    Item: {width: {mode: Grow}}
+
     if show {
       Ink a(text: name, size: 30, hue: NAV_DIM)
-      grow { LayoutItem: {width: {mode: Grow}} }
+      grow { Item: {width: {mode: Grow}} }
       Ink b(text: ok ? "OK" : "FAIL", size: 30, hue: match ok { true: NAV_INK; _: {255, 120, 90} })
     }
   }
@@ -209,10 +238,15 @@ assets {
     const lines = boot_lines
 
     Layout: {direction: Column, spacing: 4, padding: {14, 14, 22, 22}}
-    LayoutItem: {width: {mode: Fixed, value: 640}, height: {mode: Fixed, value: 480}}
+    Item: {width: {mode: Fixed, value: 640}, height: {mode: Fixed, value: 480}}
 
     Ink title(text: "SYS MONITOR  BIOS 2.11", size: 34, hue: NAV_INK)
-    rule { LayoutItem: {width: {mode: Grow}, height: {mode: Fixed, value: 2}}; Rect: {1, 1}; Rgb: NAV_DIM }
+    rule {
+      Item: {width: {mode: Grow}, height: {mode: Fixed, value: 2}}
+      Rect: {1, 1}
+      Rgb: NAV_DIM
+    }
+
     SysLine l0(name: "CORE MEM 640K", show: lines > 0)
     SysLine l1(name: "BUS A  28V", show: lines > 1, ok: bus)
     SysLine l2(name: "BUS B  28V", show: lines > 2, ok: fault == false)
@@ -220,18 +254,29 @@ assets {
     SysLine l4(name: "COOLANT LOOP", show: lines > 4, ok: coolant > 0.3)
     SysLine l5(name: "FUEL CELLS", show: lines > 5)
     SysLine l6(name: "JUMP COMPUTER", show: lines > 6, ok: reactor > 0.4)
-    grow { LayoutItem: {height: {mode: Grow}} }
+    grow { Item: {height: {mode: Grow}} }
+
     if lines > 6 {
-      Ink hdr(text: "REACTOR OUTPUT {reactor * 100:.0}%", size: 30, hue: reactor > 0.9 ? NAV_INK : NAV_DIM)
+      Ink hdr(
+        text: "REACTOR OUTPUT {reactor * 100:.0}%",
+        size: 30,
+        hue: reactor > 0.9 ? NAV_INK : NAV_DIM
+      )
       track {
         Layout: {}
-        LayoutItem: {width: {mode: Grow}, height: {mode: Fixed, value: 26}}
+        Item: {width: {mode: Grow}, height: {mode: Fixed, value: 26}}
         Rect: {1, 1}
         Rgb: {0, 0, 0}
         BlendMode: Additive
         Border: {width: 2, color: {32, 104, 62, 255}}
         fill {
-          LayoutItem: {h: Left, v: Middle, x: 3, width: {mode: Fixed, value: 1 + reactor * 590}, height: {mode: Fixed, value: 18}}
+          Item: {
+            h: Left,
+            v: Middle,
+            x: 3,
+            width: {mode: Fixed, value: 1 + reactor * 590},
+            height: {mode: Fixed, value: 18}
+          }
           Rect: {1, 1}
           Rgb: NAV_INK
         }
@@ -320,9 +365,13 @@ assets {
     scope {
       Position: {0, 86, 0}
       Stroke mid(x1: -300, y1: 0, x2: 300, y2: 0, w: 1, hue: AMB_FAINT)
+
       for i in 0..7 {
-        "v_{i}" { Stroke: {x1: (i - 3) * 100, y1: -80, x2: (i - 3) * 100, y2: 80, w: 1, hue: AMB_FAINT} }
+        "v_{i}" {
+          Stroke: {x1: (i - 3) * 100, y1: -80, x2: (i - 3) * 100, y2: 80, w: 1, hue: AMB_FAINT}
+        }
       }
+
       for i in 0..49 {
         ScopeSeg "s_{i}"(i: i)
       }
@@ -332,7 +381,8 @@ assets {
       Position: {0, -112, 2}
       box_ {
         Layout: {direction: Column, spacing: 0, padding: {4, 4, 6, 6}}
-        LayoutItem: {width: {mode: Fixed, value: 600}, height: {mode: Fixed, value: 210}}
+        Item: {width: {mode: Fixed, value: 600}, height: {mode: Fixed, value: 210}}
+
         if locked {
           for i in 0..7 {
             if com_shown > i {

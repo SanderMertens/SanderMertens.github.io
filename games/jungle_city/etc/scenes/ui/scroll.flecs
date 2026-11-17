@@ -14,6 +14,7 @@ using box.material
 using box.text
 using box.transform
 using box.transition
+using box.spatial
 
 // Length of the thumb of a scroll bar on a track of length track: the visible fraction of the
 // content, at least 20 points, the whole track when everything fits
@@ -34,7 +35,7 @@ fn scroll_track(size: f64, edge: f64, other: f64) -> f64 {
 }
 
 // Behavior of a scroll view: its children are the content, shifted by the offset in the muts x
-// and y (LayoutScroll), which the input clamps to 0..LayoutContent.max_x/max_y. The content is
+// and y (Scroll), which the input clamps to 0..Content.max_x/max_y. The content is
 // clipped to the view (ClipChildren), so the part outside it is not drawn or picked.
 //
 // The wheel scrolls step points per wheel step, shift turns a vertical step horizontal. The
@@ -46,6 +47,11 @@ fn scroll_track(size: f64, edge: f64, other: f64) -> f64 {
 // end. The wheel goes to the innermost scroll view under the cursor, the first Interactive element
 // on its path. drag is the thumb held and over the thumb under the pointer: 1 vertical,
 // 2 horizontal, 0 none.
+// With overlay the bars draw over the content and are hidden until there is activity: shown is
+// set while the scroll offset changes, by any path, while the pointer is over the strip of a bar
+// the content needs (hot, 1 vertical, 2 horizontal, 0 none) or a thumb is dragged, and cleared
+// hide_delay seconds after the last of these. A press in the strip of a hidden bar is no bar
+// press, so it reaches the content under it.
 // Without focusable the view is only Interactive: it is no Tab stop and a press on it clears the
 // focus, as for a page that scrolls the widgets in it into view while Tab moves through them.
 template HeadlessScrollView {
@@ -58,6 +64,8 @@ template HeadlessScrollView {
   prop step: f32 = 40
   prop keys: bool = true
   prop focusable: bool = true
+  prop overlay: bool = false
+  prop hide_delay: f32 = 1
 
   mut x: f32 = 0
   mut y: f32 = 0
@@ -65,21 +73,59 @@ template HeadlessScrollView {
   mut grab: f32 = 0
   mut over: i32 = 0
   mut focused = false
+  mut shown = false
+  mut hot: i32 = 0
+  mut seen_x: f32 = 0
+  mut seen_y: f32 = 0
+  mut idle: f32 = 0
 
   // The body reads no component: flecs script restarts the async blocks of a template when a
-  // component it reads changes, in the body or in an async block. The blocks read LayoutBounds
-  // and LayoutContent, which only change when the layout runs, after the events of a frame.
+  // component it reads changes, in the body or in an async block. The blocks read Bounds
+  // and Content, which only change when the layout runs, after the events of a frame.
   if focusable {
     Focusable
   } else {
     Interactive
   }
+
   ClipChildren
-  LayoutScroll: {x: x, y: y, horizontal: horizontal, vertical: vertical}
+  Scroll: {x: x, y: y, horizontal: horizontal, vertical: vertical}
+
+  // The bars of an overlay view: each frame, a change of the offset since the last one, the
+  // pointer over a strip or a held thumb shows them, and idle counts the seconds of world time
+  // since; they hide once it reaches hide_delay. A change of a mut restarts no block, so the
+  // block looks every frame, which catches each path that sets x or y.
+  async {
+    if overlay {
+      seen_x = x
+      seen_y = y
+
+      while true {
+        const passed = await ui.delay(0)
+
+        if x != seen_x || y != seen_y || hot != 0 || drag != 0 {
+          seen_x = x
+          seen_y = y
+          idle = 0
+
+          if !shown {
+            shown = true
+          }
+        } else if shown {
+          idle += passed
+
+          if idle >= hide_delay {
+            shown = false
+          }
+        }
+      }
+    }
+  }
 
   async {
     while true {
       const e = await on.focus(this)
+
       if e.target == this {
         focused = true
       }
@@ -89,6 +135,7 @@ template HeadlessScrollView {
   async {
     while true {
       const e = await on.blur(this)
+
       if e.target == this {
         focused = false
       }
@@ -101,16 +148,18 @@ template HeadlessScrollView {
   async {
     while true {
       const e = await on.focus(this)
-      const placed = this.has(LayoutContent) && this.has(WorldTransform) &&
-        e.target.has(LayoutBounds) && e.target.has(WorldTransform)
+      const placed = this.has(Content) && this.has(WorldTransform) &&
+        e.target.has(layout.Bounds) && e.target.has(WorldTransform)
+
       if e.target != this && placed {
-        const b = this[LayoutBounds]
-        const content = this[LayoutContent]
-        const tb = e.target[LayoutBounds]
+        const b = this[layout.Bounds]
+        const content = this[Content]
+        const tb = e.target[layout.Bounds]
         const vm = this[WorldTransform].m.v
         const tm = e.target[WorldTransform].m.v
         const dx = tm[12] - vm[12]
         const dy = vm[13] - tm[13]
+
         if vertical {
           if dy - tb.height / 2 < -b.height / 2 {
             y = clamp(content.y + dy - tb.height / 2 + b.height / 2, 0, content.max_y)
@@ -118,6 +167,7 @@ template HeadlessScrollView {
             y = clamp(content.y + dy + tb.height / 2 - b.height / 2, 0, content.max_y)
           }
         }
+
         if horizontal {
           if dx - tb.width / 2 < -b.width / 2 {
             x = clamp(content.x + dx - tb.width / 2 + b.width / 2, 0, content.max_x)
@@ -132,12 +182,14 @@ template HeadlessScrollView {
   async {
     while true {
       const e = await on.scroll(this)
-      const content = this[LayoutContent]
+      const content = this[Content]
       const dx = e.shift ? e.delta_x + e.delta_y : e.delta_x
       const dy = e.shift ? 0 : e.delta_y
+
       if horizontal && dx != 0 {
         x = clamp(content.x - dx * step, 0, content.max_x)
       }
+
       if vertical && dy != 0 {
         y = clamp(content.y - dy * step, 0, content.max_y)
       }
@@ -148,10 +200,11 @@ template HeadlessScrollView {
   async {
     while true {
       const e = await on.press(this)
-      const b = this[LayoutBounds]
-      const content = this[LayoutContent]
-      const on_v = vertical && content.max_y > 0
-      const on_h = horizontal && content.max_x > 0
+      const b = this[layout.Bounds]
+      const content = this[Content]
+      const live = !overlay || shown
+      const on_v = live && vertical && content.max_y > 0
+      const on_h = live && horizontal && content.max_x > 0
       const vtrack = scroll_track(b.height, edge, on_h ? bar : 0)
       const htrack = scroll_track(b.width, edge, on_v ? bar : 0)
       const vthumb = scroll_thumb(vtrack, b.height, content.height)
@@ -160,6 +213,7 @@ template HeadlessScrollView {
       const hat = scroll_thumb_at(htrack, hthumb, content.x, content.max_x)
       const down = b.height / 2 - edge - e.local_y
       const right = e.local_x + b.width / 2 - edge
+
       if on_v && e.local_x >= b.width / 2 - edge - bar && down < vtrack {
         if down >= vat && down <= vat + vthumb {
           drag = 1
@@ -186,8 +240,8 @@ template HeadlessScrollView {
   async {
     while true {
       const e = await on.move(this)
-      const b = this[LayoutBounds]
-      const content = this[LayoutContent]
+      const b = this[layout.Bounds]
+      const content = this[Content]
       const on_v = vertical && content.max_y > 0
       const on_h = horizontal && content.max_x > 0
       const vtrack = scroll_track(b.height, edge, on_h ? bar : 0)
@@ -203,8 +257,18 @@ template HeadlessScrollView {
       const in_h = on_h && e.local_y <= edge + bar - b.height / 2 && right >= hat &&
         right <= hat + hthumb
       const at = in_v ? 1 : in_h ? 2 : 0
+
       if over != at {
         over = at
+      }
+
+      const strip_v = overlay && on_v && e.local_x >= b.width / 2 - edge - bar && down < vtrack
+      const strip_h = overlay && on_h && e.local_y <= edge + bar - b.height / 2 &&
+        right < htrack
+      const strip = strip_v ? 1 : strip_h ? 2 : 0
+
+      if hot != strip {
+        hot = strip
       }
     }
   }
@@ -213,14 +277,19 @@ template HeadlessScrollView {
     while true {
       await on.leave(this)
       over = 0
+
+      if hot != 0 {
+        hot = 0
+      }
     }
   }
 
   async {
     while true {
       const e = await on.drag(this)
-      const b = this[LayoutBounds]
-      const content = this[LayoutContent]
+      const b = this[layout.Bounds]
+      const content = this[Content]
+
       if drag == 1 {
         const vtrack = scroll_track(b.height, edge, horizontal && content.max_x > 0 ? bar : 0)
         const vthumb = scroll_thumb(vtrack, b.height, content.height)
@@ -245,9 +314,11 @@ template HeadlessScrollView {
   async {
     while true {
       const e = await on.key_down(this)
+
       if keys && focused {
-        const b = this[LayoutBounds]
-        const content = this[LayoutContent]
+        const b = this[layout.Bounds]
+        const content = this[Content]
+
         if vertical {
           const ty = match e.key {
             "ArrowUp": content.y - step
@@ -258,10 +329,12 @@ template HeadlessScrollView {
             "End": content.max_y
             _: content.y
           }
+
           if ty != content.y {
             y = clamp(ty, 0, content.max_y)
           }
         }
+
         if horizontal {
           const tx = match e.key {
             "ArrowLeft": content.x - step
@@ -270,6 +343,7 @@ template HeadlessScrollView {
             "End": vertical ? content.x : content.max_x
             _: content.x
           }
+
           if tx != content.x {
             x = clamp(tx, 0, content.max_x)
           }
@@ -286,6 +360,9 @@ template HeadlessScrollView {
 // the part of the focus ring of the view the bar lies over, in points from its outer side (the
 // right or the bottom): that strip takes the focus color, so the ring keeps its width along the
 // bar. The pointer shows a hand over the bar.
+// An overlay bar has no opaque track: only its thumb shows, the muted text color at partial
+// alpha, and a faint track while the pointer is over the bar (track). Its track is still there
+// for picking, at no opacity, so a press on it pages rather than reaching the content under it.
 template ScrollBar {
   prop vertical: bool = true
   prop length: f32 = 0
@@ -296,15 +373,28 @@ template ScrollBar {
   prop active: bool = false
   prop hover: bool = false
   prop ring: f32 = 0
+  prop overlay: bool = false
+  prop track: bool = false
 
-  const t = box.ui.theme[UiTheme]
-  const inset = 2
+  const t = box.ui.theme[Theme]
+  const inset = overlay ? 1 : 2
   const w = vertical ? size : length
   const h = vertical ? length : size
 
-  Rect: {w, h}
-  Rgb: t.surface
-  Border: {radius: radius}
+  if overlay {
+    rail {
+      Rect: {w, h}
+      Rgb: t.text
+      Border: {radius: radius}
+      Opacity: {track ? 0.1 : 0}
+      Transition: [Opacity: WidgetFade]
+    }
+  } else {
+    Rect: {w, h}
+    Rgb: t.surface
+    Border: {radius: radius}
+  }
+
   Cursor: {CursorPointer}
 
   if ring > 0 {
@@ -316,6 +406,7 @@ template ScrollBar {
         Position: {0, ring / 2 - h / 2, 0}
         Rect: {w, ring}
       }
+
       Rgb: t.focus
     }
   }
@@ -328,10 +419,17 @@ template ScrollBar {
       Position: {at + thumb / 2 - w / 2, 0, 0}
       Rect: {thumb - inset * 2, size - inset * 2}
     }
+
     Border: {radius: (size - inset * 2) / 2}
     Rgb: active ? t.text : t.text_muted
     Tint: {t.text.r, t.text.g, t.text.b, hover && !active ? 128 : 0}
-    Transition: [Rgb: WidgetFade, Tint: WidgetFade]
+
+    if overlay {
+      Opacity: {active ? 1 : hover || track ? 0.8 : 0.55}
+      Transition: [Rgb: WidgetFade, Tint: WidgetFade, Opacity: WidgetFade]
+    } else {
+      Transition: [Rgb: WidgetFade, Tint: WidgetFade]
+    }
   }
 }
 
@@ -339,9 +437,15 @@ template ScrollBar {
 // inside the right and bottom edges while the content does not fit; the padding leaves room for a
 // bar while it shows. width and height fix the view, 0 grows it to the space its parent gives.
 // Without frame it has no border or padding and the background of the theme, so only its content
-// and its bars show.
+// and its bars show. transparent drops the fill, so the surface behind the view shows; it still
+// takes the wheel and presses (picking uses the layout bounds of an Interactive element) and
+// clips its content to its bounds. A border has no shape to draw on then, so the border and the
+// focus ring of a transparent view are four edges in outline, an overlay like the bars.
+// With overlay the padding leaves no room for the bars, which draw over the content: they are
+// hidden until there is activity (see HeadlessScrollView), fade in while shown and fade out after.
+// A hidden bar is Ignore, so it is not picked while it fades out or after.
 //
-// The bars are in scrollbars, a clipped overlay (LayoutFloat with clip) of no size on the center
+// The bars are in scrollbars, a clipped overlay (Float with clip) of no size on the center
 // of the view: the column leaves it out of its flow and the scroll offset does not move it, yet
 // the view and the clips around it clip it, and it draws and picks over the content wherever it
 // is among the children, so content added after the bars show stays under them.
@@ -349,40 +453,79 @@ template ScrollView : HeadlessScrollView {
   prop bar: f32 = 10
   prop edge: f32 = 1
   prop frame: bool = true
+  prop transparent: bool = false
 
-  const t = box.ui.theme[UiTheme]
+  const t = box.ui.theme[Theme]
   const ring = focused && FocusStatus[FocusStatus].visible
   const pad = frame ? t.padding : 0
-  const b = this[LayoutBounds]
-  const c = this[LayoutContent]
+  const b = this[layout.Bounds]
+  const c = this[Content]
   const vbar = vertical && c.max_y > 0
   const hbar = horizontal && c.max_x > 0
   const bars = vbar || hbar
-  const pad_right = pad + (vbar ? bar : 0)
-  const pad_bottom = pad + (hbar ? bar : 0)
+  const pad_right = pad + (vbar && !overlay ? bar : 0)
+  const pad_bottom = pad + (hbar && !overlay ? bar : 0)
 
   Layout: {direction: Column, spacing: t.spacing, padding: {pad, pad_bottom, pad, pad_right}}
-  LayoutItem: {}
-  if width > 0 {
-    LayoutItem = {width: {mode: Fixed, value: width}}
-  } else {
-    LayoutItem = {width: {mode: Grow}}
-  }
-  if height > 0 {
-    LayoutItem = {height: {mode: Fixed, value: height}}
-  } else {
-    LayoutItem = {height: {mode: Grow}}
-  }
-  Rect: {1, 1}
-  Rgb: frame ? t.surface_alt : t.background
+  Item: {}
 
-  if ring {
-    Border: {
-      width: t.focus_width, radius: t.radius,
-      color: {t.focus.r, t.focus.g, t.focus.b, 255}
+  if width > 0 {
+    Item = {width: {mode: Fixed, value: width}}
+  } else {
+    Item = {width: {mode: Grow}}
+  }
+
+  if height > 0 {
+    Item = {height: {mode: Fixed, value: height}}
+  } else {
+    Item = {height: {mode: Grow}}
+  }
+
+  if !transparent {
+    Rect: {1, 1}
+    Rgb: frame ? t.surface_alt : t.background
+
+    if ring {
+      Border: {
+        width: t.focus_width, radius: t.radius,
+        color: {t.focus.r, t.focus.g, t.focus.b, 255}
+      }
+    } else if frame {
+      Border: {width: 1, radius: t.radius, color: {t.border.r, t.border.g, t.border.b, 255}}
     }
-  } else if frame {
-    Border: {width: 1, radius: t.radius, color: {t.border.r, t.border.g, t.border.b, 255}}
+  } else if ring || frame {
+    const line = ring ? t.focus_width : 1
+    const line_rgb = ring ? t.focus : t.border
+
+    outline {
+      Float: {h: Center, v: Middle, anchor_h: Center, anchor_v: Middle, clip: true}
+      Item: {width: {mode: Fixed, value: 0}, height: {mode: Fixed, value: 0}}
+      Ignore
+
+      edge_top {
+        Position: {0, b.height / 2 - line / 2, 0}
+        Rect: {b.width, line}
+        Rgb: line_rgb
+      }
+
+      edge_bottom {
+        Position: {0, line / 2 - b.height / 2, 0}
+        Rect: {b.width, line}
+        Rgb: line_rgb
+      }
+
+      edge_left {
+        Position: {line / 2 - b.width / 2, 0, 0}
+        Rect: {line, b.height}
+        Rgb: line_rgb
+      }
+
+      edge_right {
+        Position: {b.width / 2 - line / 2, 0, 0}
+        Rect: {line, b.height}
+        Rgb: line_rgb
+      }
+    }
   }
 
   if bars {
@@ -391,17 +534,27 @@ template ScrollView : HeadlessScrollView {
     const vthumb = scroll_thumb(vtrack, b.height, c.height)
     const hthumb = scroll_thumb(htrack, b.width, c.width)
     const radius = max(t.radius - edge, 0)
-    const ring_under = ring ? max(t.focus_width - edge, 0) : 0
+    const ring_under = ring && !overlay ? max(t.focus_width - edge, 0) : 0
 
     scrollbars {
-      LayoutFloat: {h: Center, v: Middle, anchor_h: Center, anchor_v: Middle, clip: true}
-      LayoutItem: {width: {mode: Fixed, value: 0}, height: {mode: Fixed, value: 0}}
+      Float: {h: Center, v: Middle, anchor_h: Center, anchor_v: Middle, clip: true}
+      Item: {width: {mode: Fixed, value: 0}, height: {mode: Fixed, value: 0}}
+
+      if overlay {
+        Opacity: {shown ? 1 : 0}
+        Transition: [Opacity: WidgetFade]
+
+        if !shown {
+          Ignore
+        }
+      }
 
       // Both tracks run the whole length of their edge and cover the corner between them
       if vbar {
         ScrollBar vscroll(
           vertical: true, length: b.height - edge * 2, thumb: vthumb, size: bar,
           radius: radius, active: drag == 1, hover: over == 1, ring: ring_under,
+          overlay: overlay, track: hot == 1,
           at: scroll_thumb_at(vtrack, vthumb, c.y, c.max_y)) {
           Position: {b.width / 2 - edge - bar / 2, 0, 0}
         }
@@ -411,6 +564,7 @@ template ScrollView : HeadlessScrollView {
         ScrollBar hscroll(
           vertical: false, length: b.width - edge * 2, thumb: hthumb, size: bar,
           radius: radius, active: drag == 2, hover: over == 2, ring: ring_under,
+          overlay: overlay, track: hot == 2,
           at: scroll_thumb_at(htrack, hthumb, c.x, c.max_x)) {
           Position: {0, edge + bar / 2 - b.height / 2, 0}
         }
@@ -456,12 +610,13 @@ template HeadlessListView : HeadlessScrollView {
   async {
     while true {
       const e = await on.move(this)
-      const b = this[LayoutBounds]
-      const content = this[LayoutContent]
+      const b = this[layout.Bounds]
+      const content = this[Content]
       const along = b.height / 2 - e.local_y + content.y - inset
       const i = floor(along / max(row, 1))
       const over_bar = content.max_y > 0 && e.local_x >= b.width / 2 - edge - bar
       const h = !disabled && !over_bar && along >= 0 && i < count ? i : -1
+
       if h != hover {
         hover = h
       }
@@ -478,11 +633,12 @@ template HeadlessListView : HeadlessScrollView {
   async {
     while true {
       const e = await on.press(this)
-      const b = this[LayoutBounds]
-      const content = this[LayoutContent]
+      const b = this[layout.Bounds]
+      const content = this[Content]
       const along = b.height / 2 - e.local_y + content.y - inset
       const i = floor(along / max(row, 1))
       const over_bar = content.max_y > 0 && e.local_x >= b.width / 2 - edge - bar
+
       if !disabled && !over_bar && along >= 0 && i < count && i != current {
         current = i
         await ui.changed(this)
@@ -493,9 +649,10 @@ template HeadlessListView : HeadlessScrollView {
   async {
     while true {
       const e = await on.key_down(this)
+
       if !disabled && count > 0 && focused {
-        const b = this[LayoutBounds]
-        const content = this[LayoutContent]
+        const b = this[layout.Bounds]
+        const content = this[Content]
         const page = max(floor(b.height / max(row, 1)) - 1, 1)
         const target = match e.key {
           "ArrowDown": current < 0 ? 0 : current + 1
@@ -507,14 +664,17 @@ template HeadlessListView : HeadlessScrollView {
           _: current
         }
         const i = clamp(target, 0, count - 1)
+
         if target != current && i != current {
           current = i
           const top = inset + i * row
+
           if top < content.y + inset {
             y = top - inset
           } else if top + row + inset > content.y + b.height {
             y = min(top + row - b.height + inset, content.max_y)
           }
+
           await ui.changed(this)
         }
       }
@@ -531,24 +691,26 @@ template ListView : HeadlessListView {
   prop bar: f32 = 10
   prop edge: f32 = 1
 
-  const t = box.ui.theme[UiTheme]
+  const t = box.ui.theme[Theme]
   const ring = focused && FocusStatus[FocusStatus].visible
   const view_h = height == 0 ? 200 : height
 
-  const b = this[LayoutBounds]
-  const c = this[LayoutContent]
+  const b = this[layout.Bounds]
+  const c = this[Content]
   const vbar = c.max_y > 0
 
   // Without a direction, so the bar keeps its Position while the rows scroll. The rows stay
   // inside the border on the left and right and left of the bar while it shows.
   Layout: {padding: {inset, inset, edge, edge + (vbar ? bar : 0)}}
+
   if width > 0 {
-    LayoutItem: {
+    Item: {
       width: {mode: Fixed, value: width}, height: {mode: Fixed, value: view_h}
     }
   } else {
-    LayoutItem: {width: {mode: Grow}, height: {mode: Fixed, value: view_h}}
+    Item: {width: {mode: Grow}, height: {mode: Fixed, value: view_h}}
   }
+
   Rect: {1, 1}
 
   const count = items.count()
@@ -568,10 +730,11 @@ template ListView : HeadlessListView {
   // The bars behind the rows show the selection and the hover without touching the rows. They
   // stay while hidden, so a press on one never deletes the entity it went to.
   selected_row {
-    LayoutItem: {
+    Item: {
       h: Left, v: Top, y: -max(current, 0) * row,
       width: {mode: Grow}, height: {mode: Fixed, value: row}
     }
+
     if current >= 0 {
       Rect: {1, 1}
       Rgb: t.selection
@@ -579,10 +742,11 @@ template ListView : HeadlessListView {
   }
 
   hover_row {
-    LayoutItem: {
+    Item: {
       h: Left, v: Top, y: -max(hover, 0) * row,
       width: {mode: Grow}, height: {mode: Fixed, value: row}
     }
+
     if hover >= 0 && hover != current {
       Rect: {1, 1}
       Rgb: t.hover
@@ -591,12 +755,12 @@ template ListView : HeadlessListView {
 
   rows {
     Layout: {direction: Column}
-    LayoutItem: {h: Left, v: Top, width: {mode: Grow}}
+    Item: {h: Left, v: Top, width: {mode: Grow}}
 
     for i in 0..count {
       "row_{i}" {
         Layout: {direction: Row, padding: {0, 0, t.padding, t.padding}, v: Middle}
-        LayoutItem: {width: {mode: Grow}, height: {mode: Fixed, value: row}}
+        Item: {width: {mode: Grow}, height: {mode: Fixed, value: row}}
 
         caption {
           Text: {value: items[i], size: t.font_size}
@@ -607,8 +771,8 @@ template ListView : HeadlessListView {
   }
 
   // The bar sits edge points inside the right, top and bottom edges, clear of the border. It is
-  // in scrollbars, which has no LayoutItem, so it does not scroll, and no size or Layout, so the
-  // layout does not measure the bar into the content: a child without a LayoutItem needs twice
+  // in scrollbars, which has no Item, so it does not scroll, and no size or Layout, so the
+  // layout does not measure the bar into the content: a child without an Item needs twice
   // its distance from the center, which would widen the list by the padding of the rows.
   if vbar {
     scrollbars {

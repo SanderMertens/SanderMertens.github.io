@@ -1,6 +1,7 @@
 using flecs.script
 using flecs.script.math
 using box.audio
+using box.audio.synth
 using box.input
 using box.material
 using state
@@ -15,15 +16,15 @@ state {
 
 assets {
   prefab jb_crash {
-    AudioOutput: {bus: sfx}
-    SynthSound: {seed: 43, level_variance: 0.05}
-    SynthEnvelope: {attack: 0.001, decay: 2.2, curve: 5}
-    SynthFilter: {kind: SynthHighPass, cutoff: 2600, resonance: 0.1}
-    wash { SynthOscillator: {wave: SynthNoise, level: 0.45} }
+    Output: {bus: sfx}
+    Sound: {seed: 43, level_variance: 0.05}
+    Envelope: {attack: 0.001, decay: 2.2, curve: 5}
+    Filter: {kind: HighPass, cutoff: 2600, resonance: 0.1}
+    wash { Oscillator: {wave: Noise, level: 0.45} }
     bell {
-      SynthOscillator: {frequency: 3170, level: 0.08, feedback: 0.9}
-      SynthEnvelope: {attack: 0.001, decay: 1.2, curve: 5}
-      shimmer { SynthOscillator: {frequency: 4470, modulation: SynthRing, index: 1} }
+      Oscillator: {frequency: 3170, level: 0.08, feedback: 0.9}
+      Envelope: {attack: 0.001, decay: 1.2, curve: 5}
+      shimmer { Oscillator: {frequency: 4470, modulation: Ring, index: 1} }
     }
   }
 }
@@ -31,14 +32,14 @@ assets {
 box {
   audio {
     master {
-      AudioMeter: {}
+      Meter: {}
     }
   }
 }
 
 $ {
-  AudioSettings: {master_volume: volume_level / 100}
-  AudioSong: {file: "etc/scenes/jukebox/songs/{SONGS[song].file}.flecs"}
+  Settings: {master_volume: volume_level / 100}
+  SongFile: {file: "etc/scenes/jukebox/songs/{SONGS[song].file}.flecs"}
   Transport = {playing: playing}
 }
 
@@ -61,23 +62,26 @@ async {
     const t = Transport[Transport]
     const s = Song[Song]
     const se: entity = Song
-    const status = AudioSongStatus[AudioSongStatus]
+    const status = SongStatus[SongStatus]
     const b = t.position
     beat = b
     song_beats = max(s.beats, 1)
 
     const ready = status.state == SongReady
+
     if loaded != ready {
       loaded = ready
     }
 
     const shows = playing && ready && se.has(Rgb)
+
     if lit != shows {
       lit = shows
     }
 
     if shows {
       const c = se[Rgb]
+
       if color.r != c.r || color.g != c.g || color.b != c.b {
         color = c
       }
@@ -85,7 +89,7 @@ async {
       color = IDLE
     }
 
-    const mm = box.audio.master[AudioMeter]
+    const mm = box.audio.master[Meter]
     master_level[0] = clamp((20 * log10(max(mm.rms_left, 0.00001)) + 48) / 48, 0, 1)
     master_level[1] = clamp((20 * log10(max(mm.rms_right, 0.00001)) + 48) / 48, 0, 1)
     glow = clamp((20 * log10(max(max(mm.peak_left, mm.peak_right), 0.00001)) + 30) / 30, 0, 1)

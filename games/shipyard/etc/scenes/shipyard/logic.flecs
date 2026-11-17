@@ -5,34 +5,53 @@ using state
 
 state {
   actions {
-    Deck1 { Action: {description: "Work on deck 1, or on the core spine of a liner"}; Binding: {key: Num1} }
-    Deck2 { Action: {description: "Work on deck 2, or on the port spine of a liner"}; Binding: {key: Num2} }
-    Deck3 { Action: {description: "Work on deck 3, or on the starboard spine of a liner"}; Binding: {key: Num3} }
-    Deck4 { Action: {description: "Work on deck 4, or on the dorsal spine of a liner"}; Binding: {key: Num4} }
-    Deck5 { Action: {description: "Work on deck 5, or on the ventral spine of a liner"}; Binding: {key: Num5} }
+    Deck1 {
+      Action: {description: "Work on deck 1, or on the core spine of a liner"}
+      Binding: {key: Num1}
+    }
+
+    Deck2 {
+      Action: {description: "Work on deck 2, or on the port spine of a liner"}
+      Binding: {key: Num2}
+    }
+
+    Deck3 {
+      Action: {description: "Work on deck 3, or on the starboard spine of a liner"}
+      Binding: {key: Num3}
+    }
+
+    Deck4 {
+      Action: {description: "Work on deck 4, or on the dorsal spine of a liner"}
+      Binding: {key: Num4}
+    }
+
+    Deck5 {
+      Action: {description: "Work on deck 5, or on the ventral spine of a liner"}
+      Binding: {key: Num5}
+    }
+
     Deck6 { Action: {description: "Work on deck 6"}; Binding: {key: Num6} }
     Remove { Action: {description: "Pick the remove tool"}; Binding: {key: X} }
     Cancel { Action: {description: "Put the tool away"}; Binding: {key: Escape} }
-    DeckUp { Action: {description: "Work on the deck above, or on the next spine of a liner"}; Binding: {key: PageUp} }
-    DeckDown { Action: {description: "Work on the deck below, or on the previous spine of a liner"}; Binding: {key: PageDown} }
+    DeckUp {
+      Action: {description: "Work on the deck above, or on the next spine of a liner"}
+      Binding: {key: PageUp}
+    }
+
+    DeckDown {
+      Action: {description: "Work on the deck below, or on the previous spine of a liner"}
+      Binding: {key: PageDown}
+    }
   }
 
-  fn load(design: i32) {
-    mut g: i32[1080] = {}
-    mut order: i32[1080] = {}
-    mut top: i32 = 0
-    for i in 0..PLAN_CELLS {
-      const k = design == OP_FRIGATE ? frigate_plan[i] : design == OP_SCOUT ? scout_plan[i] : design == OP_MINER ? miner_plan[i] : 0
-      if k != 0 {
-        const py = (i - i % PLAN_LAYER) / PLAN_LAYER
-        g[cell_at(i % PLAN_X + PLAN_OX, py, ((i - i % PLAN_X) / PLAN_X) % PLAN_Z + PLAN_OZ)] = k
-        top = max(top, py)
-      }
-    }
-    grid = g
+  fn load(op: i32) {
+    const order: RigGrid = {}
+    const none: RigPlan = {}
+    const plan: RigPlan = op == OP_FRIGATE ? frigate_plan : op == OP_SCOUT ? scout_plan : op == OP_MINER ? miner_plan : none
+    grid = plan_kinds(plan)
     placed = order
     stamp = 0
-    deck = top
+    deck = plan_top(plan)
     validate()
   }
 
@@ -42,6 +61,7 @@ state {
       tool = 0
       hover = -1
       lhover = -1
+
       if big && !lloaded {
         lloaded = true
         load_liner(OP_PASSENGER)
@@ -88,6 +108,7 @@ async {
     const e = await Click
     const i = e.cell
     const k = grid[i]
+
     if tool > 0 && tool != T_REMOVE {
       if k != tool {
         const built = tool
@@ -110,6 +131,7 @@ async {
     const e = await SlotClick
     const i = e.slot
     const k = lgrid[i]
+
     if tool > 0 && tool != T_REMOVE {
       if k != tool {
         const built = tool
@@ -129,6 +151,7 @@ async {
   while true {
     const e = await Request
     const op = e.op
+
     if (op > 0 && op <= T_REMOVE) || (op >= L_BASE && op < L_END) {
       tool = tool == op ? 0 : op
     } else if op == OP_CANCEL {

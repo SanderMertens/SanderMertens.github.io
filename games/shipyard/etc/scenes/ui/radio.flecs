@@ -26,10 +26,10 @@ template RadioGroup {
   mut first: entity = 0   // First enabled button, the Tab stop while none is checked
   mut pending: entity = 0 // Button the arrow keys move the focus to, checked when focused
 
-  const t = box.ui.theme[UiTheme]
+  const t = box.ui.theme[Theme]
 
   Layout: {direction: Column, spacing: t.spacing / 2}
-  LayoutItem: {width: {min: width, max: width}}
+  Item: {width: {min: width, max: width}}
 
   if disabled {
     Opacity: {t.disabled_opacity}
@@ -63,6 +63,7 @@ template HeadlessRadioButton : parent RadioGroup {
   if !off {
     Interactive
     Cursor: {CursorPointer}
+
     if checked || focused || pending == this || (current == "" && first == this) {
       Focusable
     }
@@ -96,10 +97,13 @@ template HeadlessRadioButton : parent RadioGroup {
   async {
     while true {
       const e = await on.focus(this)
+
       if e.target == this {
         focused = true
+
         if pending == this {
           pending = none
+
           if current != label {
             current = label
             await ui.changed(this.parent())
@@ -112,6 +116,7 @@ template HeadlessRadioButton : parent RadioGroup {
   async {
     while true {
       const e = await on.blur(this)
+
       if e.target == this {
         focused = false
         down = false
@@ -122,6 +127,7 @@ template HeadlessRadioButton : parent RadioGroup {
   async {
     while true {
       const e = await on.key_down(this)
+
       if e.key == " " && !e.repeat {
         down = true
       }
@@ -131,8 +137,10 @@ template HeadlessRadioButton : parent RadioGroup {
         "ArrowUp", "ArrowLeft": -1
         _: 0
       }
+
       if !off && step != 0 {
         const next = ui.sibling(this, step, Interactive)
+
         if next != this {
           pending = next
           await focus(next)
@@ -144,6 +152,7 @@ template HeadlessRadioButton : parent RadioGroup {
   async {
     while true {
       const e = await on.key_up(this)
+
       if e.key == " " {
         down = false
       }
@@ -153,8 +162,10 @@ template HeadlessRadioButton : parent RadioGroup {
   async {
     while true {
       const e = await on.activate(this)
+
       if ui.activation(e) == this {
         down = false
+
         if !off && current != label {
           current = label
           pending = none
@@ -168,18 +179,18 @@ template HeadlessRadioButton : parent RadioGroup {
 
 // A radio button: a round indicator with a dot when checked and a label to its right
 template RadioButton : HeadlessRadioButton {
-  const t = box.ui.theme[UiTheme]
+  const t = box.ui.theme[Theme]
   const ring = focused && FocusStatus[FocusStatus].visible
   const checked = current == label
   const size = 16
   const edge = ring ? t.focus : checked ? t.accent : t.border
 
   Layout: {direction: Row, spacing: t.spacing, v: Middle}
-  LayoutItem: {height: {mode: Fixed, value: t.control_height}}
+  Item: {height: {mode: Fixed, value: t.control_height}}
 
   indicator {
     Layout: {}
-    LayoutItem: {width: {mode: Fixed, value: size}, height: {mode: Fixed, value: size}}
+    Item: {width: {mode: Fixed, value: size}, height: {mode: Fixed, value: size}}
     Rect: {1, 1}
     Rgb: down ? t.pressed : hover ? t.hover : t.surface_alt
     Transition: [Rgb: WidgetFade]
@@ -190,7 +201,7 @@ template RadioButton : HeadlessRadioButton {
 
     if checked {
       dot {
-        LayoutItem: {
+        Item: {
           h: Center, v: Middle,
           width: {mode: Fixed, value: 8}, height: {mode: Fixed, value: 8}
         }

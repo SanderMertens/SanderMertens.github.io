@@ -14,6 +14,7 @@ state {
   fn refresh_ready() {
     for i in 0..CELLS {
       const r = kind[i] == K_HOUSE && !abandoned[i] && level[i] < max_level(K_HOUSE) && keep_level > level[i] && points[i] >= protect_need(level[i])
+
       if ready[i] != r {
         ready[i] = r
       }
@@ -29,6 +30,7 @@ state {
     for i in 0..CELLS {
       const x = i % GRID
       const z = (i - x) / GRID
+
       if (x == 0 || z == 0 || x == GRID - 1 || z == GRID - 1) && !barrier(kind[i]) {
         seen[i] = true
         queue[tail] = i
@@ -40,21 +42,25 @@ state {
       const c = queue[head]
       head += 1
       const x = c % GRID
+
       if x > 0 && !seen[c - 1] && !barrier(kind[c - 1]) {
         seen[c - 1] = true
         queue[tail] = c - 1
         tail += 1
       }
+
       if x < GRID - 1 && !seen[c + 1] && !barrier(kind[c + 1]) {
         seen[c + 1] = true
         queue[tail] = c + 1
         tail += 1
       }
+
       if c >= GRID && !seen[c - GRID] && !barrier(kind[c - GRID]) {
         seen[c - GRID] = true
         queue[tail] = c - GRID
         tail += 1
       }
+
       if c < CELLS - GRID && !seen[c + GRID] && !barrier(kind[c + GRID]) {
         seen[c + GRID] = true
         queue[tail] = c + GRID
@@ -74,31 +80,39 @@ state {
     mut keep: i32 = -1
     mut keep_lvl: i32 = 0
     mut smith: i32 = -1
+
     for i in 0..CELLS {
       const k = kind[i]
       const lvl = level[i]
       const part = k == K_FARM && farm_origin[i] != i
       const in_court = !seen[i] && !barrier(k)
+
       if inside[i] != in_court {
         inside[i] = in_court
       }
+
       if in_court {
         court += 1
       }
+
       if k != K_EMPTY {
         count += 1
       }
+
       if k == K_KEEP {
         keep = i
       }
+
       if k == K_SMITH {
         smith = i
       }
+
       if !abandoned[i] && !part {
         p += prestige_of(k, lvl, in_court)
         g += gold_of(k, lvl, in_court)
         eat += food_need(k, lvl)
         people += folk_of(k, lvl)
+
         if k == K_KEEP {
           keep_lvl = lvl
         } else if k == K_QUARRY {
@@ -131,8 +145,10 @@ state {
       const x = i % GRID
       const z = (i - x) / GRID
       mut fits = x >= 1 && z >= 1 && x + 2 < GRID && z + 2 < GRID
+
       if fits {
         const o = i - GRID - 1
+
         for dz in 0..FARM_SIZE {
           for dx in 0..FARM_SIZE {
             if kind[o + dz * GRID + dx] != K_EMPTY {
@@ -141,15 +157,18 @@ state {
           }
         }
       }
+
       if fits4[i] != fits {
         fits4[i] = fits
       }
     }
 
     const r = rank_of(p)
+
     if r > rank {
       emit RankUp(rank: r)
     }
+
     rank = r
   }
 
@@ -158,6 +177,7 @@ state {
     level[i] = 0
     abandoned[i] = false
     points[i] = 0
+
     if selected == i {
       selected = -1
     }
@@ -171,19 +191,24 @@ state {
     mut r: bool[196] = {}
     mut d: bool[196] = {}
     mut f: i32[196] = {}
+
     for i in 0..CELLS {
       const x = i % GRID
       const z = (i - x) / GRID
       const d2 = (x - 10) * (x - 10) + (z - 3) * (z - 3)
+
       if d2 + hash(i * 5 + 13) * 2.5 < 3.2 {
         d[i] = true
       }
+
       const edge = x < 1 || z < 1 || x > GRID - 2 || z > GRID - 2
+
       if edge && !d[i] && hash(i * 3 + 7) < 0.22 {
         k[i] = K_TREE
         l[i] = 1
       }
     }
+
     deposit = d
     facing = f
     level = l
@@ -213,24 +238,29 @@ state {
 
   fn raid_one() {
     mut exposed: i32 = 0
+
     for i in 0..CELLS {
       if kind[i] == K_HOUSE && !inside[i] && !abandoned[i] {
         exposed += 1
       }
     }
+
     if exposed > 0 {
       const pick = floor(hash(raids * 7 + 3) * exposed)
       raids += 1
       mut n: i32 = 0
       mut target: i32 = -1
+
       for i in 0..CELLS {
         if kind[i] == K_HOUSE && !inside[i] && !abandoned[i] {
           if n == pick {
             target = i
           }
+
           n += 1
         }
       }
+
       if target >= 0 {
         const loot = floor(min(gold, raid_loot(level[target])))
         gold -= loot
@@ -240,6 +270,7 @@ state {
         const played = box.audio.play_at(SfxRaze, {cell_x(target), 0.4, cell_z(target)}, 0.7)
         const fx = box.particle.burst_at(RubbleBurst, {cell_x(target), 0.4, cell_z(target)}, 0.6)
         const dust = box.particle.burst_at(DustBurst, {cell_x(target), 0.2, cell_z(target)}, 1)
+
         if loot > 0 {
           emit Toast(text: "Bandits raided the {piece_name(K_HOUSE, level[target])} outside the walls and stole {loot:.0} gold. Walls keep them out.")
         } else {
@@ -253,6 +284,7 @@ state {
     const i = kind[c] == K_FARM ? farm_origin[c] : c
     const k = kind[i]
     const lvl = level[i]
+
     if k == K_EMPTY {
       const played = box.audio.play(SfxDeny, 0.6)
     } else {
@@ -262,23 +294,27 @@ state {
         gold += refund_gold(k, lvl)
         stone += refund_stone(k, lvl)
       }
+
       if k == K_SMITH && researching {
         const lost = study_name(research_track, research_track == R_MINING ? mining : research)
         researching = false
         research_left = 0
         emit Toast(text: "The forge is gone, and with it the research of {lost}.")
       }
+
       if k == K_FARM {
         for dz in 0..FARM_SIZE {
           for dx in 0..FARM_SIZE {
             clear_cell(i + dz * GRID + dx)
           }
         }
+
         const fx = box.particle.burst_at(DustBurst, {cell_x(i) + 3, 0.2, cell_z(i) + 3}, 1)
       } else {
         clear_cell(i)
         const fx = box.particle.burst_at(RubbleBurst, {cell_x(i), 0.2, cell_z(i)}, 1)
       }
+
       recompute()
       const played = box.audio.play_at(SfxRaze, {cell_x(i), 0.2, cell_z(i)}, 0.9)
     }
@@ -287,29 +323,37 @@ state {
   fn abandon_one() {
     mut best: i32 = -1
     mut best_score: i32 = 999
+
     for i in 0..CELLS {
       const k = kind[i]
+
       if !abandoned[i] && food_need(k, level[i]) > 0 {
         const score = hunger_rank(k, level[i]) * 2 + inside[i] ? 1 : 0
+
         if score < best_score {
           best = i
           best_score = score
         }
       }
     }
+
     if best >= 0 {
       const k = kind[best]
       const lvl = level[best]
       abandoned[best] = true
       points[best] = 0
+
       if k == K_SMITH && researching {
         researching = false
         research_left = 0
       }
+
       recompute()
       const played = box.audio.play_at(SfxRaze, {cell_x(best), 0.2, cell_z(best)}, 0.5)
       const fx = box.particle.burst_at(DustBurst, {cell_x(best), 0.2, cell_z(best)}, 0.7)
-      emit Toast(text: "Hungry folk left the {piece_name(k, lvl)}. Demolish the ruin and build more farms.")
+      emit Toast(
+        text: "Hungry folk left the {piece_name(k, lvl)}. Demolish the ruin and build more farms."
+      )
     }
   }
 }
@@ -317,7 +361,9 @@ state {
 async {
   new_realm()
   await delay(1.0)
-  emit Toast(text: "Welcome, my liege. Build farms to feed your folk, then cottages, walls and a keep.")
+  emit Toast(
+    text: "Welcome, my liege. Build farms to feed your folk, then cottages, walls and a keep."
+  )
 }
 
 async {
@@ -332,11 +378,13 @@ async {
 async {
   while true {
     const e = await PickTool
+
     if tool == e.t {
       tool = 0
     } else {
       tool = e.t
     }
+
     const played = box.audio.play(SfxClick, 0.7)
   }
 }
@@ -352,11 +400,13 @@ state {
     } else if k != K_EMPTY {
       if !painting {
         const pick = k == K_FARM ? farm_origin[i] : i
+
         if selected == pick {
           selected = -1
         } else {
           selected = pick
         }
+
         const played = box.audio.play(SfxClick, 0.6)
       }
     } else if t == 0 {
@@ -364,6 +414,7 @@ state {
     } else {
       const g = cost_gold(t, 1)
       const s = cost_stone(t, 1)
+
       if t == K_KEEP && keep_cell >= 0 {
         const played = box.audio.play(SfxDeny, 0.6)
         emit Toast(text: "Your realm has a keep already. Select it to raise it.")
@@ -379,6 +430,7 @@ state {
       } else if gold < g || stone < s {
         dragging = false
         const played = box.audio.play(SfxDeny, 0.6)
+
         if gold < g && stone < s {
           emit Toast(text: "That needs {g} gold and {s} stone.")
         } else if gold < g {
@@ -390,9 +442,11 @@ state {
         gold -= g
         stone -= s
         rising_age = 0
+
         if t == K_FARM {
           const o = i - GRID - 1
           rising = o
+
           for dz in 0..FARM_SIZE {
             for dx in 0..FARM_SIZE {
               const c = o + dz * GRID + dx
@@ -417,9 +471,11 @@ state {
           facing[i] = build_face(t, build_rot, kn, ke, ks, kw)
           kind[i] = t
         }
+
         recompute()
         const ax = cell_x(i)
         const az = cell_z(i)
+
         if t == K_MOAT {
           const played = box.audio.play_at(SfxSplash, {ax, 0.2, az}, 0.8)
           const fx = box.particle.burst_at(SplashBurst, {ax, -0.3, az}, 1)
@@ -433,6 +489,7 @@ state {
           const played = box.audio.play_at(SfxBuild, {ax, 0.2, az}, painting ? 0.5 : 0.9)
           const fx = box.particle.burst_at(DustBurst, {ax, 0.2, az}, painting ? 0.6 : 1)
         }
+
         if food_need(t, 1) > 0 && food_rate < 0 {
           emit Toast(text: "Your folk eat more than your farms grow. Build farms before the granary runs dry.")
         }
@@ -448,11 +505,14 @@ state {
     const ez = (drag_end - ex) / GRID
     const step = ex > sx ? 1 : ex < sx ? -1 : ez > sz ? GRID : ez < sz ? 0 - GRID : 0
     const count: i32 = abs(ex - sx) + abs(ez - sz) + 1
+
     for k in 0..count {
       const c = drag_start + k * step
+
       if kind[c] == K_EMPTY {
         const broke = gold < cost_gold(t, 1) || stone < cost_stone(t, 1)
         build_at(c, true)
+
         if broke {
           break
         }
@@ -484,6 +544,7 @@ async {
     const why = upgrade_lock(k, lvl, keep_level, folk, points[i], abandoned[i])
     const g = cost_gold(k, lvl + 1)
     const s = cost_stone(k, lvl + 1)
+
     if k == K_EMPTY {
       const played = box.audio.play(SfxDeny, 0.6)
     } else if why != "" {
@@ -500,18 +561,22 @@ async {
       level[i] = lvl + 1
       points[i] = 0
       mut raised: i32 = 0
+
       if k == K_KEEP {
         for c in 0..CELLS {
           const kc = kind[c]
+
           if (kc == K_WALL || kc == K_GATE) && !abandoned[c] && level[c] < min(lvl + 1, max_level(kc)) {
             level[c] = min(lvl + 1, max_level(kc))
             raised += 1
           }
         }
       }
+
       recompute()
       const played = box.audio.play_at(SfxBuild, {cell_x(i), 0.2, cell_z(i)}, 0.9)
       const fx = box.particle.burst_at(DustBurst, {cell_x(i), 0.2, cell_z(i)}, 1)
+
       if raised > 0 {
         emit Toast(text: "The {piece_name(k, lvl)} becomes a {piece_name(k, lvl + 1)}, and the masons rebuild {raised} pieces of the walls with it.")
       } else {
@@ -529,6 +594,7 @@ async {
     const name = study_name(track, r)
     const g = study_gold(track, r)
     const s = study_stone(track, r)
+
     if smith_cell < 0 || researching || r >= study_max(track) {
       const played = box.audio.play(SfxDeny, 0.6)
     } else if abandoned[smith_cell] {
@@ -555,14 +621,17 @@ async {
 async {
   while true {
     await delay(0.25)
+
     if researching {
       if smith_cell < 0 {
         researching = false
         research_left = 0
       } else {
         research_left = max(research_left - 0.25, 0)
+
         if research_left <= 0 {
           researching = false
+
           if research_track == R_MINING {
             const done = mining
             mining = done + 1
@@ -574,6 +643,7 @@ async {
             recompute()
             emit Toast(text: "{research_name(done)} are ready! Every farm now grows {farm_yield(done + 1):.1} food.")
           }
+
           const f0 = box.audio.play(SfxFanfareA, 0.6)
           await delay(0.18)
           const f1 = box.audio.play(SfxFanfareC, 0.6)
@@ -585,6 +655,7 @@ async {
 
 async {
   mut warned = false
+
   while true {
     await delay(1)
     gold = clamp(gold + gold_rate, 0, 99999)
@@ -594,11 +665,13 @@ async {
     for i in 0..CELLS {
       if kind[i] == K_HOUSE && level[i] < max_level(K_HOUSE) && inside[i] && !abandoned[i] && food > 0 {
         const need = protect_need(level[i])
+
         if points[i] < need {
           points[i] = min(points[i] + 1, need)
         }
       }
     }
+
     refresh_ready()
 
     if food_rate < 0 && food > 0 && food < -food_rate * 15 {
@@ -613,9 +686,13 @@ async {
     if food <= 0 && food_rate < 0 {
       if !starving {
         starving = true
-        emit Toast(text: "The granary is empty! Folk will leave their homes unless you build farms.")
+        emit Toast(
+          text: "The granary is empty! Folk will leave their homes unless you build farms."
+        )
       }
+
       starve_time += 1
+
       if starve_time >= STARVE_SECONDS {
         starve_time = 0
         abandon_one()
@@ -631,6 +708,7 @@ async {
   while true {
     await delay(1)
     raid_timer += 1
+
     if raid_timer >= RAID_SECONDS {
       raid_timer = 0
       raid_one()
@@ -641,6 +719,7 @@ async {
 async {
   while true {
     await next_frame()
+
     if rising >= 0 {
       if rising_age >= 2 {
         rising = -1
@@ -664,6 +743,7 @@ async {
   while true {
     const e = await ToastShown
     await delay(e.until - clock)
+
     if toast_until == e.until {
       toast = ""
     }
@@ -674,6 +754,7 @@ async {
   while true {
     const e = await RaidShown
     await delay(e.until - clock)
+
     if raid_until == e.until {
       raid_cell = -1
     }
@@ -683,12 +764,14 @@ async {
 async {
   while true {
     const e = await RankUp
+
     if e.rank >= RANKS - 1 {
       crowned = true
       emit Toast(text: "Long live the crown! Your Royal Citadel is complete.")
     } else {
       emit Toast(text: "Your realm is now a {rank_name(e.rank)}!")
     }
+
     const cx = keep_cell >= 0 ? cell_x(keep_cell) : 0
     const cz = keep_cell >= 0 ? cell_z(keep_cell) : 0
     const bursts = e.rank >= RANKS - 1 ? 12 : 4
@@ -699,6 +782,7 @@ async {
     const f2 = box.audio.play(SfxFanfareC, 0.7)
     await delay(0.3)
     const f3 = box.audio.play(SfxFanfareD, 0.8)
+
     for b in 0..bursts {
       const ox = (hash(b * 31 + e.rank) - 0.5) * 10
       const oz = (hash(b * 17 + e.rank * 3) - 0.5) * 10

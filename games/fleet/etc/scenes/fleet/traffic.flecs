@@ -1,0 +1,336 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.animation
+using box.curve
+using box.light
+using box.movement
+using box.transition
+using box.text
+using state
+
+// The traffic of the station. Every ship flies one looping clip that never restarts, and the
+// gates and bays read the clock of their own Animator to clamp, refuel and light up in step
+// with it, so ships move without jumps and keep their distance.
+//
+// A gate holds three liners that take turns of 90 s. The liner of a turn sits in the berth:
+// the clamp booms swing out to its flank (0-4 s), their pads press onto the hull (4-8), it
+// refuels (8-38), the pads release (38-42) and the booms fold back (42-46). It then
+// flies out bow first along the axis of the berth and dives away, while the next liner comes
+// down from where it holds above the approach and backs into the berth (62-90). The third
+// liner jumps in 11 km out above the approach (60), turns around and holds. In the frame of a
+// gate +z points away from the station along the berth and y up, so liners never cross the
+// rig bays between the gates.
+state {
+  fn harbor_mod3(v: i32) -> i32 { v >= 6 ? v - 6 : v >= 3 ? v - 3 : v }
+
+  // The step of the turn of a gate at t (0 to 90 s).
+  fn harbor_gate_step(t: f32) -> i32 {
+    t < 4 ? 0 : t < 8 ? 1 : t < 38 ? 2 : t < 42 ? 3 : t < 46 ? 4 : t < 48 ? 5 : t < 75 ? 6 : 7
+  }
+
+  // The step of the turn of a rig bay at t (0 to 150 s): arrive, descend, settle, boom in,
+  // refuel, boom out, wait, lift, turn and depart.
+  fn harbor_bay_step(t: f32) -> i32 {
+    t < 40 ? 0 : t < 56 ? 1 : t < 58 ? 2 : t < 61 ? 3 : t < 88 ? 4 : t < 91 ? 5 : t < 94 ? 6 : t < 110 ? 7 : t < 116 ? 8 : 9
+  }
+
+  // Whether a liner of a role (0 docked, 1 leaving and arriving, 2 holding) fires its drives in
+  // a step of its gate.
+  fn harbor_liner_burn(role: i32, step: i32) -> bool {
+    (role == 0 && step >= 5) || role == 1 || (role == 2 && step <= 1)
+  }
+
+  // The number of whole units in x, at most n.
+  fn harbor_ticks(x: f32, n: i32) -> i32 {
+    mut c: i32 = 0
+
+    for i in 0..n {
+      if x >= i + 1 {
+        c += 1
+      }
+    }
+
+    c
+  }
+
+  // Whether a rig fires its drives in a step of its bay, as the rig in the bay or as the one
+  // that waits its turn.
+  fn harbor_rig_burn(docked: bool, step: i32) -> bool {
+    docked ? step <= 1 || step >= 7 : step <= 4
+  }
+
+  fn harbor_liner_design(kind: i32) -> LinerDesign {
+    match kind {
+      0: passenger_design
+      1: freighter_design
+      _: tender_design
+    }
+  }
+
+  fn harbor_rem3(v: i32) -> i32 {
+    mut r: i32 = v
+
+    for i in 0..12 {
+      if r >= 3 {
+        r -= 3
+      }
+    }
+
+    r
+  }
+
+  fn harbor_rig_design(idx: i32) -> RigDesign {
+    match harbor_rem3(idx) {
+      0: frigate_design
+      1: scout_design
+      _: miner_design
+    }
+  }
+}
+
+assets {
+  prefab harbor_gate_clock { Clip: {duration: 270} }
+  prefab harbor_bay_clock { Clip: {duration: 300} }
+
+  // The 270 s of a liner, for its center in the frame of its gate: docked with its bow out
+  // (0-46), out of the berth and down away from the station (46-132), gone (132-150), in from
+  // the jump point above the approach (150-200), turned around (200-222), holding above the
+  // approach (222-242) and down and back into the berth stern first (242-270).
+  prefab harbor_liner_cycle {
+    Clip: {duration: 270}
+    y { Track: {component: box.transform.Position, member: "y", curve: {kind: CurveBezier, keys: [
+      {time: 0, value: 0, out: 0},
+      {time: 52, value: 0, in: 0, out: 0},
+      {time: 80, value: -700, in: -30, out: -30},
+      {time: 132, value: -1600, in: -10, out: 0}, {time: 149.9, value: -1600, in: 0, out: 0},
+      {time: 150, value: 1500, in: 0, out: -51}, {time: 200, value: 650, in: 0, out: 0},
+      {time: 242, value: 650, in: 0, out: 0},
+      {time: 266, value: 0, in: 0, out: 0},
+      {time: 270, value: 0, in: 0}
+    ]}} }
+    z { Track: {component: box.transform.Position, member: "z", curve: {kind: CurveBezier, keys: [
+      {time: 0, value: 420, out: 0},
+      {time: 46, value: 420, in: 0, out: 0},
+      {time: 80, value: 2620, in: 110, out: 110},
+      {time: 132, value: 11420, in: 200, out: 0}, {time: 149.9, value: 11420, in: 0, out: 0},
+      {time: 150, value: 11620, in: 0, out: -594}, {time: 200, value: 1720, in: 0, out: 0},
+      {time: 242, value: 1720, in: 0, out: 0}, {time: 270, value: 420, in: 0}
+    ]}} }
+    yaw { Track: {component: box.transform.Rotation, member: "y", curve: {kind: CurveBezier, keys: [
+      {time: 0, value: 0, out: 0},
+      {time: 149.9, value: 0, in: 0, out: 0},
+      {time: 150, value: 3.1415927, in: 0, out: 0},
+      {time: 200, value: 3.1415927, in: 0, out: 0}, {time: 222, value: 6.2831853, in: 0, out: 0},
+      {time: 270, value: 6.2831853, in: 0}
+    ]}} }
+    fade { Track: {component: Opacity, member: "value", curve: {keys: [
+      {0, 1}, {130, 1}, {132, 0}, {150, 0}, {151.5, 1}, {270, 1}
+    ]}} }
+  }
+
+  // The flashes of the jump points of a gate, every turn: a liner arrives at 60 s and one
+  // leaves at 42 s.
+  prefab harbor_flash_in {
+    Clip: {duration: 90}
+    x {
+      Track: {
+        component: box.transform.Scale,
+        member: "x",
+        curve: {keys: [{0, 0.01}, {60, 0.01}, {60.25, 480}, {61.8, 0.01}, {90, 0.01}]}
+      }
+    }
+
+    y {
+      Track: {
+        component: box.transform.Scale,
+        member: "y",
+        curve: {keys: [{0, 0.01}, {60, 0.01}, {60.25, 480}, {61.8, 0.01}, {90, 0.01}]}
+      }
+    }
+
+    z {
+      Track: {
+        component: box.transform.Scale,
+        member: "z",
+        curve: {keys: [{0, 0.01}, {60, 0.01}, {60.25, 480}, {61.8, 0.01}, {90, 0.01}]}
+      }
+    }
+  }
+
+  prefab harbor_flash_in_light {
+    Clip: {duration: 90}
+    i {
+      Track: {
+        component: PointLight,
+        member: "intensity",
+        curve: {keys: [{0, 0}, {60, 0}, {60.2, 60000000}, {62, 0}, {90, 0}]}
+      }
+    }
+  }
+
+  prefab harbor_flash_out {
+    Clip: {duration: 90}
+    x {
+      Track: {
+        component: box.transform.Scale,
+        member: "x",
+        curve: {keys: [{0, 0.01}, {41.8, 0.01}, {42.05, 480}, {43.6, 0.01}, {90, 0.01}]}
+      }
+    }
+
+    y {
+      Track: {
+        component: box.transform.Scale,
+        member: "y",
+        curve: {keys: [{0, 0.01}, {41.8, 0.01}, {42.05, 480}, {43.6, 0.01}, {90, 0.01}]}
+      }
+    }
+
+    z {
+      Track: {
+        component: box.transform.Scale,
+        member: "z",
+        curve: {keys: [{0, 0.01}, {41.8, 0.01}, {42.05, 480}, {43.6, 0.01}, {90, 0.01}]}
+      }
+    }
+  }
+
+  prefab harbor_flash_out_light {
+    Clip: {duration: 90}
+    i {
+      Track: {
+        component: PointLight,
+        member: "intensity",
+        curve: {keys: [{0, 0}, {41.8, 0}, {42, 60000000}, {43.8, 0}, {90, 0}]}
+      }
+    }
+  }
+
+  // The 300 s of a rig, in the frame of its bay (+z away from the station, deck at y = 0): down
+  // from where it waits its turn above the approach (0-40), over the rim and down onto the deck
+  // nose first (40-56), parked (56-94), up and back out over the rim (94-110), turned around
+  // (110-116), away (116-146), gone (146-180), in from its jump point (180-220) and waiting
+  // while the other rig of the bay has its turn (220-300).
+  prefab harbor_rig_cycle {
+    Clip: {duration: 300}
+    y { Track: {component: box.transform.Position, member: "y", curve: {kind: CurveBezier, keys: [
+      {time: 0, value: 420, out: 0},
+      {time: 40, value: 130, in: 0, out: 0},
+      {time: 50, value: 30, in: 0, out: 0},
+      {time: 56, value: 1, in: 0, out: 0},
+      {time: 94, value: 1, in: 0, out: 0},
+      {time: 100, value: 30, in: 0, out: 0},
+      {time: 110, value: 130, in: 0, out: 0},
+      {time: 116, value: 130, in: 0, out: 0},
+      {time: 146, value: 1300, in: 117, out: 0},
+      {time: 180, value: 1300, in: 0, out: -66},
+      {time: 220, value: 420, in: 0, out: 0},
+      {time: 300, value: 420, in: 0}
+    ]}} }
+    z { Track: {component: box.transform.Position, member: "z", curve: {kind: CurveBezier, keys: [
+      {time: 0, value: 300, out: 0},
+      {time: 40, value: 165, in: 0, out: 0},
+      {time: 50, value: 0, in: 0, out: 0},
+      {time: 100, value: 0, in: 0, out: 0},
+      {time: 110, value: 165, in: 0, out: 0},
+      {time: 116, value: 165, in: 0, out: 0},
+      {time: 146, value: 2100, in: 193.5, out: 0}, {time: 180, value: 2100, in: 0, out: -135},
+      {time: 220, value: 300, in: 0, out: 0}, {time: 300, value: 300, in: 0}
+    ]}} }
+    yaw { Track: {component: box.transform.Rotation, member: "y", curve: {kind: CurveBezier, keys: [
+      {time: 0, value: 3.1415927, out: 0}, {time: 110, value: 3.1415927, in: 0, out: 0},
+      {time: 116, value: 6.2831853, in: 0, out: 0}, {time: 162.9, value: 6.2831853, in: 0, out: 0},
+      {time: 163, value: 3.1415927, in: 0, out: 0}, {time: 300, value: 3.1415927, in: 0}
+    ]}} }
+    fade {
+      Track: {
+        component: Opacity,
+        member: "value",
+        curve: {keys: [{0, 1}, {144.5, 1}, {146, 0}, {180, 0}, {181.5, 1}, {300, 1}]}
+      }
+    }
+  }
+
+  prefab harbor_rig_flash {
+    Clip: {duration: 150}
+    x {
+      Track: {
+        component: box.transform.Scale,
+        member: "x",
+        curve: {
+          keys: [
+            {0, 0.01},
+            {29.8, 0.01},
+            {30, 40},
+            {31.2, 0.01},
+            {145.9, 0.01},
+            {146.1, 40},
+            {147.4, 0.01},
+            {150, 0.01}
+          ]
+        }
+      }
+    }
+
+    y {
+      Track: {
+        component: box.transform.Scale,
+        member: "y",
+        curve: {
+          keys: [
+            {0, 0.01},
+            {29.8, 0.01},
+            {30, 40},
+            {31.2, 0.01},
+            {145.9, 0.01},
+            {146.1, 40},
+            {147.4, 0.01},
+            {150, 0.01}
+          ]
+        }
+      }
+    }
+
+    z {
+      Track: {
+        component: box.transform.Scale,
+        member: "z",
+        curve: {
+          keys: [
+            {0, 0.01},
+            {29.8, 0.01},
+            {30, 40},
+            {31.2, 0.01},
+            {145.9, 0.01},
+            {146.1, 40},
+            {147.4, 0.01},
+            {150, 0.01}
+          ]
+        }
+      }
+    }
+  }
+
+  prefab harbor_fuel_flow {
+    Clip: {duration: 3}
+    z {
+      Track: {component: box.transform.Position, member: "z", curve: {keys: [{0, -150}, {3, 160}]}}
+    }
+  }
+
+  prefab harbor_boom_flow {
+    Clip: {duration: 1.5}
+    x {
+      Track: {component: box.transform.Position, member: "x", curve: {keys: [{0, -1}, {1.5, -15}]}}
+    }
+  }
+
+  prefab HarborPulse {
+    Rgb: {120, 240, 255}
+    Emissive: {strength: 14, color: {90, 220, 255}}
+    NoShadow
+  }
+}

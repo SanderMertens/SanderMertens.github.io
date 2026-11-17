@@ -55,7 +55,7 @@ template HeadlessStepper {
   async {
     while true {
       const e = await on.move(this)
-      part = disabled ? 0 : stepper_part(e.local_x, this[LayoutBounds].width, button)
+      part = disabled ? 0 : stepper_part(e.local_x, this[layout.Bounds].width, button)
     }
   }
 
@@ -69,7 +69,7 @@ template HeadlessStepper {
   async {
     while true {
       const e = await on.press(this)
-      pressed = disabled ? 0 : stepper_part(e.local_x, this[LayoutBounds].width, button)
+      pressed = disabled ? 0 : stepper_part(e.local_x, this[layout.Bounds].width, button)
       await on.release(this)
       pressed = 0
     }
@@ -78,6 +78,7 @@ template HeadlessStepper {
   async {
     while true {
       const e = await on.focus(this)
+
       if e.target == this {
         focused = true
       }
@@ -87,6 +88,7 @@ template HeadlessStepper {
   async {
     while true {
       const e = await on.blur(this)
+
       if e.target == this {
         focused = false
       }
@@ -96,9 +98,11 @@ template HeadlessStepper {
   async {
     while true {
       const e = await on.activate(this)
+
       if ui.activation(e) == this && !e.keyboard && !disabled {
-        const dir = stepper_part(e.local_x, this[LayoutBounds].width, button)
+        const dir = stepper_part(e.local_x, this[layout.Bounds].width, button)
         const v = clamp(current + dir * step, min, max)
+
         if v != current {
           current = v
           await ui.changed(this)
@@ -110,6 +114,7 @@ template HeadlessStepper {
   async {
     while true {
       const e = await on.key_down(this)
+
       if !disabled {
         const target = match e.key {
           "ArrowLeft", "ArrowDown": current - step
@@ -121,6 +126,7 @@ template HeadlessStepper {
           _: current
         }
         const v = clamp(target, min, max)
+
         if v != current {
           current = v
           await ui.changed(this)
@@ -137,14 +143,14 @@ template Stepper : HeadlessStepper {
   prop decimals: i32 = 0
   prop button: f32 = 28
 
-  const t = box.ui.theme[UiTheme]
+  const t = box.ui.theme[Theme]
   const ring = focused && FocusStatus[FocusStatus].visible
   const w = width == 0 ? 112 : width
   const edge = ring ? t.focus_width : 1
   const outline = ring ? t.focus : t.border
 
   Layout: {direction: Row, v: Middle, padding: {edge, edge, edge, edge}}
-  LayoutItem: {
+  Item: {
     width: {mode: Fixed, value: w},
     height: {mode: Fixed, value: t.control_height}
   }
@@ -155,7 +161,7 @@ template Stepper : HeadlessStepper {
 
   minus {
     Layout: {direction: Row, h: Center, v: Middle}
-    LayoutItem: {width: {mode: Fixed, value: button - edge}, height: {mode: Grow}}
+    Item: {width: {mode: Fixed, value: button - edge}, height: {mode: Grow}}
     Rect: {1, 1}
     Border: {radius: t.radius - edge}
 
@@ -170,7 +176,7 @@ template Stepper : HeadlessStepper {
 
   amount {
     Layout: {direction: Row, h: Center, v: Middle}
-    LayoutItem: {width: {mode: Grow}, height: {mode: Grow}}
+    Item: {width: {mode: Grow}, height: {mode: Grow}}
 
     digits {
       Text: {value: "{current:.decimals}", size: t.font_size}
@@ -180,7 +186,7 @@ template Stepper : HeadlessStepper {
 
   plus {
     Layout: {direction: Row, h: Center, v: Middle}
-    LayoutItem: {width: {mode: Fixed, value: button - edge}, height: {mode: Grow}}
+    Item: {width: {mode: Fixed, value: button - edge}, height: {mode: Grow}}
     Rect: {1, 1}
     Border: {radius: t.radius - edge}
 

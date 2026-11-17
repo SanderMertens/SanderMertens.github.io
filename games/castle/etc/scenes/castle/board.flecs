@@ -26,7 +26,7 @@ assets {
     Rgb: color
     Emissive: {strength: glow, color: color}
     NoShadow
-    SpatialIgnore
+    Ignore
   }
 
   template TileCursor {
@@ -75,22 +75,50 @@ assets {
     const mid = big ? 1 : 0
     CursorEdge edge_n(len: span, color: color) { Position: {mid, y, mid - span / 2 + 0.045} }
     CursorEdge edge_s(len: span, color: color) { Position: {mid, y, mid + span / 2 - 0.045} }
-    CursorEdge edge_e(len: span, color: color) { Position: {mid + span / 2 - 0.045, y, mid}; Rotation: {0, HALF_PI, 0} }
-    CursorEdge edge_w(len: span, color: color) { Position: {mid - span / 2 + 0.045, y, mid}; Rotation: {0, HALF_PI, 0} }
+    CursorEdge edge_e(len: span, color: color) {
+      Position: {mid + span / 2 - 0.045, y, mid}
+      Rotation: {0, HALF_PI, 0}
+    }
+
+    CursorEdge edge_w(len: span, color: color) {
+      Position: {mid - span / 2 + 0.045, y, mid}
+      Rotation: {0, HALF_PI, 0}
+    }
 
     if place {
       ghost {
         Opacity: {ok ? 0.5 : 0.3}
-        SpatialIgnore
+        Ignore
+
         if t == K_MOAT {
           water : CastleWater { Position: {0, 0.03, 0}; Box: {1.9, 0.04, 1.9} }
         } else if t == K_PATH {
           dirt : CastleDirt { Position: {0, 0.01, 0}; Box: {1.9, 0.02, 1.9} }
           PathPiece path(seed: seed)
         } else if t == K_FARM {
-          FarmPiece farm(seed: hash(idx - GRID - 1), research: research) { Position: {1, 0, 1}; Rotation: {0, face * HALF_PI, 0} }
+          FarmPiece farm(seed: hash(idx - GRID - 1), research: research) {
+            Position: {1, 0, 1}
+            Rotation: {0, face * HALF_PI, 0}
+          }
         } else {
-          PieceView view(k: t, lvl: 1, seed: seed, face: face, n: n, e: e, s: s, w: w, hn: hn, he: he, hs: hs, hw: hw, tn: tn, te: te, ts: ts, tw: tw)
+          PieceView view(
+            k: t,
+            lvl: 1,
+            seed: seed,
+            face: face,
+            n: n,
+            e: e,
+            s: s,
+            w: w,
+            hn: hn,
+            he: he,
+            hs: hs,
+            hw: hw,
+            tn: tn,
+            te: te,
+            ts: ts,
+            tw: tw
+          )
         }
       }
     }
@@ -127,11 +155,20 @@ assets {
       const color: Rgb = match ok { true: {120, 235, 110}; _: {235, 64, 52} }
       CursorEdge edge_n(len: 2, color: color) { Position: {0, 0.05, -0.955} }
       CursorEdge edge_s(len: 2, color: color) { Position: {0, 0.05, 0.955} }
-      CursorEdge edge_e(len: 2, color: color) { Position: {0.955, 0.05, 0}; Rotation: {0, HALF_PI, 0} }
-      CursorEdge edge_w(len: 2, color: color) { Position: {-0.955, 0.05, 0}; Rotation: {0, HALF_PI, 0} }
+      CursorEdge edge_e(len: 2, color: color) {
+        Position: {0.955, 0.05, 0}
+        Rotation: {0, HALF_PI, 0}
+      }
+
+      CursorEdge edge_w(len: 2, color: color) {
+        Position: {-0.955, 0.05, 0}
+        Rotation: {0, HALF_PI, 0}
+      }
+
       ghost {
         Opacity: {ok ? 0.5 : 0.3}
-        SpatialIgnore
+        Ignore
+
         if t == K_PATH {
           dirt : CastleDirt { Position: {0, 0.01, 0}; Box: {1.9, 0.02, 1.9} }
           PathPiece path(seed: seed)
@@ -199,22 +236,32 @@ assets {
     soil : CastleSoil {
       Position: {0, k == K_MOAT ? -1.15 : -0.55, 0}
       Box: {2, 0.9, 2}
-      TextureTransform: {scale_x: 1, scale_y: 0.45}
+      texture.Transform: {scale_x: 1, scale_y: 0.45}
     }
 
     if k == K_MOAT {
-      water : CastleWater { Position: {0, -0.32, 0}; Box: {2, 0.06, 2}; TextureMapping: {mode: MappingWorld, size: 2}; TextureTransform: {scale_x: 1, scale_y: 1} }
+      water : CastleWater {
+        Position: {0, -0.32, 0}
+        Box: {2, 0.06, 2}
+        texture.Mapping: {mode: MappingWorld, size: 2}
+        texture.Transform: {scale_x: 1, scale_y: 1}
+      }
+
       bank_n : CastleDarkStoneBlock { Position: {0, -0.62, -0.96}; Box: {2, 0.6, 0.08} }
       bank_s : CastleDarkStoneBlock { Position: {0, -0.62, 0.96}; Box: {2, 0.6, 0.08} }
       bank_e : CastleDarkStoneBlock { Position: {0.96, -0.62, 0}; Box: {0.08, 0.6, 2} }
       bank_w : CastleDarkStoneBlock { Position: {-0.96, -0.62, 0}; Box: {0.08, 0.6, 2} }
-      lily : CastleLeaf { Position: {0.4 - seed * 0.8, -0.285, 0.3}; Cylinder: {length: 0.01, radius: 0.12, segments: 8} }
+      lily : CastleLeaf {
+        Position: {0.4 - seed * 0.8, -0.285, 0.3}
+        Cylinder: {length: 0.01, radius: 0.12, segments: 8}
+      }
     } else {
       turf {
         Position: {0, -0.05, 0}
         Box: {1.98, 0.1, 1.98}
         PbrMaterial: {roughness: 1}
-        TextureMapping: {mode: MappingWorld, size: 4}
+        texture.Mapping: {mode: MappingWorld, size: 4}
+
         if k == K_PATH {
           Rgb: {176 + shade, 148 + shade, 108 + shade}
           PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
@@ -231,6 +278,7 @@ assets {
           Rgb: {116 + shade, 156 + shade, 70 + shade}
           PbrTextures: {albedo: castle_tex_grass, normal: castle_tex_grass_n}
         }
+
         Transition: [Rgb: {duration: 0.6}]
       }
     }
@@ -239,6 +287,7 @@ assets {
       const ga = hash(idx + 213) * 6.283
       const gx = sin(ga) * 0.45
       const gz = cos(ga) * 0.45
+
       for p in 0..3 {
         const pa = ga + p * 2.1
         const pr = 0.1 + hash(idx * 3 + p + 215) * 0.14
@@ -248,14 +297,20 @@ assets {
           Scale: {1.4, 1, 1}
           Rgb: {88, 116, 54}
           Cylinder: {length: 0.01, radius: pr, segments: 7}
-          TextureTransform: {scale_x: 0.2, scale_y: 0.2}
+          texture.Transform: {scale_x: 0.2, scale_y: 0.2}
         }
       }
+
       Tuft tuft_a(seed: hash(idx + 217)) { Position: {gx + 0.1, 0, gz - 0.05} }
       Tuft tuft_b(seed: hash(idx + 219)) { Position: {gx - 0.12, 0, gz + 0.08} }
     }
+
     if safe && k == K_EMPTY && hash(idx + 223) < 0.12 {
-      puddle : CastleWater { Position: {(hash(idx + 225) - 0.5) * 0.9, 0.003, (hash(idx + 227) - 0.5) * 0.9}; Scale: {1.5, 1, 1}; Cylinder: {length: 0.008, radius: 0.16, segments: 10} }
+      puddle : CastleWater {
+        Position: {(hash(idx + 225) - 0.5) * 0.9, 0.003, (hash(idx + 227) - 0.5) * 0.9}
+        Scale: {1.5, 1, 1}
+        Cylinder: {length: 0.008, radius: 0.16, segments: 10}
+      }
     }
 
     if k == K_EMPTY && rocky {
@@ -269,10 +324,33 @@ assets {
     piece {
       Transition: [Position: {duration: sunk ? 0 : 0.7, timing_function: EaseOut}]
       Position: {0, sunk ? -5 : 0, 0}
+
       if anchor {
-        FarmPiece farm(seed: seed, research: crops) { Position: {3, 0, 3}; Rotation: {0, face * HALF_PI, 0} }
+        FarmPiece farm(seed: seed, research: crops) {
+          Position: {3, 0, 3}
+          Rotation: {0, face * HALF_PI, 0}
+        }
       } else {
-        PieceView view(k: k, lvl: lvl, seed: seed, face: face, ruined: ruined, working: forging, n: n, e: e, s: s, w: w, hn: hn, he: he, hs: hs, hw: hw, tn: tn, te: te, ts: ts, tw: tw)
+        PieceView view(
+          k: k,
+          lvl: lvl,
+          seed: seed,
+          face: face,
+          ruined: ruined,
+          working: forging,
+          n: n,
+          e: e,
+          s: s,
+          w: w,
+          hn: hn,
+          he: he,
+          hs: hs,
+          hw: hw,
+          tn: tn,
+          te: te,
+          ts: ts,
+          tw: tw
+        )
       }
     }
 
@@ -294,10 +372,23 @@ assets {
         const fy = k == K_MOAT ? -0.27 : 0.07
         const span = k == K_FARM ? 8.08 : 2.08
         const mid = k == K_FARM ? 3 : 0
-        CursorEdge edge_n(len: span, color: glow, glow: 3) { Position: {mid, fy, mid - span / 2 + 0.04} }
-        CursorEdge edge_s(len: span, color: glow, glow: 3) { Position: {mid, fy, mid + span / 2 - 0.04} }
-        CursorEdge edge_e(len: span, color: glow, glow: 3) { Position: {mid + span / 2 - 0.04, fy, mid}; Rotation: {0, HALF_PI, 0} }
-        CursorEdge edge_w(len: span, color: glow, glow: 3) { Position: {mid - span / 2 + 0.04, fy, mid}; Rotation: {0, HALF_PI, 0} }
+        CursorEdge edge_n(len: span, color: glow, glow: 3) {
+          Position: {mid, fy, mid - span / 2 + 0.04}
+        }
+
+        CursorEdge edge_s(len: span, color: glow, glow: 3) {
+          Position: {mid, fy, mid + span / 2 - 0.04}
+        }
+
+        CursorEdge edge_e(len: span, color: glow, glow: 3) {
+          Position: {mid + span / 2 - 0.04, fy, mid}
+          Rotation: {0, HALF_PI, 0}
+        }
+
+        CursorEdge edge_w(len: span, color: glow, glow: 3) {
+          Position: {mid - span / 2 + 0.04, fy, mid}
+          Rotation: {0, HALF_PI, 0}
+        }
       }
     }
 
@@ -306,7 +397,28 @@ assets {
     }
 
     if hover && !dragging {
-      TileCursor cursor(idx: idx, k: k, lvl: lvl, seed: seed, n: n, e: e, s: s, w: w, hn: hn, he: he, hs: hs, hw: hw, kn: kn, ke: ke, ks: ks, kw: kw, tn: tn, te: te, ts: ts, tw: tw)
+      TileCursor cursor(
+        idx: idx,
+        k: k,
+        lvl: lvl,
+        seed: seed,
+        n: n,
+        e: e,
+        s: s,
+        w: w,
+        hn: hn,
+        he: he,
+        hs: hs,
+        hw: hw,
+        kn: kn,
+        ke: ke,
+        ks: ks,
+        kw: kw,
+        tn: tn,
+        te: te,
+        ts: ts,
+        tw: tw
+      )
     }
 
     async {
@@ -316,6 +428,7 @@ assets {
         hover_cell = idx
         await on.leave(this)
         hover = false
+
         if hover_cell == idx {
           hover_cell = -1
         }
@@ -325,9 +438,11 @@ assets {
     async {
       while true {
         const ev = await on.press(this)
+
         if ev.button == 0 {
           extends = drag_tool(tool) && kind[idx] == tool
           painted = drag_tool(tool) && (kind[idx] == K_EMPTY || extends)
+
           if painted {
             drag_start = idx
             drag_end = idx
@@ -340,9 +455,11 @@ assets {
     async {
       while true {
         const ev = await on.click(this)
+
         if ev.button == 0 {
           if painted {
             painted = false
+
             if extends && drag_start == idx && drag_end == idx {
               emit Build(i: idx)
             }
@@ -367,11 +484,54 @@ state {
 
 assets {
   castle_road_path {
-    Path3D: {start: {road_x(HALF + 1.3), 0, HALF + 1.3}, segments: [{kind: CatmullRom, end: {road_x(HALF + 1.3 + 16), 0, HALF + 1.3 + 16}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 32), 0, HALF + 1.3 + 32}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 48), 0, HALF + 1.3 + 48}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 64), 0, HALF + 1.3 + 64}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 80), 0, HALF + 1.3 + 80}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 96), 0, HALF + 1.3 + 96}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 112), 0, HALF + 1.3 + 112}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 128), 0, HALF + 1.3 + 128}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 144), 0, HALF + 1.3 + 144}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 160), 0, HALF + 1.3 + 160}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 176), 0, HALF + 1.3 + 176}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 192), 0, HALF + 1.3 + 192}}, {kind: CatmullRom, end: {road_x(HALF + 1.3 + 208), 0, HALF + 1.3 + 208}}]}
+    Path3D: {
+      start: {road_x(HALF + 1.3), 0, HALF + 1.3},
+      segments: [
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 16), 0, HALF + 1.3 + 16}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 32), 0, HALF + 1.3 + 32}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 48), 0, HALF + 1.3 + 48}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 64), 0, HALF + 1.3 + 64}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 80), 0, HALF + 1.3 + 80}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 96), 0, HALF + 1.3 + 96}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 112), 0, HALF + 1.3 + 112}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 128), 0, HALF + 1.3 + 128}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 144), 0, HALF + 1.3 + 144}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 160), 0, HALF + 1.3 + 160}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 176), 0, HALF + 1.3 + 176}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 192), 0, HALF + 1.3 + 192}},
+        {kind: CatmullRom, end: {road_x(HALF + 1.3 + 208), 0, HALF + 1.3 + 208}}
+      ]
+    }
   }
 
   castle_river_path {
-    Path3D: {start: {-220, 0, river_z(-220)}, segments: [{kind: CatmullRom, end: {-200, 0, river_z(-200)}}, {kind: CatmullRom, end: {-180, 0, river_z(-180)}}, {kind: CatmullRom, end: {-160, 0, river_z(-160)}}, {kind: CatmullRom, end: {-140, 0, river_z(-140)}}, {kind: CatmullRom, end: {-120, 0, river_z(-120)}}, {kind: CatmullRom, end: {-100, 0, river_z(-100)}}, {kind: CatmullRom, end: {-80, 0, river_z(-80)}}, {kind: CatmullRom, end: {-60, 0, river_z(-60)}}, {kind: CatmullRom, end: {-40, 0, river_z(-40)}}, {kind: CatmullRom, end: {-20, 0, river_z(-20)}}, {kind: CatmullRom, end: {0, 0, river_z(0)}}, {kind: CatmullRom, end: {20, 0, river_z(20)}}, {kind: CatmullRom, end: {40, 0, river_z(40)}}, {kind: CatmullRom, end: {60, 0, river_z(60)}}, {kind: CatmullRom, end: {80, 0, river_z(80)}}, {kind: CatmullRom, end: {100, 0, river_z(100)}}, {kind: CatmullRom, end: {120, 0, river_z(120)}}, {kind: CatmullRom, end: {140, 0, river_z(140)}}, {kind: CatmullRom, end: {160, 0, river_z(160)}}, {kind: CatmullRom, end: {180, 0, river_z(180)}}, {kind: CatmullRom, end: {200, 0, river_z(200)}}, {kind: CatmullRom, end: {220, 0, river_z(220)}}]}
+    Path3D: {
+      start: {-220, 0, river_z(-220)},
+      segments: [
+        {kind: CatmullRom, end: {-200, 0, river_z(-200)}},
+        {kind: CatmullRom, end: {-180, 0, river_z(-180)}},
+        {kind: CatmullRom, end: {-160, 0, river_z(-160)}},
+        {kind: CatmullRom, end: {-140, 0, river_z(-140)}},
+        {kind: CatmullRom, end: {-120, 0, river_z(-120)}},
+        {kind: CatmullRom, end: {-100, 0, river_z(-100)}},
+        {kind: CatmullRom, end: {-80, 0, river_z(-80)}},
+        {kind: CatmullRom, end: {-60, 0, river_z(-60)}},
+        {kind: CatmullRom, end: {-40, 0, river_z(-40)}},
+        {kind: CatmullRom, end: {-20, 0, river_z(-20)}},
+        {kind: CatmullRom, end: {0, 0, river_z(0)}},
+        {kind: CatmullRom, end: {20, 0, river_z(20)}},
+        {kind: CatmullRom, end: {40, 0, river_z(40)}},
+        {kind: CatmullRom, end: {60, 0, river_z(60)}},
+        {kind: CatmullRom, end: {80, 0, river_z(80)}},
+        {kind: CatmullRom, end: {100, 0, river_z(100)}},
+        {kind: CatmullRom, end: {120, 0, river_z(120)}},
+        {kind: CatmullRom, end: {140, 0, river_z(140)}},
+        {kind: CatmullRom, end: {160, 0, river_z(160)}},
+        {kind: CatmullRom, end: {180, 0, river_z(180)}},
+        {kind: CatmullRom, end: {200, 0, river_z(200)}},
+        {kind: CatmullRom, end: {220, 0, river_z(220)}}
+      ]
+    }
   }
 
   template WildTree {
@@ -395,10 +555,38 @@ assets {
     Scale: {1.6, 1.6, 1.6}
 
     stroll {
-      AnimationClip: {duration: period * 2}
-      track_x { AnimationTrack: {component: Position, member: "x", curve: {keys: [{0, x1}, {period, x0}, {period * 2, x1}]}} }
-      track_z { AnimationTrack: {component: Position, member: "z", curve: {keys: [{0, z1}, {period, z0}, {period * 2, z1}]}} }
-      track_yaw { AnimationTrack: {component: Rotation, member: "y", curve: {keys: [{0, yaw + PI}, {period - turn, yaw + PI}, {period, yaw}, {period * 2 - turn, yaw}, {period * 2, yaw + PI}]}} }
+      Clip: {duration: period * 2}
+      track_x {
+        Track: {
+          component: Position,
+          member: "x",
+          curve: {keys: [{0, x1}, {period, x0}, {period * 2, x1}]}
+        }
+      }
+
+      track_z {
+        Track: {
+          component: Position,
+          member: "z",
+          curve: {keys: [{0, z1}, {period, z0}, {period * 2, z1}]}
+        }
+      }
+
+      track_yaw {
+        Track: {
+          component: Rotation,
+          member: "y",
+          curve: {
+            keys: [
+              {0, yaw + PI},
+              {period - turn, yaw + PI},
+              {period, yaw},
+              {period * 2 - turn, yaw},
+              {period * 2, yaw + PI}
+            ]
+          }
+        }
+      }
     }
 
     Animator: {clip: stroll}
@@ -410,28 +598,72 @@ assets {
     Rotation: {0, 0, 0}
     AngularVelocity: {0, 0, 0.35}
 
-    hub : CastleTimber { Rotation: {HALF_PI, 0, 0}; Cylinder: {length: 0.5, radius: 0.18, segments: 8} }
+    hub : CastleTimber {
+      Rotation: {HALF_PI, 0, 0}
+      Cylinder: {length: 0.5, radius: 0.18, segments: 8}
+    }
+
     for b in 0..4 {
       "blade_{b}" {
         Rotation: {0, 0, b * HALF_PI}
         spar : CastleTimber { Position: {0, 1.7, 0.1}; Box: {0.1, 3.4, 0.08} }
         cloth : CastleCloth { Position: {0.32, 2.0, 0.12}; Box: {0.52, 2.6, 0.02} }
+
         for r in 0..5 {
-          "rung_{r}" : CastleTimber { Position: {0.32, 0.8 + r * 0.6, 0.13}; Box: {0.58, 0.04, 0.03} }
+          "rung_{r}" : CastleTimber {
+            Position: {0.32, 0.8 + r * 0.6, 0.13}
+            Box: {0.58, 0.04, 0.03}
+          }
         }
       }
     }
   }
 
   template Windmill {
-    mound : CastleGrass { Position: {0, -2.2, 0}; Scale: {11, 3, 11}; Sphere: {radius: 1, segments: 24, smooth: true}; TextureMapping: {mode: MappingWorld, size: 4, blend: 0.3} }
-    base : CastleDarkStone { Position: {0, 0.95, 0}; Cylinder: {length: 0.5, radius: 1.35, segments: 16}; TextureTransform: {scale_x: 6, scale_y: 0.4} }
-    body : CastlePlaster { Position: {0, 2.8, 0}; Frustum: {length: 3.4, radius_bottom: 1.2, radius_top: 0.85, segments: 16}; TextureTransform: {scale_x: 4, scale_y: 2} }
-    band : CastleTimber { Position: {0, 4.5, 0}; Cylinder: {length: 0.12, radius: 0.92, segments: 16} }
-    cap : CastleThatch { Position: {0, 5.1, 0}; Cone: {length: 1.2, radius: 1.05, segments: 16}; TextureTransform: {scale_x: 4, scale_y: 1} }
-    door : CastleWood { Position: {0, 1.6, 1.15}; Rotation: {-0.1, 0, 0}; Box: {0.5, 0.9, 0.06}; TextureTransform: {scale_x: 0.5, scale_y: 0.9} }
+    mound : CastleGrass {
+      Position: {0, -2.2, 0}
+      Scale: {11, 3, 11}
+      Sphere: {radius: 1, segments: 24, smooth: true}
+      texture.Mapping: {mode: MappingWorld, size: 4, blend: 0.3}
+    }
+
+    base : CastleDarkStone {
+      Position: {0, 0.95, 0}
+      Cylinder: {length: 0.5, radius: 1.35, segments: 16}
+      texture.Transform: {scale_x: 6, scale_y: 0.4}
+    }
+
+    body : CastlePlaster {
+      Position: {0, 2.8, 0}
+      Frustum: {length: 3.4, radius_bottom: 1.2, radius_top: 0.85, segments: 16}
+      texture.Transform: {scale_x: 4, scale_y: 2}
+    }
+
+    band : CastleTimber {
+      Position: {0, 4.5, 0}
+      Cylinder: {length: 0.12, radius: 0.92, segments: 16}
+    }
+
+    cap : CastleThatch {
+      Position: {0, 5.1, 0}
+      Cone: {length: 1.2, radius: 1.05, segments: 16}
+      texture.Transform: {scale_x: 4, scale_y: 1}
+    }
+
+    door : CastleWood {
+      Position: {0, 1.6, 1.15}
+      Rotation: {-0.1, 0, 0}
+      Box: {0.5, 0.9, 0.06}
+      texture.Transform: {scale_x: 0.5, scale_y: 0.9}
+    }
+
     win : CastleWindow { Position: {0, 3.4, 1.02}; Rotation: {-0.1, 0, 0}; Box: {0.3, 0.36, 0.04} }
-    sacks : CastleCloth { Position: {0.7, 1.4, 1.2}; Scale: {1, 0.8, 0.8}; IcoSphere: {radius: 0.26, segments: 1} }
+    sacks : CastleCloth {
+      Position: {0.7, 1.4, 1.2}
+      Scale: {1, 0.8, 0.8}
+      IcoSphere: {radius: 0.26, segments: 1}
+    }
+
     Sails sails { Position: {0, 4.8, 1.05} }
     Folk miller(seed: 0.77) { Position: {-0.7, 1.2, 1.4}; Scale: {1.6, 1.6, 1.6} }
   }
@@ -444,19 +676,49 @@ assets {
     const turn = seed > 0.5 ? HALF_PI : 0
 
     if t == 0 {
-      soil : CastleWheat { Position: {0, -0.985, 0}; Rotation: {0, turn, 0}; Box: {size, 0.03, size}; TextureMapping: {mode: MappingObject, size: 4} }
+      soil : CastleWheat {
+        Position: {0, -0.985, 0}
+        Rotation: {0, turn, 0}
+        Box: {size, 0.03, size}
+        texture.Mapping: {mode: MappingObject, size: 4}
+      }
+
       if seed > 0.3 {
         for h in 0..4 {
-          "stook_{h}" : CastleHay { Position: {-4 + h * 2.6, -0.4, (hash(h + 3) - 0.5) * 8}; Cone: {length: 1.2, radius: 0.5, segments: 8}; TextureTransform: {scale_x: 2, scale_y: 1} }
+          "stook_{h}" : CastleHay {
+            Position: {-4 + h * 2.6, -0.4, (hash(h + 3) - 0.5) * 8}
+            Cone: {length: 1.2, radius: 0.5, segments: 8}
+            texture.Transform: {scale_x: 2, scale_y: 1}
+          }
         }
       }
     } else if t == 1 {
-      soil : CastleCrop { Position: {0, -0.985, 0}; Rotation: {0, turn, 0}; Box: {size, 0.03, size}; TextureMapping: {mode: MappingObject, size: 4} }
+      soil : CastleCrop {
+        Position: {0, -0.985, 0}
+        Rotation: {0, turn, 0}
+        Box: {size, 0.03, size}
+        texture.Mapping: {mode: MappingObject, size: 4}
+      }
     } else if t == 2 {
-      soil : CastlePlowed { Position: {0, -0.985, 0}; Rotation: {0, turn, 0}; Box: {size, 0.03, size}; TextureMapping: {mode: MappingObject, size: 4} }
-      Folk farmer(seed: seed) { Position: {(seed - 0.5) * 8, -1, 2}; Scale: {1.6, 1.6, 1.6}; Rotation: {0, seed * 9, 0} }
+      soil : CastlePlowed {
+        Position: {0, -0.985, 0}
+        Rotation: {0, turn, 0}
+        Box: {size, 0.03, size}
+        texture.Mapping: {mode: MappingObject, size: 4}
+      }
+
+      Folk farmer(seed: seed) {
+        Position: {(seed - 0.5) * 8, -1, 2}
+        Scale: {1.6, 1.6, 1.6}
+        Rotation: {0, seed * 9, 0}
+      }
     } else if t == 3 {
-      soil : CastleFlax { Position: {0, -0.985, 0}; Rotation: {0, turn, 0}; Box: {size, 0.03, size}; TextureMapping: {mode: MappingObject, size: 4} }
+      soil : CastleFlax {
+        Position: {0, -0.985, 0}
+        Rotation: {0, turn, 0}
+        Box: {size, 0.03, size}
+        texture.Mapping: {mode: MappingObject, size: 4}
+      }
     } else {
       for f in 0..4 {
         const fx = match f { 0: 0; 1: size / 2; 2: 0; _: 0 - size / 2 }
@@ -466,8 +728,17 @@ assets {
           Rotation: {0, match f % 2 { 0: 0; _: HALF_PI }, 0}
           Box: {size, 0.06, 0.06}
         }
-        "post_{f}" : CastleTimber { Position: {fx * 1.0 + match f % 2 { 0: size / 2; _: 0 }, -0.6, fz + match f % 2 { 0: 0; _: size / 2 }}; Box: {0.12, 0.8, 0.12} }
+
+        "post_{f}" : CastleTimber {
+          Position: {
+            fx * 1.0 + match f % 2 { 0: size / 2; _: 0 },
+            -0.6,
+            fz + match f % 2 { 0: 0; _: size / 2 }
+          }
+          Box: {0.12, 0.8, 0.12}
+        }
       }
+
       for p in 0..7 {
         "sheep_{p}" {
           Position: {(hash(p * 5 + 1) - 0.5) * (size - 3), -1, (hash(p * 7 + 2) - 0.5) * (size - 3)}
@@ -483,14 +754,49 @@ assets {
     meadow : CastleMeadowBlend { Position: {0, -1.6, 0}; Box: {500, 1.2, 500} }
 
     rim : CastleSoil { Position: {0, -1.05, 0}; Box: {GRID * PITCH + 1.2, 0.1, GRID * PITCH + 1.2} }
-    edge_n : CastleDarkStoneBlock { Position: {0, -0.5, -GRID * PITCH / 2 - 0.3}; Box: {GRID * PITCH + 1.2, 1.0, 0.6} }
-    edge_s : CastleDarkStoneBlock { Position: {0, -0.5, GRID * PITCH / 2 + 0.3}; Box: {GRID * PITCH + 1.2, 1.0, 0.6} }
-    edge_e : CastleDarkStoneBlock { Position: {GRID * PITCH / 2 + 0.3, -0.5, 0}; Rotation: {0, HALF_PI, 0}; Box: {GRID * PITCH, 1.0, 0.6} }
-    edge_w : CastleDarkStoneBlock { Position: {-GRID * PITCH / 2 - 0.3, -0.5, 0}; Rotation: {0, HALF_PI, 0}; Box: {GRID * PITCH, 1.0, 0.6} }
-    cap_n : CastleStoneBlock { Position: {0, 0.02, -GRID * PITCH / 2 - 0.3}; Box: {GRID * PITCH + 1.3, 0.08, 0.7} }
-    cap_s : CastleStoneBlock { Position: {0, 0.02, GRID * PITCH / 2 + 0.3}; Box: {GRID * PITCH + 1.3, 0.08, 0.7} }
-    cap_e : CastleStoneBlock { Position: {GRID * PITCH / 2 + 0.3, 0.02, 0}; Rotation: {0, HALF_PI, 0}; Box: {GRID * PITCH, 0.08, 0.7} }
-    cap_w : CastleStoneBlock { Position: {-GRID * PITCH / 2 - 0.3, 0.02, 0}; Rotation: {0, HALF_PI, 0}; Box: {GRID * PITCH, 0.08, 0.7} }
+    edge_n : CastleDarkStoneBlock {
+      Position: {0, -0.5, -GRID * PITCH / 2 - 0.3}
+      Box: {GRID * PITCH + 1.2, 1.0, 0.6}
+    }
+
+    edge_s : CastleDarkStoneBlock {
+      Position: {0, -0.5, GRID * PITCH / 2 + 0.3}
+      Box: {GRID * PITCH + 1.2, 1.0, 0.6}
+    }
+
+    edge_e : CastleDarkStoneBlock {
+      Position: {GRID * PITCH / 2 + 0.3, -0.5, 0}
+      Rotation: {0, HALF_PI, 0}
+      Box: {GRID * PITCH, 1.0, 0.6}
+    }
+
+    edge_w : CastleDarkStoneBlock {
+      Position: {-GRID * PITCH / 2 - 0.3, -0.5, 0}
+      Rotation: {0, HALF_PI, 0}
+      Box: {GRID * PITCH, 1.0, 0.6}
+    }
+
+    cap_n : CastleStoneBlock {
+      Position: {0, 0.02, -GRID * PITCH / 2 - 0.3}
+      Box: {GRID * PITCH + 1.3, 0.08, 0.7}
+    }
+
+    cap_s : CastleStoneBlock {
+      Position: {0, 0.02, GRID * PITCH / 2 + 0.3}
+      Box: {GRID * PITCH + 1.3, 0.08, 0.7}
+    }
+
+    cap_e : CastleStoneBlock {
+      Position: {GRID * PITCH / 2 + 0.3, 0.02, 0}
+      Rotation: {0, HALF_PI, 0}
+      Box: {GRID * PITCH, 0.08, 0.7}
+    }
+
+    cap_w : CastleStoneBlock {
+      Position: {-GRID * PITCH / 2 - 0.3, 0.02, 0}
+      Rotation: {0, HALF_PI, 0}
+      Box: {GRID * PITCH, 0.08, 0.7}
+    }
 
     for k in 0..5 {
       "step_{k}" : CastleDarkStoneBlock {
@@ -503,8 +809,19 @@ assets {
       const side = floor(i / 16)
       const t = (i % 16) / 15.0 - 0.5
       const half = GRID * PITCH / 2 + 0.9
-      const bx = match side { 0: t * (GRID * PITCH + 2); 1: half; 2: t * (GRID * PITCH + 2); _: 0 - half }
-      const bz = match side { 0: 0 - half; 1: t * (GRID * PITCH + 2); 2: half; _: t * (GRID * PITCH + 2) }
+      const bx = match side {
+        0: t * (GRID * PITCH + 2)
+        1: half
+        2: t * (GRID * PITCH + 2)
+        _: 0 - half
+      }
+      const bz = match side {
+        0: 0 - half
+        1: t * (GRID * PITCH + 2)
+        2: half
+        _: t * (GRID * PITCH + 2)
+      }
+
       if hash(i + 2000) < 0.55 && !(side == 2 && abs(bx) < 2.5) {
         "bush_{i}" : CastleLeafDark {
           Position: {bx, -0.9, bz}
@@ -517,7 +834,7 @@ assets {
     road : CastleDirt {
       Position: {0, -1.002, 0}
       Sweep: {path: castle_road_path, profile: CastleFlatProfile, scale: {2.6, 0.04}, rings: 128}
-      TextureMapping: {mode: MappingObject, size: 3}
+      texture.Mapping: {mode: MappingObject, size: 3}
     }
 
     for i in 0..26 {
@@ -526,8 +843,10 @@ assets {
       const x0 = road_x(z0)
       const x1 = road_x(z1)
       const len = sqrt((x1 - x0) * (x1 - x0) + 64)
+
       for f in 0..2 {
         const sx = match f { 0: -1.8; _: 1.8 }
+
         if hash(i * 2 + f + 40) > 0.35 && (z0 > 78 || z0 < 60) {
           "fence_{i}_{f}" {
             Position: {(x0 + x1) / 2 + sx, -1, (z0 + z1) / 2}
@@ -545,13 +864,14 @@ assets {
     river_bank : CastleDirt {
       Position: {0, -1.003, 0}
       Sweep: {path: castle_river_path, profile: CastleFlatProfile, scale: {7.4, 0.03}, rings: 256}
-      TextureMapping: {mode: MappingObject, size: 3.5}
+      texture.Mapping: {mode: MappingObject, size: 3.5}
     }
+
     river : CastleWater {
       Position: {0, -0.99, 0}
       Sweep: {path: castle_river_path, profile: CastleFlatProfile, scale: {5.4, 0.03}, rings: 256}
-      TextureMapping: {mode: MappingObject, size: 4}
-      TextureTransform: {scale_x: 1, scale_y: 1}
+      texture.Mapping: {mode: MappingObject, size: 4}
+      texture.Transform: {scale_x: 1, scale_y: 1}
     }
 
     for i in 0..44 {
@@ -563,14 +883,28 @@ assets {
       "river_{i}" {
         Position: {(x0 + x1) / 2, 0, (z0 + z1) / 2}
         Rotation: {0, atan2(z0 - z1, 10), 0}
+
         if hash(i + 3000) > 0.4 {
-          reeds_a : CastleCrop { Position: {(hash(i + 3100) - 0.5) * len, -0.7, 3.0}; Scale: {1.4, 0.6, 0.4}; IcoSphere: {radius: 0.6, segments: 1} }
+          reeds_a : CastleCrop {
+            Position: {(hash(i + 3100) - 0.5) * len, -0.7, 3.0}
+            Scale: {1.4, 0.6, 0.4}
+            IcoSphere: {radius: 0.6, segments: 1}
+          }
         }
+
         if hash(i + 3200) > 0.5 {
-          reeds_b : CastleCrop { Position: {(hash(i + 3300) - 0.5) * len, -0.7, -3.0}; Scale: {1.4, 0.6, 0.4}; IcoSphere: {radius: 0.6, segments: 1} }
+          reeds_b : CastleCrop {
+            Position: {(hash(i + 3300) - 0.5) * len, -0.7, -3.0}
+            Scale: {1.4, 0.6, 0.4}
+            IcoSphere: {radius: 0.6, segments: 1}
+          }
         }
+
         if hash(i + 3400) > 0.55 {
-          rock_ : CastleRock { Position: {(hash(i + 3500) - 0.5) * len, -0.9, 2.7}; IcoSphere: {radius: 0.4, segments: 1} }
+          rock_ : CastleRock {
+            Position: {(hash(i + 3500) - 0.5) * len, -0.9, 2.7}
+            IcoSphere: {radius: 0.4, segments: 1}
+          }
         }
       }
     }
@@ -580,16 +914,38 @@ assets {
     bridge {
       Position: {bx, -1, bz}
       Rotation: {0, atan2(road_x(bz + 4) - road_x(bz - 4), 8), 0}
-      deck : CastleOldWood { Position: {0, 0.32, 0}; Box: {3, 0.14, 8}; TextureTransform: {scale_x: 1, scale_y: 4} }
-      ramp_a : CastleOldWood { Position: {0, 0.15, 4.6}; Rotation: {0.2, 0, 0}; Box: {3, 0.12, 1.6}; TextureTransform: {scale_x: 1, scale_y: 1} }
-      ramp_b : CastleOldWood { Position: {0, 0.15, -4.6}; Rotation: {-0.2, 0, 0}; Box: {3, 0.12, 1.6}; TextureTransform: {scale_x: 1, scale_y: 1} }
+      deck : CastleOldWood {
+        Position: {0, 0.32, 0}
+        Box: {3, 0.14, 8}
+        texture.Transform: {scale_x: 1, scale_y: 4}
+      }
+
+      ramp_a : CastleOldWood {
+        Position: {0, 0.15, 4.6}
+        Rotation: {0.2, 0, 0}
+        Box: {3, 0.12, 1.6}
+        texture.Transform: {scale_x: 1, scale_y: 1}
+      }
+
+      ramp_b : CastleOldWood {
+        Position: {0, 0.15, -4.6}
+        Rotation: {-0.2, 0, 0}
+        Box: {3, 0.12, 1.6}
+        texture.Transform: {scale_x: 1, scale_y: 1}
+      }
+
       for p in 0..2 {
         const px = match p { 0: -1.45; _: 1.45 }
         "rail_{p}" : CastleTimber { Position: {px, 1.0, 0}; Box: {0.1, 0.1, 8} }
+
         for q in 0..5 {
-          "post_{p}_{q}" : CastleTimber { Position: {px, 0.65, -4 + q * 2}; Box: {0.14, 0.75, 0.14} }
+          "post_{p}_{q}" : CastleTimber {
+            Position: {px, 0.65, -4 + q * 2}
+            Box: {0.14, 0.75, 0.14}
+          }
         }
       }
+
       for q in 0..3 {
         "pile_{q}" : CastleTimber { Position: {0, 0, -2 + q * 2}; Box: {2.8, 0.5, 0.25} }
       }
@@ -606,16 +962,32 @@ assets {
         const forest = cz < -56
         const hamlet = cz > HALF && cz < HALF + 34 && abs(cx - road_x(cz)) < 22
         const mill = abs(cx - 62) < 14 && abs(cz + 38) < 14
+
         if !plot && !road && !river && !forest && !hamlet && !mill && hash(i + 4200) > 0.12 {
-          Field "field_{i}"(t: floor(hash(i + 4300) * 5), seed: hash(i + 4400), size: 13.5 + hash(i + 4500)) {
+          Field "field_{i}"(
+            t: floor(hash(i + 4300) * 5),
+            seed: hash(i + 4400),
+            size: 13.5 + hash(i + 4500)
+          ) {
             Position: {cx, 0, cz}
           }
+
           if hash(i + 4600) > 0.35 {
-            "hedge_{i}" : CastleLeafDark { Position: {cx, -0.75, cz - 7.7}; Box: {15, 0.55, 0.6}; TextureTransform: {scale_x: 6, scale_y: 0.4} }
+            "hedge_{i}" : CastleLeafDark {
+              Position: {cx, -0.75, cz - 7.7}
+              Box: {15, 0.55, 0.6}
+              texture.Transform: {scale_x: 6, scale_y: 0.4}
+            }
           }
+
           if hash(i + 4700) > 0.45 {
-            "hedge_e_{i}" : CastleLeafDark { Position: {cx + 7.7, -0.75, cz}; Box: {0.6, 0.55, 15}; TextureTransform: {scale_x: 6, scale_y: 0.4} }
+            "hedge_e_{i}" : CastleLeafDark {
+              Position: {cx + 7.7, -0.75, cz}
+              Box: {0.6, 0.55, 15}
+              texture.Transform: {scale_x: 6, scale_y: 0.4}
+            }
           }
+
           if hash(i + 4800) > 0.55 {
             "copse_{i}" {
               Position: {cx + 7.7, -1, cz - 7.7}
@@ -645,6 +1017,7 @@ assets {
       const clear = abs(tx) > HALF + 3 || abs(tz) > HALF + 3
       const off_road = tz < HALF - 2 || abs(tx - road_x(tz)) > 4
       const off_river = abs(tz - river_z(tx)) > 5
+
       if clear && off_road && off_river && hash(i + 6000) < 0.5 {
         "tree_{i}" {
           Position: {tx, -1, tz}
@@ -664,17 +1037,20 @@ assets {
         HousePiece house(level_: match h % 3 { 1: 2; _: 1 }, seed: hash(h + 7000) * 0.5)
       }
     }
+
     well_ {
       Position: {road_x(HALF + 18) + 4.4, -1, HALF + 18}
       Scale: {1.5, 1.5, 1.5}
       CourtProps props(seed: 0)
     }
+
     stall_ {
       Position: {road_x(HALF + 28) - 4.2, -1, HALF + 28}
       Rotation: {0, HALF_PI, 0}
       Scale: {1.5, 1.5, 1.5}
       CourtProps props(seed: 0.15)
     }
+
     fire_ {
       Position: {road_x(HALF + 32) + 5, -1, HALF + 32}
       Scale: {1.5, 1.5, 1.5}
@@ -684,10 +1060,31 @@ assets {
     Windmill mill { Position: {62, -1, -38}; Rotation: {0, -0.9, 0} }
 
     Walker walker_0(x0: road_x(32), z0: 32, x1: road_x(40), z1: 40, period: 9, seed: 0.11)
-    Walker walker_1(x0: road_x(44) + 0.6, z0: 44, x1: road_x(54) + 0.6, z1: 54, period: 11, seed: 0.37)
-    Walker walker_2(x0: road_x(58) - 0.6, z0: 58, x1: road_x(50) - 0.6, z1: 50, period: 8, seed: 0.58)
+    Walker walker_1(
+      x0: road_x(44) + 0.6,
+      z0: 44,
+      x1: road_x(54) + 0.6,
+      z1: 54,
+      period: 11,
+      seed: 0.37
+    )
+    Walker walker_2(
+      x0: road_x(58) - 0.6,
+      z0: 58,
+      x1: road_x(50) - 0.6,
+      z1: 50,
+      period: 8,
+      seed: 0.58
+    )
     Walker walker_3(x0: road_x(78), z0: 78, x1: road_x(90), z1: 90, period: 13, seed: 0.83)
-    Walker walker_4(x0: road_x(34) - 0.5, z0: 34, x1: road_x(30) - 0.5, z1: 30, period: 5, seed: 0.24)
+    Walker walker_4(
+      x0: road_x(34) - 0.5,
+      z0: 34,
+      x1: road_x(30) - 0.5,
+      z1: 30,
+      period: 5,
+      seed: 0.24
+    )
     Walker walker_5(x0: 44, z0: -18, x1: 54, z1: -30, period: 14, seed: 0.66)
 
     for i in 0..16 {
@@ -705,6 +1102,7 @@ assets {
       const r = HALF + 8 + hash(i + 950) * 30
       const bxr = sin(a) * r
       const bzr = cos(a) * r
+
       if abs(bzr - river_z(bxr)) > 5 && (bzr < HALF - 2 || abs(bxr - road_x(bzr)) > 4) {
         "boulder_{i}" : CastleRock {
           Position: {bxr, -1, bzr}

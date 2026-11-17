@@ -346,16 +346,20 @@ state {
 
   fn refresh() {
     mut m: i32[16] = {}
+
     for q in 0..QUESTS {
       const g = quest_giver(q)
       const t = quest_turnin(q)
+
       if qs[q] == QS_OPEN && g >= 0 && m[g] == 0 {
         m[g] = 1
       }
+
       if qs[q] == QS_RETURN && t >= 0 {
         m[t] = 2
       }
     }
+
     if qs[Q_BREAD] == QS_ACTIVE && ts[7] > 0 {
       for n in 0..NPCS {
         if delivery_npc(n) && !delivered[n] && m[n] == 0 {
@@ -363,15 +367,19 @@ state {
         }
       }
     }
+
     npc_mark = m
 
     mut tt: string[4] = {}
     mut tsub: string[4] = {}
     mut count: i32 = 0
+
     for i in 0..QUESTS {
       const q = QUESTS - 1 - i
+
       if count < 4 && (qs[q] == QS_ACTIVE || qs[q] == QS_RETURN) {
         tt[count] = quest_name(q)
+
         if qs[q] == QS_RETURN {
           tsub[count] = "Return to {npc_name(quest_turnin(q))}"
         } else if quest_need(q) > 1 {
@@ -379,17 +387,21 @@ state {
         } else {
           tsub[count] = quest_where(q)
         }
+
         count += 1
       }
     }
+
     for i in 0..QUESTS {
       const q = QUESTS - 1 - i
+
       if count < 4 && qs[q] == QS_OPEN && quest_giver(q) >= 0 {
         tt[count] = quest_name(q)
         tsub[count] = "Talk to {npc_name(quest_giver(q))}"
         count += 1
       }
     }
+
     track_t = tt
     track_s = tsub
     track_n = count
@@ -397,22 +409,28 @@ state {
 
   fn find_objective() {
     mut q: i32 = -1
+
     for i in 0..QUESTS {
       const k = QUESTS - 1 - i
+
       if q < 0 && k != Q_MOTES && (qs[k] == QS_ACTIVE || qs[k] == QS_RETURN) {
         q = k
       }
     }
+
     for i in 0..QUESTS {
       const k = QUESTS - 1 - i
+
       if q < 0 && k != Q_MOTES && qs[k] == QS_OPEN && quest_giver(k) >= 0 {
         q = k
       }
     }
+
     mut on = false
     mut npc = false
     mut bx: f32 = 0
     mut bz: f32 = 0
+
     if q >= 0 {
       if qs[q] == QS_RETURN {
         on = true
@@ -426,9 +444,11 @@ state {
         bz = npc_z[quest_giver(q)]
       } else if q == Q_BREAD && ts[7] > 0 {
         mut best: f64 = 1e9
+
         for n in 0..NPCS {
           if delivery_npc(n) && !delivered[n] {
             const d = dist2(px, pz, npc_x[n], npc_z[n])
+
             if d < best {
               best = d
               on = true
@@ -440,9 +460,11 @@ state {
         }
       } else {
         mut best: f64 = 1e9
+
         for t in 0..TARGETS {
           if t_on[t] && t_q[t] == q && ts[t] < t_lv[t] && (t_req[t] < 0 || ts[t_req[t]] >= t_lv[t_req[t]]) {
             const d = dist2(px, pz, t_x[t], t_z[t])
+
             if d < best {
               best = d
               on = true
@@ -453,16 +475,20 @@ state {
         }
       }
     }
+
     if obj_on != on {
       obj_on = on
     }
+
     if abs(obj_x - bx) > 0.01 || abs(obj_z - bz) > 0.01 {
       obj_x = bx
       obj_z = bz
     }
+
     if obj_q != q {
       obj_q = q
     }
+
     if obj_npc != npc {
       obj_npc = npc
     }
@@ -488,9 +514,11 @@ state {
 
   fn complete(q: i32) {
     qs[q] = QS_DONE
+
     if q != Q_MOTES {
       done_count += 1
     }
+
     hour_goal = min(18.4, 8.5 + done_count * 0.45)
     emit QuestDone(q: q)
     announce("Task complete", quest_name(q))
@@ -552,11 +580,13 @@ state {
     }
 
     mut all = true
+
     for i in 0..22 {
       if qs[i] != QS_DONE {
         all = false
       }
     }
+
     if all && qs[Q_FESTIVAL] == QS_LOCKED {
       open_quest(Q_FESTIVAL)
       say("Elder Bram has something important to ask you. Return to the village square.")
@@ -575,6 +605,7 @@ state {
   fn pick_topic(n: i32) {
     mut t: i32 = 3000 + n
     mut found = false
+
     for q in 0..QUESTS {
       if quest_turnin(q) == n && qs[q] == QS_RETURN {
         t = 1000 + q * 10 + 3
@@ -582,10 +613,12 @@ state {
         break
       }
     }
+
     if !found && qs[Q_BREAD] == QS_ACTIVE && ts[7] > 0 && delivery_npc(n) && !delivered[n] {
       t = 2000 + n
       found = true
     }
+
     if !found {
       for q in 0..QUESTS {
         if quest_giver(q) == n && qs[q] == QS_OPEN {
@@ -595,6 +628,7 @@ state {
         }
       }
     }
+
     if !found {
       for q in 0..QUESTS {
         if quest_giver(q) == n && qs[q] == QS_ACTIVE {
@@ -603,6 +637,7 @@ state {
         }
       }
     }
+
     talk_topic = t
   }
 
@@ -610,9 +645,11 @@ state {
     if t >= 1000 && t < 2000 {
       const q = floor((t - 1000) / 10)
       const kind = t % 10
+
       if kind == 1 && qs[q] == QS_OPEN {
         qs[q] = QS_ACTIVE
         say("New task: {quest_name(q)}. {quest_where(q)}")
+
         if qp[q] >= quest_need(q) {
           goal_met(q)
         }
@@ -625,6 +662,7 @@ state {
         emit Progress(q: Q_BREAD, id: -1)
       }
     }
+
     refresh()
   }
 }
@@ -632,6 +670,7 @@ state {
 async {
   while true {
     await StartGame
+
     if game_state == 0 {
       game_state = 1
       started_at = clock
@@ -641,6 +680,7 @@ async {
       refresh()
       announce("Mossvale", "Your first morning as the village mage.")
       await delay(4.6)
+
       if qs[Q_HEARTH] != QS_DONE {
         say("Walk with WASD. Your cold stone hearth is just east of your cottage door. Press Space to cast Spark at it.")
       }
@@ -651,13 +691,16 @@ async {
 async {
   while true {
     const e = await Progress
+
     if e.q >= 0 {
       const q = e.q
       qp[q] += 1
+
       if qs[q] == QS_OPEN {
         qs[q] = QS_ACTIVE
         say("New task: {quest_name(q)}")
       }
+
       if qs[q] == QS_ACTIVE {
         if qp[q] >= quest_need(q) {
           goal_met(q)
@@ -668,6 +711,7 @@ async {
     } else if e.id == 60 {
       say("The pumpkin swells! Keep going.")
     }
+
     refresh()
   }
 }
@@ -679,14 +723,17 @@ async {
     mana_max += 5
     mana = mana_max
     qp[Q_MOTES] = motes
+
     if qs[Q_MOTES] == QS_OPEN {
       qs[Q_MOTES] = QS_ACTIVE
     }
+
     if qs[Q_MOTES] == QS_ACTIVE && motes >= MOTES {
       goal_met(Q_MOTES)
     } else {
       say("A wisp! Your mana deepens. Wisps gathered: {motes} of {MOTES}")
     }
+
     refresh()
   }
 }
@@ -694,6 +741,7 @@ async {
 async {
   while true {
     const e = await Talk
+
     if talk_npc < 0 && game_state == 1 {
       pick_topic(e.npc)
       talk_line = 0
@@ -705,6 +753,7 @@ async {
 async {
   while true {
     await Advance
+
     if talk_npc >= 0 {
       if line(talk_topic * 10 + talk_line + 1) != "" {
         talk_line += 1
@@ -722,6 +771,7 @@ async {
 async {
   while true {
     await delay(0.4)
+
     if game_state == 1 {
       find_objective()
     } else if obj_on {
@@ -733,9 +783,11 @@ async {
 async {
   while true {
     await delay(0.1)
+
     if abs(hour - hour_goal) > 0.01 {
       hour += (hour_goal - hour) * 0.04
     }
+
     if regen_boost && game_state == 1 && mana < mana_max {
       mana = min(mana_max, mana + 0.9)
     }

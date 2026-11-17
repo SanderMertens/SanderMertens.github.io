@@ -1,0 +1,649 @@
+using flecs.script
+using box.transform
+using box.camera
+using box.view
+using box.geometry
+using box.material
+using box.layout
+using box.text
+using box.input
+using box.picking
+using box.projection
+using box.ui
+using box.widgets
+using box.transition
+using state
+
+assets {
+  template Field {
+    prop text: string = ""
+
+    Layout: {direction: Row, spacing: 6, v: Middle}
+    Item: {width: {mode: Grow}}
+
+    if text != "" {
+      Label name(text: text)
+
+      gap {
+        Item: {width: {mode: Grow}}
+      }
+    }
+  }
+
+  // A color as three sliders, r, g and b, from 0 to 255 under a label
+  template ColorField {
+    prop text: string = ""
+    prop red: f32 = 255
+    prop green: f32 = 255
+    prop blue: f32 = 255
+
+    Layout: {direction: Column, spacing: 2}
+    Item: {width: {mode: Grow}}
+
+    Label name(text: text)
+
+    channels {
+      Layout: {direction: Row, spacing: 10}
+
+      Slider r(label: "R", width: 80, min: 0, max: 255, value: red)
+      Slider g(label: "G", width: 80, min: 0, max: 255, value: green)
+      Slider b(label: "B", width: 80, min: 0, max: 255, value: blue)
+    }
+  }
+
+  // A column of widgets spaced as the widgets of a panel. A page that is not shown takes no
+  // space and clips its children away, so they are not drawn, picked or reached with Tab, but
+  // keep their values
+  template Page {
+    prop shown: bool = true
+
+    const t = box.ui.theme[Theme]
+
+    Layout: {direction: Column, spacing: t.spacing}
+
+    if shown {
+      Item: {width: {mode: Grow}}
+    } else {
+      Item: {width: {mode: Fixed, value: 0}, height: {mode: Fixed, value: 0}}
+      ClipChildren
+    }
+  }
+
+  // A segmented switch: a row of Segment buttons on a sunken strip, one of them selected
+  template SegmentBar {
+    const t = box.ui.theme[Theme]
+
+    Layout: {direction: Row, padding: {2, 2, 2, 2}, spacing: 2, v: Middle}
+    Item: {width: {mode: Grow}}
+    Rect: {1, 1}
+    Rgb: t.surface_alt
+    Border: {width: 1, radius: t.radius, color: {t.border.r, t.border.g, t.border.b, 255}}
+  }
+
+  // A button of a SegmentBar that triggers its action, filled with the accent while selected
+  template Segment : HeadlessButton {
+    prop selected: bool = false
+
+    const t = box.ui.theme[Theme]
+    const ring = focused && FocusStatus[FocusStatus].visible
+
+    Layout: {direction: Row, padding: {0, 0, t.padding, t.padding}, h: Center, v: Middle}
+    Item: {width: {mode: Grow}, height: {mode: Fixed, value: t.control_height - 4}}
+    Rect: {1, 1}
+    Rgb: selected ? t.accent : down ? t.pressed : hover ? t.hover : t.surface_alt
+    Transition: [Rgb: WidgetFade]
+    Border: {
+      width: ring ? t.focus_width : 0, radius: t.radius - 1,
+      color: {t.focus.r, t.focus.g, t.focus.b, 255}
+    }
+
+    caption {
+      Text: {value: label, size: t.font_size}
+      Rgb: selected ? t.accent_text : hover ? t.text : t.text_muted
+      Transition: [Rgb: WidgetFade]
+    }
+  }
+}
+
+hud {
+  Scene: {}
+
+  camera {
+    Position: {0, 0, 100}
+    Camera: {ortho: true, ortho_scale: 1}
+  }
+
+  screen {
+    Fill: {surface: window}
+    Layout: {padding: {16, 16, 16, 16}}
+    FocusScope
+
+    side {
+      Layout: {}
+      Item: {h: Left, v: Middle}
+      InputBlocker
+
+      // The panel: the Planet / Star / Background switch, then what the planet or the star is
+      // (type, seed, detail) and its parameters in groups, which for a planet depend on the
+      // type, or the parameters of the background
+      Panel panel(
+        title: state.page == PAGE_BACKGROUND ? "Background" :
+          (state.page == PAGE_STAR ? "Star" : "Planet"),
+        width: 300
+      ) {
+        // The switch between the planet, the star, each with its own values, and the
+        // background, which keeps the body on the stage
+        assets.SegmentBar view_switch {
+          assets.Segment planet_side(
+            label: "Planet", action: actions.show_planet, selected: state.page == PAGE_PLANET
+          )
+          assets.Segment star_side(
+            label: "Star", action: actions.show_star, selected: state.page == PAGE_STAR
+          )
+          assets.Segment background_side(
+            label: "Background", action: actions.show_background,
+            selected: state.page == PAGE_BACKGROUND
+          )
+        }
+
+        // The pages of the three sides, of which the side shown takes the space: its type, seed
+        // and detail, its parameters and, for the planet, the light of the scene. All pages
+        // stay, so switching keeps their widgets as they are
+        pages {
+          Layout: {direction: Column}
+          Item: {width: {mode: Grow}}
+
+          assets.Page star_page(shown: state.page == PAGE_STAR) {
+            assets.Field star_type(text: "Type") {
+              Dropdown star_kind(
+                options: ["Red dwarf", "Yellow dwarf", "White", "Blue giant", "Red giant"],
+                value: state.star_kind, width: 150
+              )
+            }
+
+            assets.Field star_variant(text: "Seed") {
+              Button random(label: "Random", variant: "secondary", action: actions.random_seed)
+              Stepper star_seed(min: 0, max: 999, value: state.star_seed, width: 104)
+            }
+
+            assets.Field star_level(text: "Detail") {
+              Stepper star_detail(min: 0, max: 2, value: state.star_detail, width: 104)
+            }
+
+            Separator star_top_rule()
+
+            // The parameters of the Star template, each slider in its own units
+            ScrollView star_groups(
+              width: 276, height: 603, frame: false, transparent: true, overlay: true,
+              bar: 6, focusable: false
+            ) {
+              Collapsible star(title: "Star", value: true, width: 276) {
+                Slider temperature(
+                  label: "Surface temperature", width: 260, min: 2500, max: 35000, step: 1,
+                  value: state.star.temperature, unit: " K"
+                )
+                Slider radius(
+                  label: "Radius", width: 260, min: 0.5, max: 4, step: 0.05,
+                  value: state.star.radius, decimals: 2
+                )
+                Slider sunspots(
+                  label: "Sunspots", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.star.sunspots, decimals: 2
+                )
+                Slider granulation(
+                  label: "Granule size", width: 260, min: 0.3, max: 5, step: 0.05,
+                  value: state.star.granulation, decimals: 2
+                )
+                Slider contrast(
+                  label: "Granulation contrast", width: 260, min: 0, max: 0.8, step: 0.01,
+                  value: state.star.contrast, decimals: 2
+                )
+                Slider prominences(
+                  label: "Prominences", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.star.prominences, decimals: 2
+                )
+                Slider corona(
+                  label: "Corona glow", width: 260, min: 0, max: 3, step: 0.01,
+                  value: state.star.corona, decimals: 2
+                )
+                Slider spin(
+                  label: "Spin", width: 260, min: 0, max: 0.5, step: 0.005,
+                  value: state.star.spin, decimals: 3, unit: " rad/s"
+                )
+              }
+            }
+
+            Separator star_bottom_rule()
+          }
+
+          assets.Page planet_page(shown: state.page == PAGE_PLANET) {
+            assets.Field type(text: "Type") {
+              Dropdown kind(
+                options: ["Rock", "Desert", "Ice", "Lava", "Gas giant", "Garden"],
+                value: state.kind, width: 150
+              )
+            }
+
+            assets.Field variant(text: "Seed") {
+              Button random(label: "Random", variant: "secondary", action: actions.random_seed)
+              Stepper seed(min: 0, max: 999, value: state.seed, width: 104)
+            }
+
+            assets.Field level(text: "Detail") {
+              Stepper detail(min: 0, max: 2, value: state.detail, width: 104)
+            }
+
+            Separator top_rule()
+
+            // The parameter groups of the kind, in a column that scrolls. Each slider sets one
+            // parameter of the Planet template in its own units
+            ScrollView groups(
+              width: 276, height: 560, frame: false, transparent: true, overlay: true,
+              bar: 6, focusable: false
+            ) {
+              if state.kind != KIND_GAS {
+                Collapsible surface(title: "Surface", value: true, width: 276) {
+                  Slider ocean(
+                    label: "Ocean fraction", width: 260, min: 0, max: 0.95, step: 0.01,
+                    value: state.surface.ocean, decimals: 2
+                  )
+                  Slider continents(
+                    label: "Continent frequency", width: 260, min: 0.5, max: 3, step: 0.05,
+                    value: state.surface.continents, decimals: 2
+                  )
+                  Slider warp(
+                    label: "Continent warp", width: 260, min: 0, max: 2, step: 0.01,
+                    value: state.surface.warp, decimals: 2
+                  )
+                  Slider mountains(
+                    label: "Mountain height", width: 260, min: 0, max: 0.4, step: 0.01,
+                    value: state.surface.mountains, decimals: 2
+                  )
+                  Slider mountain_cover(
+                    label: "Mountain cover", width: 260, min: 0.3, max: 0.7, step: 0.001,
+                    value: state.surface.mountain_cover, decimals: 3
+                  )
+                  Slider craters(
+                    label: "Crater depth", width: 260, min: 0, max: 1, step: 0.01,
+                    value: state.surface.craters, decimals: 2
+                  )
+                  Slider cracks(
+                    label: "Crack depth", width: 260, min: 0, max: 0.2, step: 0.005,
+                    value: state.surface.cracks, decimals: 3
+                  )
+                  Slider plates(
+                    label: "Plates", width: 260, min: 8, max: 200, step: 1,
+                    value: state.surface.plates
+                  )
+                  Slider crack_shade(
+                    label: "Crack shade", width: 260, min: 0, max: 1, step: 0.05,
+                    value: state.surface.crack_shade, decimals: 2
+                  )
+                  Slider normal(
+                    label: "Normal strength", width: 260, min: 0, max: 8, step: 0.1,
+                    value: state.surface.normal, decimals: 1
+                  )
+                  Slider variation(
+                    label: "Ground variation", width: 260, min: 0, max: 0.4, step: 0.01,
+                    value: state.surface.variation, decimals: 2
+                  )
+                  Slider beach(
+                    label: "Beaches", width: 260, min: 0, max: 1, step: 0.01,
+                    value: state.surface.beach, decimals: 2
+                  )
+                }
+
+                Collapsible climate(title: "Climate", width: 276) {
+                  Slider equator(
+                    label: "Equator temperature", width: 260, min: 0, max: 1.4, step: 0.005,
+                    value: state.climate.equator, decimals: 3
+                  )
+                  Slider poles(
+                    label: "Pole temperature", width: 260, min: -0.6, max: 1.2, step: 0.001,
+                    value: state.climate.poles, decimals: 3
+                  )
+                  Slider lapse(
+                    label: "Cooling with altitude", width: 260, min: 0, max: 0.6, step: 0.0005,
+                    value: state.climate.lapse, decimals: 3
+                  )
+                  Slider ice(
+                    label: "Sea ice below", width: 260, min: -0.2, max: 1.2, step: 0.01,
+                    value: state.climate.ice, decimals: 2
+                  )
+                  Slider snow_line(
+                    label: "Snow below", width: 260, min: -0.2, max: 0.6, step: 0.0001,
+                    value: state.climate.snow_line, decimals: 3
+                  )
+                  Slider snow(
+                    label: "Snow amount", width: 260, min: 0, max: 1, step: 0.01,
+                    value: state.climate.snow, decimals: 2
+                  )
+                  Slider moisture(
+                    label: "Moisture", width: 260, min: 0, max: 1, step: 0.0001,
+                    value: state.climate.moisture, decimals: 3
+                  )
+                  Slider vegetation(
+                    label: "Vegetation", width: 260, min: 0, max: 1, step: 0.0001,
+                    value: state.climate.vegetation, decimals: 3
+                  )
+                  Slider treeline(
+                    label: "Treeline", width: 260, min: 0, max: 1, step: 0.0005,
+                    value: state.climate.treeline, decimals: 3
+                  )
+                }
+              } else {
+                Collapsible gas(title: "Gas giant", value: true, width: 276) {
+                  Slider bands(
+                    label: "Band frequency", width: 260, min: 4, max: 30, step: 0.01,
+                    value: state.gas.bands, decimals: 2
+                  )
+                  Slider turbulence(
+                    label: "Turbulence", width: 260, min: 0, max: 0.2, step: 0.005,
+                    value: state.gas.turbulence, decimals: 3
+                  )
+                  Slider drift(
+                    label: "Band drift", width: 260, min: 0, max: 90, step: 0.1,
+                    value: state.gas.drift, decimals: 1, unit: "°"
+                  )
+                  Slider storms(
+                    label: "Storms", width: 260, min: 0, max: 0.5, step: 0.001,
+                    value: state.gas.storms, decimals: 3
+                  )
+                  assets.ColorField tint(
+                    text: "Band tint", red: state.gas.tint.r, green: state.gas.tint.g,
+                    blue: state.gas.tint.b
+                  )
+                }
+              }
+
+              Collapsible air(title: "Atmosphere", width: 276) {
+                Slider density(
+                  label: "Density", width: 260, min: 0, max: 2, step: 0.005,
+                  value: state.air.density, decimals: 3
+                )
+                Slider rayleigh_height(
+                  label: "Rayleigh scale height", width: 260, min: 5, max: 300, step: 0.01,
+                  value: state.air.rayleigh_height, decimals: 1, unit: " km"
+                )
+                Slider rayleigh(
+                  label: "Rayleigh scattering", width: 260, min: 0, max: 0.2, step: 0.0001,
+                  value: state.air.rayleigh, decimals: 4
+                )
+                Slider mie_height(
+                  label: "Mie scale height", width: 260, min: 1, max: 250, step: 0.01,
+                  value: state.air.mie_height, decimals: 1, unit: " km"
+                )
+                Slider mie(
+                  label: "Mie scattering", width: 260, min: 0, max: 4, step: 0.0001,
+                  value: state.air.mie, decimals: 3
+                )
+                Slider anisotropy(
+                  label: "Mie anisotropy", width: 260, min: -0.9, max: 0.95, step: 0.01,
+                  value: state.air.anisotropy, decimals: 2
+                )
+                assets.ColorField tint(
+                  text: "Haze tint", red: state.air.tint.r, green: state.air.tint.g,
+                  blue: state.air.tint.b
+                )
+              }
+
+              if state.kind != KIND_GAS {
+                Collapsible clouds(title: "Clouds", width: 276) {
+                  Slider cover(
+                    label: "Cover", width: 260, min: 0.02, max: 0.98, step: 0.0001,
+                    value: state.clouds.cover, decimals: 3
+                  )
+                  Slider opacity(
+                    label: "Opacity", width: 260, min: 0, max: 1, step: 0.0001,
+                    value: state.clouds.opacity, decimals: 3
+                  )
+                  Slider frequency(
+                    label: "Frequency", width: 260, min: 0.5, max: 5, step: 0.05,
+                    value: state.clouds.frequency, decimals: 2
+                  )
+                  Slider speed(
+                    label: "Speed", width: 260, min: -0.2, max: 0.3, step: 0.001,
+                    value: state.clouds.speed, decimals: 3, unit: " rad/s"
+                  )
+                  Slider evolve(
+                    label: "Change rate", width: 260, min: 0, max: 0.05, step: 0.001,
+                    value: state.clouds.evolve, decimals: 3
+                  )
+                  assets.ColorField color(
+                    text: "Color", red: state.clouds.color.r, green: state.clouds.color.g,
+                    blue: state.clouds.color.b
+                  )
+                }
+
+                Collapsible night(title: "Night", width: 276) {
+                  Checkbox lights(label: "City lights", value: state.night.lights)
+                  Slider density(
+                    label: "City density", width: 260, min: 0, max: 4, step: 0.05,
+                    value: state.night.density, decimals: 2
+                  )
+                  Slider brightness(
+                    label: "City brightness", width: 260, min: 0, max: 2, step: 0.05,
+                    value: state.night.brightness, decimals: 2
+                  )
+                  Slider urban(
+                    label: "Urban tint", width: 260, min: 0, max: 1, step: 0.05,
+                    value: state.night.urban, decimals: 2
+                  )
+                }
+
+                Collapsible lava(title: "Lava", width: 276) {
+                  Slider level(
+                    label: "Lowlands filled", width: 260, min: 0, max: 0.5, step: 0.01,
+                    value: state.lava.level, decimals: 2
+                  )
+                  Slider cracks(
+                    label: "Crack glow", width: 260, min: 0, max: 1, step: 0.05,
+                    value: state.lava.cracks, decimals: 2
+                  )
+                  Slider emission(
+                    label: "Emission", width: 260, min: 0, max: 4, step: 0.1,
+                    value: state.lava.emission, decimals: 1
+                  )
+                }
+              }
+
+              Collapsible rings(title: "Rings", width: 276) {
+                Checkbox enabled(label: "Rings", value: state.rings.enabled)
+                Slider size(
+                  label: "Outer radius", width: 260, min: 1.2, max: 4, step: 0.05,
+                  value: state.rings.size, decimals: 2, unit: " r"
+                )
+                Slider inner(
+                  label: "Inner edge", width: 260, min: 0, max: 3, step: 0.05,
+                  value: state.rings.inner, decimals: 2, unit: " r"
+                )
+                Slider ringlets(
+                  label: "Ringlet contrast", width: 260, min: 0, max: 1, step: 0.05,
+                  value: state.rings.ringlets, decimals: 2
+                )
+                Slider gaps(
+                  label: "Gaps", width: 260, min: 0, max: 1, step: 0.05,
+                  value: state.rings.gaps, decimals: 2
+                )
+                Slider opacity(
+                  label: "Opacity", width: 260, min: 0, max: 1, step: 0.05,
+                  value: state.rings.opacity, decimals: 2
+                )
+                assets.ColorField color(
+                  text: "Color", red: state.rings.color.r, green: state.rings.color.g,
+                  blue: state.rings.color.b
+                )
+              }
+
+              Collapsible body(title: "Body", width: 276) {
+                Slider radius(
+                  label: "Radius", width: 260, min: 0.5, max: 3, step: 0.1,
+                  value: state.body.radius, decimals: 1
+                )
+                Slider tilt(
+                  label: "Axial tilt", width: 260, min: -60, max: 60, step: 0.1,
+                  value: state.body.tilt, decimals: 1, unit: "°"
+                )
+                Slider lean(
+                  label: "Lean toward view", width: 260, min: -60, max: 60, step: 0.1,
+                  value: state.body.lean, decimals: 1, unit: "°"
+                )
+                Slider spin(
+                  label: "Spin", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.body.spin, decimals: 2, unit: " rad/s"
+                )
+              }
+            }
+
+            Separator bottom_rule()
+
+            Slider sun(
+              label: "Sun", width: 276, min: 0, max: 360, value: state.sun_angle, unit: "°"
+            )
+          }
+
+          // The background: the stars, the nebula (its kind loads its preset) and the orientation
+          // of the sky. Random picks other seeds for both
+          assets.Page background_page(shown: state.page == PAGE_BACKGROUND) {
+            assets.Field background_variant(text: "Seeds") {
+              Button random(label: "Random", variant: "secondary", action: actions.random_seed)
+            }
+
+            Separator background_top_rule()
+
+            ScrollView background_groups(
+              width: 276, height: 680, frame: false, transparent: true, overlay: true,
+              bar: 6, focusable: false
+            ) {
+              Collapsible stars(title: "Stars", value: true, width: 276) {
+                Slider count(
+                  label: "Count", width: 260, min: 0, max: 200000, step: 500,
+                  value: state.background.count
+                )
+                Slider brightness(
+                  label: "Brightness", width: 260, min: 0, max: 20, step: 0.1,
+                  value: state.background.brightness, decimals: 1
+                )
+                Slider falloff(
+                  label: "Falloff", width: 260, min: 0, max: 12, step: 0.1,
+                  value: state.background.falloff, decimals: 1
+                )
+                Slider size(
+                  label: "Size", width: 260, min: 0.3, max: 4, step: 0.05,
+                  value: state.background.size, decimals: 2, unit: " px"
+                )
+                Slider temperature_min(
+                  label: "Coolest", width: 260, min: 1500, max: 15000, step: 50,
+                  value: state.background.temperature_min, unit: " K"
+                )
+                Slider temperature_max(
+                  label: "Hottest", width: 260, min: 3000, max: 40000, step: 100,
+                  value: state.background.temperature_max, unit: " K"
+                )
+                Slider saturation(
+                  label: "Saturation", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.background.saturation, decimals: 2
+                )
+                Slider band(
+                  label: "Band", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.background.band, decimals: 2
+                )
+                Slider band_width(
+                  label: "Band width", width: 260, min: 0.5, max: 40, step: 0.1,
+                  value: state.background.band_width, decimals: 1, unit: "°"
+                )
+                assets.Field star_field_variant(text: "Seed") {
+                  Stepper sky_seed(min: 0, max: 999, value: state.background.star_seed, width: 104)
+                }
+              }
+
+              Collapsible nebula(title: "Nebula", value: true, width: 276) {
+                assets.Field nebula_type(text: "Kind") {
+                  Dropdown nebula_kind(
+                    options: ["Emission", "Supernova remnant", "Reflection"],
+                    value: state.background.nebula_kind, width: 150
+                  )
+                }
+
+                Slider intensity(
+                  label: "Intensity", width: 260, min: 0, max: 3, step: 0.01,
+                  value: state.background.intensity, decimals: 2
+                )
+                Slider span(
+                  label: "Size", width: 260, min: 16, max: 90, step: 0.5,
+                  value: state.background.span, decimals: 1, unit: "°"
+                )
+                Slider nebula_yaw(
+                  label: "Yaw", width: 260, min: -180, max: 180, step: 0.5,
+                  value: state.background.nebula_yaw, decimals: 1, unit: "°"
+                )
+                Slider nebula_pitch(
+                  label: "Pitch", width: 260, min: -90, max: 90, step: 0.5,
+                  value: state.background.nebula_pitch, decimals: 1, unit: "°"
+                )
+                Slider filaments(
+                  label: "Filaments", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.background.filaments, decimals: 2
+                )
+                Slider pillars(
+                  label: "Pillars", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.background.pillars, decimals: 2
+                )
+                Slider dust(
+                  label: "Dust", width: 260, min: 0, max: 1, step: 0.01,
+                  value: state.background.dust, decimals: 2
+                )
+                Slider glow(
+                  label: "Star", width: 260, min: 0, max: 4, step: 0.01,
+                  value: state.background.glow, decimals: 2
+                )
+                assets.ColorField halpha(
+                  text: "H-alpha", red: state.background.halpha.r,
+                  green: state.background.halpha.g, blue: state.background.halpha.b
+                )
+                assets.ColorField oiii(
+                  text: "OIII", red: state.background.oiii.r,
+                  green: state.background.oiii.g, blue: state.background.oiii.b
+                )
+                assets.ColorField sii(
+                  text: "SII", red: state.background.sii.r,
+                  green: state.background.sii.g, blue: state.background.sii.b
+                )
+                assets.Field nebula_variant(text: "Seed") {
+                  Stepper nebula_seed(
+                    min: 0, max: 999, value: state.background.nebula_seed, width: 104
+                  )
+                }
+              }
+
+              Collapsible orientation(title: "Orientation", width: 276) {
+                Slider yaw(
+                  label: "Yaw", width: 260, min: -180, max: 180, step: 0.5,
+                  value: state.background.yaw, decimals: 1, unit: "°"
+                )
+                Slider tilt(
+                  label: "Tilt", width: 260, min: -90, max: 90, step: 0.5,
+                  value: state.background.tilt, decimals: 1, unit: "°"
+                )
+              }
+            }
+
+            Separator background_bottom_rule()
+          }
+        }
+
+        assets.Field run(text: "") {
+          gap {
+            Item: {width: {mode: Grow}}
+          }
+
+          Button reset(label: "Reset", variant: "secondary", action: actions.reset)
+        }
+      }
+    }
+  }
+
+  view {
+    View: {camera: camera, order: 1, lighting: {enabled: false}, culling: {enabled: false}}
+  }
+}

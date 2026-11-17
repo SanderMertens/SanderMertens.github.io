@@ -1,0 +1,143 @@
+using flecs.script
+using flecs.script.math
+using box.app
+using box.camera
+using box.view
+using box.effects
+using box.surface
+using box.geometry
+using box.input
+using box.layout
+using box.material
+using box.picking
+using box.text
+using box.texture
+using box.transform
+using box.transition
+using box.ui
+using box.widgets
+using state
+
+assets {
+  template ShipyardHud {
+    Scene: {}
+
+    camera {
+      Position: {0, 0, 100}
+      Camera: {ortho: true, ortho_scale: 1}
+    }
+
+    screen {
+      Fill: {surface: window}
+      Layout: {direction: Column, padding: {12, 12, 12, 12}}
+      FocusScope
+
+      content {
+        Layout: {direction: Column, spacing: 10}
+
+        if show_ui {
+          Item: {width: {mode: Grow}, height: {mode: Grow}}
+        } else {
+          Item: {width: {mode: Fixed, value: 0}, height: {mode: Fixed, value: 0}}
+          ClipChildren
+        }
+
+        top {
+          Layout: {direction: Row, spacing: 10, v: Middle}
+          Item: {width: {mode: Grow}}
+
+          YardStrip class_switch {
+            Item: {width: {min: 320, max: 320}}
+            YardSegment b_rigs(label: "Rigs", icon: yard_icon_ship, op: OP_RIGS, grow: true)
+            YardSegment b_liners(label: "Liners", icon: yard_icon_liner, op: OP_LINERS, grow: true)
+          }
+
+          spacer_a {
+            Item: {width: {mode: Grow}}
+          }
+
+          YardStrip layer_picker {
+            YardStripLabel caption(text: liner ? "SPINE" : "DECK")
+
+            for d in 0..(liner ? LANES : GY) {
+              YardSegment "b_d{d}"(label: liner ? lane_name(d) : "{d + 1}", op: OP_DECK + d)
+            }
+          }
+
+          spacer_b {
+            Item: {width: {mode: Grow}}
+          }
+
+          gap_right {
+            Item: {width: {mode: Fixed, value: 320}}
+          }
+        }
+
+        middle {
+          Layout: {direction: Row}
+          Item: {width: {mode: Grow}, height: {mode: Grow}}
+
+          ModulesCard modules_card(title: liner ? "SEGMENTS" : "MODULES", width: 320, spacing: 10)
+
+          spacer {
+            Item: {width: {mode: Grow}}
+          }
+
+          ops {
+            Layout: {direction: Column, spacing: 10}
+            Item: {width: {min: 320, max: 320}}
+            ReactorPanel reactors(title: "REACTORS", width: 320, spacing: 7)
+            PowerPanel power(title: "POWER", width: 320, spacing: 8)
+            DrivePanel drive(title: "MAIN DRIVE", width: 320, spacing: 8)
+          }
+        }
+
+        bottom {
+          Layout: {direction: Row, h: Center}
+          Item: {width: {mode: Grow}}
+
+          YardStrip presets {
+            YardStripLabel caption(text: "PRESETS")
+            designs {
+              Layout: {direction: Row, spacing: 2, v: Middle}
+
+              if liner {
+                YardGhost b_passenger(label: "Passenger", op: OP_PASSENGER)
+                YardGhost b_freighter(label: "Freighter", op: OP_FREIGHTER)
+                YardGhost b_tender(label: "Tender", op: OP_TENDER)
+                YardGhost b_battleship(label: "Battleship", op: OP_BATTLESHIP)
+              } else {
+                YardGhost b_frigate(label: "Frigate", op: OP_FRIGATE)
+                YardGhost b_scout(label: "Scout", op: OP_SCOUT)
+                YardGhost b_miner(label: "Miner", op: OP_MINER)
+              }
+            }
+
+            YardDivider divider()
+            YardGhost b_clear(label: "Clear", icon: yard_icon_remove, op: OP_CLEAR, danger: true)
+          }
+        }
+      }
+    }
+
+    toggles {
+      Fill: {surface: window}
+      Layout: {direction: Row, padding: {12, 12, 12, 12}, v: Top}
+
+      spacer {
+        Item: {width: {mode: Grow}}
+      }
+
+      YardStrip view_switch {
+        Item: {width: {min: 320, max: 320}}
+        YardStripLabel caption(text: "SHOW")
+        YardSegment b_ui(label: "Interface", op: OP_SHOW_UI, grow: true)
+        YardSegment b_gantry(label: "Gantry", op: OP_SHOW_GANTRY, grow: true)
+      }
+    }
+
+    view {
+      View: {camera: camera, order: 1, lighting: {enabled: false}, culling: {enabled: false}}
+    }
+  }
+}

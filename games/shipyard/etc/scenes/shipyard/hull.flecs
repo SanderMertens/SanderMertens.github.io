@@ -6,9 +6,23 @@ using box.material
 using state
 
 assets {
-  yard_wedge_core_shape { Path2D: {start: {0, 0}, segments: [{kind: Line, end: {3.406, 0}}, {kind: Line, end: {0, 3.406}}], closed: true} }
+  yard_wedge_core_shape {
+    Path2D: {
+      start: {0, 0},
+      segments: [{kind: Line, end: {3.406, 0}}, {kind: Line, end: {0, 3.406}}],
+      closed: true
+    }
+  }
+
   yard_wedge_core { Profile2D: {outer: yard_wedge_core_shape} }
-  yard_wedge_wall_shape { Path2D: {start: {0, 0}, segments: [{kind: Line, end: {4, 0}}, {kind: Line, end: {0, 4}}], closed: true} }
+  yard_wedge_wall_shape {
+    Path2D: {
+      start: {0, 0},
+      segments: [{kind: Line, end: {4, 0}}, {kind: Line, end: {0, 4}}],
+      closed: true
+    }
+  }
+
   yard_wedge_wall { Profile2D: {outer: yard_wedge_wall_shape} }
 
   template HullPlate {
@@ -21,9 +35,15 @@ assets {
     prop dark: bool = false
 
     if dark {
-      plate : ShipHullDark { Position: {(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2}; Box: {x1 - x0, y1 - y0, z1 - z0} }
+      plate : ShipHullDark {
+        Position: {(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2}
+        Box: {x1 - x0, y1 - y0, z1 - z0}
+      }
     } else {
-      plate : ShipHull { Position: {(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2}; Box: {x1 - x0, y1 - y0, z1 - z0} }
+      plate : ShipHull {
+        Position: {(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2}
+        Box: {x1 - x0, y1 - y0, z1 - z0}
+      }
     }
   }
 
@@ -41,10 +61,16 @@ assets {
     const fx = sx * (2 - r / 2)
     const fy = sy > 0 ? CH - r / 2 : r / 2
 
-    rod : ShipHull { Position: {ex, ey, (z0 + z1) / 2}; Rotation: {HALF_PI, 0, 0}; Cylinder: {radius: r, length: z1 - z0, segments: 8, smooth: true} }
+    rod : ShipHull {
+      Position: {ex, ey, (z0 + z1) / 2}
+      Rotation: {HALF_PI, 0, 0}
+      Cylinder: {radius: r, length: z1 - z0, segments: 8, smooth: true}
+    }
+
     if f0 {
       fill_a : ShipHull { Position: {fx, fy, -2 + 0.015}; Box: {r, r, 0.03} }
     }
+
     if f1 {
       fill_b : ShipHull { Position: {fx, fy, 2 - 0.015}; Box: {r, r, 0.03} }
     }
@@ -64,10 +90,16 @@ assets {
     const fy = sy > 0 ? CH - r / 2 : r / 2
     const fz = sz * (2 - r / 2)
 
-    rod : ShipHull { Position: {(x0 + x1) / 2, ey, ez}; Rotation: {0, 0, HALF_PI}; Cylinder: {radius: r, length: x1 - x0, segments: 8, smooth: true} }
+    rod : ShipHull {
+      Position: {(x0 + x1) / 2, ey, ez}
+      Rotation: {0, 0, HALF_PI}
+      Cylinder: {radius: r, length: x1 - x0, segments: 8, smooth: true}
+    }
+
     if f0 {
       fill_a : ShipHull { Position: {-2 + 0.015, fy, fz}; Box: {0.03, r, r} }
     }
+
     if f1 {
       fill_b : ShipHull { Position: {2 - 0.015, fy, fz}; Box: {0.03, r, r} }
     }
@@ -87,10 +119,15 @@ assets {
     const fx = sx * (2 - r / 2)
     const fz = sz * (2 - r / 2)
 
-    rod : ShipHull { Position: {ex, (y0 + y1) / 2, ez}; Cylinder: {radius: r, length: y1 - y0, segments: 8, smooth: true} }
+    rod : ShipHull {
+      Position: {ex, (y0 + y1) / 2, ez}
+      Cylinder: {radius: r, length: y1 - y0, segments: 8, smooth: true}
+    }
+
     if f0 {
       fill_a : ShipHull { Position: {fx, 0.015, fz}; Box: {r, 0.03, r} }
     }
+
     if f1 {
       fill_b : ShipHull { Position: {fx, CH - 0.015, fz}; Box: {r, 0.03, r} }
     }
@@ -102,7 +139,10 @@ assets {
     prop sz: f32 = 1
     prop r: f32 = RAD
 
-    ball : ShipHull { Position: {sx * (2 - r), sy > 0 ? CH - r : r, sz * (2 - r)}; Sphere: {radius: r, segments: 4, smooth: true} }
+    ball : ShipHull {
+      Position: {sx * (2 - r), sy > 0 ? CH - r : r, sz * (2 - r)}
+      Sphere: {radius: r, segments: 4, smooth: true}
+    }
   }
 
   // The skin of one cell: a plate on every face that no visible module covers, rounded where two
@@ -146,91 +186,224 @@ assets {
 
     if px {
       HullPlate side_px(x0: 2 - sk, x1: 2, y0: ay0, y1: ay1, z0: az0, z1: az1)
+
       if stripe {
-        band_px : ShipStripe { Position: {2 + 0.006, by, (az0 + az1) / 2}; Box: {0.012, bh, az1 - az0} }
-        line_px : ShipTrim { Position: {2 + 0.006, ly, (az0 + az1) / 2}; Box: {0.012, lh, az1 - az0} }
+        band_px : ShipStripe {
+          Position: {2 + 0.006, by, (az0 + az1) / 2}
+          Box: {0.012, bh, az1 - az0}
+        }
+
+        line_px : ShipTrim {
+          Position: {2 + 0.006, ly, (az0 + az1) / 2}
+          Box: {0.012, lh, az1 - az0}
+        }
       }
     }
+
     if nx {
       HullPlate side_nx(x0: -2, x1: -2 + sk, y0: ay0, y1: ay1, z0: az0, z1: az1)
+
       if stripe {
-        band_nx : ShipStripe { Position: {-2 - 0.006, by, (az0 + az1) / 2}; Box: {0.012, bh, az1 - az0} }
-        line_nx : ShipTrim { Position: {-2 - 0.006, ly, (az0 + az1) / 2}; Box: {0.012, lh, az1 - az0} }
+        band_nx : ShipStripe {
+          Position: {-2 - 0.006, by, (az0 + az1) / 2}
+          Box: {0.012, bh, az1 - az0}
+        }
+
+        line_nx : ShipTrim {
+          Position: {-2 - 0.006, ly, (az0 + az1) / 2}
+          Box: {0.012, lh, az1 - az0}
+        }
       }
     }
+
     if py {
       HullPlate side_py(x0: ax0, x1: ax1, y0: CH - sk, y1: CH, z0: az0, z1: az1)
     }
+
     if ny {
       HullPlate side_ny(x0: ax0, x1: ax1, y0: 0, y1: sk, z0: az0, z1: az1, dark: true)
     }
+
     if pz && front {
       HullPlate side_pz(x0: ax0, x1: ax1, y0: ay0, y1: ay1, z0: 2 - sk, z1: 2)
     }
+
     if nz {
       HullPlate side_nz(x0: ax0, x1: ax1, y0: ay0, y1: ay1, z0: -2, z1: -2 + sk)
     }
 
     if px && py {
-      HullEdgeZ ez_pp(sx: 1, sy: 1, z0: az0, z1: az1, f0: !nz && (xz_pn || yz_pn), f1: !pz && (xz_pp || yz_pp), r: r)
+      HullEdgeZ ez_pp(
+        sx: 1,
+        sy: 1,
+        z0: az0,
+        z1: az1,
+        f0: !nz && (xz_pn || yz_pn),
+        f1: !pz && (xz_pp || yz_pp),
+        r: r
+      )
     }
+
     if px && ny {
-      HullEdgeZ ez_pn(sx: 1, sy: -1, z0: az0, z1: az1, f0: !nz && (xz_pn || yz_nn), f1: !pz && (xz_pp || yz_np), r: r)
+      HullEdgeZ ez_pn(
+        sx: 1,
+        sy: -1,
+        z0: az0,
+        z1: az1,
+        f0: !nz && (xz_pn || yz_nn),
+        f1: !pz && (xz_pp || yz_np),
+        r: r
+      )
     }
+
     if nx && py {
-      HullEdgeZ ez_np(sx: -1, sy: 1, z0: az0, z1: az1, f0: !nz && (xz_nn || yz_pn), f1: !pz && (xz_np || yz_pp), r: r)
+      HullEdgeZ ez_np(
+        sx: -1,
+        sy: 1,
+        z0: az0,
+        z1: az1,
+        f0: !nz && (xz_nn || yz_pn),
+        f1: !pz && (xz_np || yz_pp),
+        r: r
+      )
     }
+
     if nx && ny {
-      HullEdgeZ ez_nn(sx: -1, sy: -1, z0: az0, z1: az1, f0: !nz && (xz_nn || yz_nn), f1: !pz && (xz_np || yz_np), r: r)
+      HullEdgeZ ez_nn(
+        sx: -1,
+        sy: -1,
+        z0: az0,
+        z1: az1,
+        f0: !nz && (xz_nn || yz_nn),
+        f1: !pz && (xz_np || yz_np),
+        r: r
+      )
     }
 
     if py && pz {
-      HullEdgeX ex_pp(sy: 1, sz: 1, x0: ax0, x1: ax1, f0: !nx && (xy_np || xz_np), f1: !px && (xy_pp || xz_pp), r: r)
+      HullEdgeX ex_pp(
+        sy: 1,
+        sz: 1,
+        x0: ax0,
+        x1: ax1,
+        f0: !nx && (xy_np || xz_np),
+        f1: !px && (xy_pp || xz_pp),
+        r: r
+      )
     }
+
     if py && nz {
-      HullEdgeX ex_pn(sy: 1, sz: -1, x0: ax0, x1: ax1, f0: !nx && (xy_np || xz_nn), f1: !px && (xy_pp || xz_pn), r: r)
+      HullEdgeX ex_pn(
+        sy: 1,
+        sz: -1,
+        x0: ax0,
+        x1: ax1,
+        f0: !nx && (xy_np || xz_nn),
+        f1: !px && (xy_pp || xz_pn),
+        r: r
+      )
     }
+
     if ny && pz {
-      HullEdgeX ex_np(sy: -1, sz: 1, x0: ax0, x1: ax1, f0: !nx && (xy_nn || xz_np), f1: !px && (xy_pn || xz_pp), r: r)
+      HullEdgeX ex_np(
+        sy: -1,
+        sz: 1,
+        x0: ax0,
+        x1: ax1,
+        f0: !nx && (xy_nn || xz_np),
+        f1: !px && (xy_pn || xz_pp),
+        r: r
+      )
     }
+
     if ny && nz {
-      HullEdgeX ex_nn(sy: -1, sz: -1, x0: ax0, x1: ax1, f0: !nx && (xy_nn || xz_nn), f1: !px && (xy_pn || xz_pn), r: r)
+      HullEdgeX ex_nn(
+        sy: -1,
+        sz: -1,
+        x0: ax0,
+        x1: ax1,
+        f0: !nx && (xy_nn || xz_nn),
+        f1: !px && (xy_pn || xz_pn),
+        r: r
+      )
     }
 
     if px && pz {
-      HullEdgeY ey_pp(sx: 1, sz: 1, y0: ay0, y1: ay1, f0: !ny && (xy_pn || yz_np), f1: !py && (xy_pp || yz_pp), r: r)
+      HullEdgeY ey_pp(
+        sx: 1,
+        sz: 1,
+        y0: ay0,
+        y1: ay1,
+        f0: !ny && (xy_pn || yz_np),
+        f1: !py && (xy_pp || yz_pp),
+        r: r
+      )
     }
+
     if px && nz {
-      HullEdgeY ey_pn(sx: 1, sz: -1, y0: ay0, y1: ay1, f0: !ny && (xy_pn || yz_nn), f1: !py && (xy_pp || yz_pn), r: r)
+      HullEdgeY ey_pn(
+        sx: 1,
+        sz: -1,
+        y0: ay0,
+        y1: ay1,
+        f0: !ny && (xy_pn || yz_nn),
+        f1: !py && (xy_pp || yz_pn),
+        r: r
+      )
     }
+
     if nx && pz {
-      HullEdgeY ey_np(sx: -1, sz: 1, y0: ay0, y1: ay1, f0: !ny && (xy_nn || yz_np), f1: !py && (xy_np || yz_pp), r: r)
+      HullEdgeY ey_np(
+        sx: -1,
+        sz: 1,
+        y0: ay0,
+        y1: ay1,
+        f0: !ny && (xy_nn || yz_np),
+        f1: !py && (xy_np || yz_pp),
+        r: r
+      )
     }
+
     if nx && nz {
-      HullEdgeY ey_nn(sx: -1, sz: -1, y0: ay0, y1: ay1, f0: !ny && (xy_nn || yz_nn), f1: !py && (xy_np || yz_pn), r: r)
+      HullEdgeY ey_nn(
+        sx: -1,
+        sz: -1,
+        y0: ay0,
+        y1: ay1,
+        f0: !ny && (xy_nn || yz_nn),
+        f1: !py && (xy_np || yz_pn),
+        r: r
+      )
     }
 
     if px && py && pz {
       HullCorner c_ppp(sx: 1, sy: 1, sz: 1, r: r)
     }
+
     if px && py && nz {
       HullCorner c_ppn(sx: 1, sy: 1, sz: -1, r: r)
     }
+
     if px && ny && pz {
       HullCorner c_pnp(sx: 1, sy: -1, sz: 1, r: r)
     }
+
     if px && ny && nz {
       HullCorner c_pnn(sx: 1, sy: -1, sz: -1, r: r)
     }
+
     if nx && py && pz {
       HullCorner c_npp(sx: -1, sy: 1, sz: 1, r: r)
     }
+
     if nx && py && nz {
       HullCorner c_npn(sx: -1, sy: 1, sz: -1, r: r)
     }
+
     if nx && ny && pz {
       HullCorner c_nnp(sx: -1, sy: -1, sz: 1, r: r)
     }
+
     if nx && ny && nz {
       HullCorner c_nnn(sx: -1, sy: -1, sz: -1, r: r)
     }
@@ -243,18 +416,49 @@ assets {
 
     const len = 4 * 1.41421 - RAD * 0.82843
 
-    core : ShipHull { Position: {0, (CH + SKIN) / 2, 0}; ProfileExtrusion: {profile: yard_wedge_core, depth: CH - SKIN, cap_start: true, cap_end: true} }
-    belly : ShipHullDark { Position: {0, SKIN / 2, 0}; ProfileExtrusion: {profile: yard_wedge_core, depth: SKIN, cap_start: true, cap_end: true} }
-    wall : ShipHull { Position: {0, CH / 2, 0}; ProfileExtrusion: {profile: yard_wedge_wall, depth: CH - RAD * 2, cap_start: true, cap_end: true} }
+    core : ShipHull {
+      Position: {0, (CH + SKIN) / 2, 0}
+      ProfileExtrusion: {profile: yard_wedge_core, depth: CH - SKIN, cap_start: true, cap_end: true}
+    }
+
+    belly : ShipHullDark {
+      Position: {0, SKIN / 2, 0}
+      ProfileExtrusion: {profile: yard_wedge_core, depth: SKIN, cap_start: true, cap_end: true}
+    }
+
+    wall : ShipHull {
+      Position: {0, CH / 2, 0}
+      ProfileExtrusion: {
+        profile: yard_wedge_wall,
+        depth: CH - RAD * 2,
+        cap_start: true,
+        cap_end: true
+      }
+    }
+
     face {
       Position: {2, 0, 2}
       Rotation: {0, 0 - PI / 4, 0}
+
       for s in 0..2 {
         const ey = s == 0 ? RAD : CH - RAD
-        "rod_{s}" : ShipHull { Position: {0 - RAD, ey, 0}; Rotation: {HALF_PI, 0, 0}; Cylinder: {radius: RAD, length: len, segments: 8, smooth: true} }
-        "ball_a_{s}" : ShipHull { Position: {0 - RAD, ey, len / 2}; Sphere: {radius: RAD, segments: 4, smooth: true} }
-        "ball_b_{s}" : ShipHull { Position: {0 - RAD, ey, 0 - len / 2}; Sphere: {radius: RAD, segments: 4, smooth: true} }
+        "rod_{s}" : ShipHull {
+          Position: {0 - RAD, ey, 0}
+          Rotation: {HALF_PI, 0, 0}
+          Cylinder: {radius: RAD, length: len, segments: 8, smooth: true}
+        }
+
+        "ball_a_{s}" : ShipHull {
+          Position: {0 - RAD, ey, len / 2}
+          Sphere: {radius: RAD, segments: 4, smooth: true}
+        }
+
+        "ball_b_{s}" : ShipHull {
+          Position: {0 - RAD, ey, 0 - len / 2}
+          Sphere: {radius: RAD, segments: 4, smooth: true}
+        }
       }
+
       band : ShipStripe { Position: {0.006, 1.98, 0}; Box: {0.012, 0.22, 4 * 1.41421} }
       line : ShipTrim { Position: {0.006, 1.74, 0}; Box: {0.012, 0.05, 4 * 1.41421} }
     }
@@ -286,7 +490,38 @@ assets {
           {-2, ty, -2}, {2 * s, ty, -2 * s}, {-2 * s, ty, 2 * s},
           {-2, by, -2}, {2 * s, by, -2 * s}, {2, by, 2}, {-2 * s, by, 2 * s}
         ],
-        indices: [0, 5, 1, 0, 2, 5, 3, 4, 5, 3, 5, 6, 3, 0, 1, 3, 1, 4, 3, 6, 2, 3, 2, 0, 4, 1, 5, 6, 5, 2]
+        indices: [
+          0,
+          5,
+          1,
+          0,
+          2,
+          5,
+          3,
+          4,
+          5,
+          3,
+          5,
+          6,
+          3,
+          0,
+          1,
+          3,
+          1,
+          4,
+          3,
+          6,
+          2,
+          3,
+          2,
+          0,
+          4,
+          1,
+          5,
+          6,
+          5,
+          2
+        ]
       }
     }
   }
@@ -301,7 +536,13 @@ assets {
     body : ShipHull {
       Position: {0, 0, 0}
       Mesh3: {
-        vertices: [{-2, ty, -2}, {-2, by, -2}, {2 * s, by, -2 * s}, {2, by, 2}, {-2 * s, by, 2 * s}],
+        vertices: [
+          {-2, ty, -2},
+          {-2, by, -2},
+          {2 * s, by, -2 * s},
+          {2, by, 2},
+          {-2 * s, by, 2 * s}
+        ],
         indices: [1, 2, 3, 1, 3, 4, 0, 2, 1, 0, 1, 4, 0, 3, 2, 0, 4, 3]
       }
     }
@@ -327,6 +568,7 @@ assets {
       corner {
         Position: {0, 0, 0}
         Rotation: {0, yaw, 0}
+
         if shape == H_VALLEY {
           HullValley body(hang: sy > 0)
         } else {

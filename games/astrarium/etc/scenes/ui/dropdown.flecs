@@ -24,7 +24,7 @@ template Chevron {
   const b = size / 6
 
   Layout: {}
-  LayoutItem: {width: {mode: Fixed, value: size}, height: {mode: Fixed, value: size}}
+  Item: {width: {mode: Fixed, value: size}, height: {mode: Fixed, value: size}}
   Rotation: {0, 0, match direction {
     "up": PI
     "right": PI / 2
@@ -56,7 +56,7 @@ template Chevron {
 // click chooses it. A click on the button, Tab or a press anywhere else (the dropdown loses the
 // focus) closes the list. Choosing another option reports a change.
 //
-// The list is the child list, a LayoutFloat below the button that flips above it when it does not
+// The list is the child list, a Float below the button that flips above it when it does not
 // fit below and hides (not drawn, not clicked) while a scroll view clips the button out of view,
 // staying open; its options are row points tall with inset points above and below them. over is
 // whether the pointer is over the list. The template reads no component, so its async blocks only
@@ -101,7 +101,7 @@ template HeadlessDropdown {
   }
 
   list {
-    LayoutFloat: {
+    Float: {
       h: Left, v: Top, anchor_h: Left, anchor_v: Bottom, y: -2, flip: true, hide_clipped: true
     }
   }
@@ -138,6 +138,7 @@ template HeadlessDropdown {
   async {
     while true {
       const e = await on.focus(this)
+
       if e.target == this {
         focused = true
       }
@@ -147,6 +148,7 @@ template HeadlessDropdown {
   async {
     while true {
       const e = await on.blur(this)
+
       if e.target == this {
         focused = false
         down = false
@@ -168,6 +170,7 @@ template HeadlessDropdown {
       const e = await on.move(list)
       const i = floor((list_h / 2 - e.local_y - inset) / max(row, 1))
       over = true
+
       if open && i >= 0 && i < count && i != highlight {
         highlight = i
       }
@@ -179,6 +182,7 @@ template HeadlessDropdown {
       const e = await on.press(list)
       const i = floor((list_h / 2 - e.local_y - inset) / max(row, 1))
       over = true
+
       if open && i >= 0 && i < count {
         highlight = i
       }
@@ -189,9 +193,11 @@ template HeadlessDropdown {
   async {
     while true {
       const e = await on.activate(this)
+
       if ui.activation(e) == this {
         if !e.keyboard && !disabled && open && over {
           open = false
+
           if highlight != current {
             current = highlight
             await ui.changed(this)
@@ -210,12 +216,14 @@ template HeadlessDropdown {
   async {
     while true {
       const e = await on.key_down(this)
+
       if !disabled {
         if open {
           if e.key == "Escape" {
             open = false
           } else if e.key == "Enter" || e.key == " " {
             open = false
+
             if highlight != current {
               current = highlight
               await ui.changed(this)
@@ -250,14 +258,14 @@ template Dropdown : HeadlessDropdown {
   prop row: f32 = 28
   prop inset: f32 = 4
 
-  const t = box.ui.theme[UiTheme]
+  const t = box.ui.theme[Theme]
   const ring = focused && FocusStatus[FocusStatus].visible
   const count = options.count()
   const w = width == 0 ? 160 : width
   const edge = ring ? t.focus : t.border
 
   Layout: {direction: Row, padding: {0, 0, t.padding * 1.5, t.padding}, v: Middle}
-  LayoutItem: {
+  Item: {
     width: {mode: Fixed, value: w},
     height: {mode: Fixed, value: t.control_height}
   }
@@ -276,7 +284,7 @@ template Dropdown : HeadlessDropdown {
   }
 
   gap {
-    LayoutItem: {width: {mode: Grow}}
+    Item: {width: {mode: Grow}}
   }
 
   Chevron chevron(direction: open ? "up" : "down", color: t.text_muted)
@@ -284,7 +292,7 @@ template Dropdown : HeadlessDropdown {
   list {
     if open {
       Layout: {direction: Column, padding: {inset, inset, inset, inset}}
-      LayoutItem: {width: {mode: Grow}}
+      Item: {width: {mode: Grow}}
       Rect: {1, 1}
       Rgb: t.surface
       Border: {width: 1, radius: t.radius, color: {t.border.r, t.border.g, t.border.b, 255}}
@@ -293,7 +301,7 @@ template Dropdown : HeadlessDropdown {
       for i in 0..count {
         "option_{i}" {
           Layout: {direction: Row, padding: {0, 0, t.padding, t.padding}, v: Middle}
-          LayoutItem: {width: {mode: Grow}, height: {mode: Fixed, value: row}}
+          Item: {width: {mode: Grow}, height: {mode: Fixed, value: row}}
           Rect: {1, 1}
           Border: {radius: t.radius - 1}
 
