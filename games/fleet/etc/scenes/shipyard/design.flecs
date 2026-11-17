@@ -148,10 +148,8 @@ state {
   // The kinds of the six neighbors of a cell, 0 outside the grid.
   struct RigNear(px: i32, nx: i32, py: i32, ny: i32, pz: i32, nz: i32)
 
-  // What the module of a cell needs to know of the design around it: the kinds of its
-  // neighbors, whether the cell above is drawn, its drawn hull fairing, the faces that a solid or
-  // faired neighbor covers, the diagonal neighbors that are solid (as in HullShell) and whether
-  // the fairings on its x sides lean on it.
+  // What the module of a cell needs to know of the design around it. The diagonal neighbors are
+  // solid as in HullShell; fpx and fnx tell whether the fairings on its x sides lean on it.
   struct RigCellView(
     near: RigNear, roof: bool, shape: i32, sx: i32, sy: i32, sz: i32,
     skin_px: bool, skin_nx: bool, skin_py: bool, skin_ny: bool, skin_pz: bool, skin_nz: bool,
@@ -203,8 +201,8 @@ state {
   }
 
   fn fairable(k: i32) -> bool {
-    k != K_EMPTY && k != K_WEAPON && k != K_ENGINE && k != K_DOCK && k != K_HULL && k != K_RADIATOR &&
-    k != K_DRILL && k != K_BUILDER
+    k != K_EMPTY && k != K_WEAPON && k != K_ENGINE && k != K_DOCK && k != K_HULL &&
+    k != K_RADIATOR && k != K_DRILL && k != K_BUILDER
   }
 
   fn racked(k: i32) -> bool {
@@ -311,7 +309,8 @@ state {
 
   fn kind_mass(k: i32) -> f32 {
     match k {
-      1: 14; 2: 10; 3: 12; 4: 24; 5: 9; 6: 16; 7: 15; 8: 20; 9: 11; 10: 9; 11: 4; 12: 3; 13: 5; 14: 12; 15: 8; 16: 14; 17: 10
+      1: 14; 2: 10; 3: 12; 4: 24; 5: 9; 6: 16; 7: 15; 8: 20; 9: 11
+      10: 9; 11: 4; 12: 3; 13: 5; 14: 12; 15: 8; 16: 14; 17: 10
       _: 0
     }
   }
@@ -443,7 +442,6 @@ state {
     g
   }
 
-  // The highest deck of a plan with a module on it.
   fn plan_top(plan: RigPlan) -> i32 {
     mut top: i32 = 0
 
@@ -478,12 +476,14 @@ state {
       const y = (i - i % LAYER) / LAYER
 
       if k != 0 && y <= cut {
-        const shape = shaped(k) && !(d.shape[i] == H_BLOCK || (d.sy[i] > 0 && y + 1 > cut)) ? d.shape[i] : 0
+        const shape = shaped(k) && !(d.shape[i] == H_BLOCK || (d.sy[i] > 0 && y + 1 > cut)) ?
+          d.shape[i] : 0
         drawn[i] = shape
         solid[i] = hulled(k) || (shaped(k) && shape == 0)
 
         if shape != 0 && shape != H_HIP {
-          faces[i] = (d.sx[i] == -1 ? 1 : 0) + (d.sx[i] == 1 ? 2 : 0) + (d.sz[i] == -1 ? 4 : 0) + (d.sz[i] == 1 ? 8 : 0)
+          faces[i] = (d.sx[i] == -1 ? 1 : 0) + (d.sx[i] == 1 ? 2 : 0) +
+            (d.sz[i] == -1 ? 4 : 0) + (d.sz[i] == 1 ? 8 : 0)
         }
 
         if shape == H_SLOPE || shape == H_VALLEY || shape == H_HIP {

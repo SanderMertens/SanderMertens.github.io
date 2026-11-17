@@ -374,104 +374,105 @@ assets {
     lamp_b : HarborAmber { Position: {0, y + h / 2 + 2, e1 - 6.15}; Box: {w * 0.5, 0.8, 0.3} }
   }
 
-  // The inner and middle rings and the corridors that join them to the hub, each other and the hangar wall.
-  template HarborRings {
-    ring_inner {
-      core : HarborHull {
-        Position: {0, 10, 0}
-        Tube: {radius: 446, thickness: 92, length: 80, segments: 128}
+  template HarborRingInner {
+    core : HarborHull {
+      Position: {0, 10, 0}
+      Tube: {radius: 446, thickness: 92, length: 80, segments: 128}
+    }
+
+    HarborRingFace face_out(
+      r: 450,
+      out: true,
+      n: 48,
+      bot: -16,
+      ya: -3,
+      top: 50,
+      seed: 0,
+      seg: 128,
+      deck: -15,
+      doors: 6,
+      door_at: 0
+    )
+    HarborRingFace face_in(
+      r: 350,
+      out: false,
+      n: 32,
+      bot: -30,
+      ya: -6,
+      top: 50,
+      seed: 3,
+      seg: 96,
+      deck: -20,
+      doors: 4,
+      door_at: 2
+    )
+    walk : HarborDeck {
+      Position: {0, 50.15, 0}
+      Tube: {radius: 446, thickness: 8, length: 0.3, segments: 128}
+    }
+
+    walk_line : HarborYellow {
+      Position: {0, 50.2, 0}
+      Tube: {radius: 438, thickness: 0.6, length: 0.3, segments: 128}
+    }
+
+    plant : HarborDeck {
+      Position: {0, 50.1, 0}
+      Tube: {radius: 423, thickness: 46, length: 0.2, segments: 128}
+    }
+
+    seam_a : HarborPanel {
+      Position: {0, 50.15, 0}
+      Tube: {radius: 424, thickness: 1, length: 0.3, segments: 128}
+    }
+
+    seam_b : HarborPanel {
+      Position: {0, 50.15, 0}
+      Tube: {radius: 378, thickness: 1, length: 0.3, segments: 128}
+    }
+
+    for v in 0..24 {
+      const a = (v + 0.25) * PI / 12
+      "vent_{v}" : HarborRingLouver {
+        Position: {sin(a) * 430.5, 51.5, cos(a) * 430.5}
+        Rotation: {0, a, 0}
+        Box: {14, 3, 9}
+        texture.Transform: {scale_x: 2, scale_y: 1}
+      }
+    }
+
+    for m in 0..32 {
+      const a = (m + 0.5) * PI / 16
+      "skylight_{m}" : HarborPanel {
+        Position: {sin(a) * 400, 50.8, cos(a) * 400}
+        Rotation: {0, a, 0}
+        Box: {8, 1.6, 30}
       }
 
-      HarborRingFace face_out(
-        r: 450,
-        out: true,
-        n: 48,
-        bot: -16,
-        ya: -3,
-        top: 50,
-        seed: 0,
-        seg: 128,
-        deck: -15,
-        doors: 6,
-        door_at: 0
-      )
-      HarborRingFace face_in(
-        r: 350,
-        out: false,
-        n: 32,
-        bot: -30,
-        ya: -6,
-        top: 50,
-        seed: 3,
-        seg: 96,
-        deck: -20,
-        doors: 4,
-        door_at: 2
-      )
-      walk : HarborDeck {
-        Position: {0, 50.15, 0}
-        Tube: {radius: 446, thickness: 8, length: 0.3, segments: 128}
+      "skylight_glass_{m}" : HarborRingGlassCool {
+        Position: {sin(a) * 400, 51.7, cos(a) * 400}
+        Rotation: {0, a, 0}
+        Box: {6, 0.3, 28}
+        texture.Transform: {scale_x: 0.75, scale_y: 3.5, offset_x: (m % 4) * 0.25}
       }
+    }
 
-      walk_line : HarborYellow {
-        Position: {0, 50.2, 0}
-        Tube: {radius: 438, thickness: 0.6, length: 0.3, segments: 128}
-      }
+    HarborRingRack rack(r: 366, y: 50, n: 48, seg: 128)
 
-      plant : HarborDeck {
-        Position: {0, 50.1, 0}
-        Tube: {radius: 423, thickness: 46, length: 0.2, segments: 128}
-      }
+    for m in 0..32 {
+      const a = m * PI / 16
 
-      seam_a : HarborPanel {
-        Position: {0, 50.15, 0}
-        Tube: {radius: 424, thickness: 1, length: 0.3, segments: 128}
-      }
-
-      seam_b : HarborPanel {
-        Position: {0, 50.15, 0}
-        Tube: {radius: 378, thickness: 1, length: 0.3, segments: 128}
-      }
-
-      for v in 0..24 {
-        const a = (v + 0.25) * PI / 12
-        "vent_{v}" : HarborRingLouver {
-          Position: {sin(a) * 430.5, 51.5, cos(a) * 430.5}
+      if m % 8 != 0 {
+        "roof_{m}" {
           Rotation: {0, a, 0}
-          Box: {14, 3, 9}
-          texture.Transform: {scale_x: 2, scale_y: 1}
-        }
-      }
-
-      for m in 0..32 {
-        const a = (m + 0.5) * PI / 16
-        "skylight_{m}" : HarborPanel {
-          Position: {sin(a) * 400, 50.8, cos(a) * 400}
-          Rotation: {0, a, 0}
-          Box: {8, 1.6, 30}
-        }
-
-        "skylight_glass_{m}" : HarborRingGlassCool {
-          Position: {sin(a) * 400, 51.7, cos(a) * 400}
-          Rotation: {0, a, 0}
-          Box: {6, 0.3, 28}
-          texture.Transform: {scale_x: 0.75, scale_y: 3.5, offset_x: (m % 4) * 0.25}
-        }
-      }
-
-      HarborRingRack rack(r: 366, y: 50, n: 48, seg: 128)
-
-      for m in 0..32 {
-        const a = m * PI / 16
-
-        if m % 8 != 0 {
-          "roof_{m}" {
-            Rotation: {0, a, 0}
-            HarborRoofModule unit(kind: (m * 3) % 5, mast: 25) { Position: {0, 50, 400} }
-          }
+          HarborRoofModule unit(kind: (m * 3) % 5, mast: 25) { Position: {0, 50, 400} }
         }
       }
     }
+  }
+
+  template HarborRings {
+    HarborRingInner ring_inner
 
     for c in 0..8 {
       "spoke_inner_{c}" {

@@ -145,11 +145,10 @@ assets {
     }
   }
 
-  // The skin of one cell: a plate on every face that no visible module covers, rounded where two
-  // exposed faces meet. The xy, xz and yz flags tell whether the diagonal neighbor in that plane
-  // is there (p for the positive side, n for the negative one), which decides whether a rounded
-  // edge runs on into the next cell or ends against a wall and needs its gap filled.
-  template HullShell {
+  // The skin of one cell: a plate on every face that no visible module covers. The xy, xz and
+  // yz flags tell whether the diagonal neighbor in that plane is there, which decides whether a
+  // rounded edge runs on into the next cell or ends against a wall and needs its gap filled.
+  template HullShellEdges {
     prop px: bool = true
     prop nx: bool = true
     prop py: bool = true
@@ -172,65 +171,12 @@ assets {
     prop front: bool = true
 
     const r = RAD
-    const sk = SKIN
-    const by = 1.98
-    const bh = 0.22
-    const ly = 1.74
-    const lh = 0.05
     const ax0 = nx ? -2 + r : -2
     const ax1 = px ? 2 - r : 2
     const ay0 = ny ? r : 0
     const ay1 = py ? CH - r : CH
     const az0 = nz ? -2 + r : -2
     const az1 = pz ? 2 - r : 2
-
-    if px {
-      HullPlate side_px(x0: 2 - sk, x1: 2, y0: ay0, y1: ay1, z0: az0, z1: az1)
-
-      if stripe {
-        band_px : ShipStripe {
-          Position: {2 + 0.006, by, (az0 + az1) / 2}
-          Box: {0.012, bh, az1 - az0}
-        }
-
-        line_px : ShipTrim {
-          Position: {2 + 0.006, ly, (az0 + az1) / 2}
-          Box: {0.012, lh, az1 - az0}
-        }
-      }
-    }
-
-    if nx {
-      HullPlate side_nx(x0: -2, x1: -2 + sk, y0: ay0, y1: ay1, z0: az0, z1: az1)
-
-      if stripe {
-        band_nx : ShipStripe {
-          Position: {-2 - 0.006, by, (az0 + az1) / 2}
-          Box: {0.012, bh, az1 - az0}
-        }
-
-        line_nx : ShipTrim {
-          Position: {-2 - 0.006, ly, (az0 + az1) / 2}
-          Box: {0.012, lh, az1 - az0}
-        }
-      }
-    }
-
-    if py {
-      HullPlate side_py(x0: ax0, x1: ax1, y0: CH - sk, y1: CH, z0: az0, z1: az1)
-    }
-
-    if ny {
-      HullPlate side_ny(x0: ax0, x1: ax1, y0: 0, y1: sk, z0: az0, z1: az1, dark: true)
-    }
-
-    if pz && front {
-      HullPlate side_pz(x0: ax0, x1: ax1, y0: ay0, y1: ay1, z0: 2 - sk, z1: 2)
-    }
-
-    if nz {
-      HullPlate side_nz(x0: ax0, x1: ax1, y0: ay0, y1: ay1, z0: -2, z1: -2 + sk)
-    }
 
     if px && py {
       HullEdgeZ ez_pp(
@@ -374,6 +320,69 @@ assets {
         f1: !py && (xy_np || yz_pn),
         r: r
       )
+    }
+  }
+
+  template HullShell : HullShellEdges {
+    const r = RAD
+    const sk = SKIN
+    const by = 1.98
+    const bh = 0.22
+    const ly = 1.74
+    const lh = 0.05
+    const ax0 = nx ? -2 + r : -2
+    const ax1 = px ? 2 - r : 2
+    const ay0 = ny ? r : 0
+    const ay1 = py ? CH - r : CH
+    const az0 = nz ? -2 + r : -2
+    const az1 = pz ? 2 - r : 2
+
+    if px {
+      HullPlate side_px(x0: 2 - sk, x1: 2, y0: ay0, y1: ay1, z0: az0, z1: az1)
+
+      if stripe {
+        band_px : ShipStripe {
+          Position: {2 + 0.006, by, (az0 + az1) / 2}
+          Box: {0.012, bh, az1 - az0}
+        }
+
+        line_px : ShipTrim {
+          Position: {2 + 0.006, ly, (az0 + az1) / 2}
+          Box: {0.012, lh, az1 - az0}
+        }
+      }
+    }
+
+    if nx {
+      HullPlate side_nx(x0: -2, x1: -2 + sk, y0: ay0, y1: ay1, z0: az0, z1: az1)
+
+      if stripe {
+        band_nx : ShipStripe {
+          Position: {-2 - 0.006, by, (az0 + az1) / 2}
+          Box: {0.012, bh, az1 - az0}
+        }
+
+        line_nx : ShipTrim {
+          Position: {-2 - 0.006, ly, (az0 + az1) / 2}
+          Box: {0.012, lh, az1 - az0}
+        }
+      }
+    }
+
+    if py {
+      HullPlate side_py(x0: ax0, x1: ax1, y0: CH - sk, y1: CH, z0: az0, z1: az1)
+    }
+
+    if ny {
+      HullPlate side_ny(x0: ax0, x1: ax1, y0: 0, y1: sk, z0: az0, z1: az1, dark: true)
+    }
+
+    if pz && front {
+      HullPlate side_pz(x0: ax0, x1: ax1, y0: ay0, y1: ay1, z0: 2 - sk, z1: 2)
+    }
+
+    if nz {
+      HullPlate side_nz(x0: ax0, x1: ax1, y0: ay0, y1: ay1, z0: -2, z1: -2 + sk)
     }
 
     if px && py && pz {

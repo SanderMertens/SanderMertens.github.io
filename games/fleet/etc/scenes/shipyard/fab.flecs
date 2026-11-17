@@ -240,6 +240,264 @@ assets {
     }
   }
 
+  template FabBayFlank {
+    prop fa: f32 = 0
+    prop ap: f32 = 0
+    prop zl: f32 = 0
+    prop power: f32 = 1
+
+    Position: {cos(fa) * ap, sin(fa) * ap, 0}
+    Rotation: {0, 0, fa}
+    run : PowerRunLights {
+      Position: {0.01, 0.25, 0}
+      Box: {0.02, 0.1, zl - 0.2}
+      Emissive: {strength: 6 * power, color: {255, 196, 120}}
+    }
+
+    for v in 0..3 {
+      "vent_{v}" : ShipRecess {
+        Position: {0.006, -0.15, (v - 1) * 1.05}
+        Box: {0.02, 0.3, 0.7}
+      }
+    }
+
+    for c in 0..2 {
+      "conduit_{c}" : ShipCopper {
+        Position: {0.06, -0.55 + c * 0.13, 0}
+        Rotation: {HALF_PI, 0, 0}
+        Cylinder: {radius: 0.045, length: zl, segments: 8, smooth: true}
+      }
+    }
+  }
+
+  template FabBayPortal {
+    prop s: i32 = 0
+    prop r: f32 = 1
+    prop rr: f32 = 0
+    prop ap: f32 = 0
+    prop hf: f32 = 0
+    prop pt: f32 = 0
+    prop ze: f32 = 0
+    prop power: f32 = 1
+    const sx = (s - 0.5) * 2
+    const on = power > 0
+    const status: Emissive = match on { true: {4 * power, {90, 255, 110}}; _: {1.5, {255, 60, 40}} }
+
+    Position: {0, 0, sx * ze}
+    ring {
+      Rotation: {0, 0, PI / 8}
+      frame : ShipYellow {
+        Rotation: {HALF_PI, 0, 0}
+        Tube: {radius: rr, thickness: 0.28, length: pt, segments: 8}
+      }
+    }
+
+    collar : ShipTrim {
+      Rotation: {HALF_PI, 0, 0}
+      Tube: {radius: r * 1.14, thickness: 0.16, length: 0.2, segments: 40, smooth: true}
+    }
+
+    for i in 0..4 {
+      const a = PI / 4 + i * HALF_PI
+      const s0 = r * 1.1
+      const s1 = ap - 0.2
+      "spoke_{i}" : ShipTrim {
+        Position: {cos(a) * (s0 + s1) / 2, sin(a) * (s0 + s1) / 2, 0}
+        Rotation: {0, 0, a}
+        Box: {s1 - s0, 0.14, 0.16}
+      }
+    }
+
+    stripe : ShipHazard {
+      Position: {0, ap - 0.14, (0 - sx) * (pt / 2 + 0.006)}
+      Box: {2 * hf - 0.3, 0.2, 0.01}
+    }
+
+    for p in 0..2 {
+      const px = (p - 0.5) * 2
+      const fa = p == 0 ? PI * 0.75 : PI * 0.25
+      "flood_{p}" {
+        Position: {cos(fa) * (ap - 0.36), sin(fa) * (ap - 0.36), (0 - sx) * 0.24}
+        Rotation: {0, 0, fa}
+        housing : ShipTrim { Box: {0.18, 0.34, 0.18} }
+        const fl = lit_share(power, s * 2 + p, 4)
+        lens : PowerLamp {
+          Position: {-0.095, 0, 0}
+          Box: {0.01, 0.28, 0.14}
+          Emissive: {strength: 4 * fl, color: {220, 236, 255}}
+        }
+
+        beam : FabBeam {
+          Position: {-0.7, 0, 0}
+          Rotation: {0, 0, HALF_PI}
+          Frustum: {
+            radius_bottom: 0.14,
+            radius_top: 0.5,
+            length: 1.2,
+            segments: 16,
+            smooth: true
+          }
+          Opacity: {0.035 * fl}
+          Emissive: {strength: 0.8 * fl, color: {255, 236, 200}}
+          Ignore
+        }
+      }
+
+      "status_{p}" : PowerLamp {
+        Position: {px * (ap + 0.005), 0, 0}
+        Box: {0.02, 0.24, 0.1}
+        Emissive: status
+      }
+    }
+
+    beacon : ShipBeaconWhite {
+      Position: {0, ap + 0.05, 0}
+      Sphere: {radius: 0.06, segments: 3, smooth: true}
+    }
+  }
+
+  template FabBaySaddle {
+    prop c: i32 = 0
+    prop top: f32 = 0
+    prop hw: f32 = 0
+    prop fd: f32 = 0
+
+    Position: {0, fd, c == 0 ? -1.04 : -0.02}
+    pad : ShipTrim { Position: {0, 0.03, 0}; Box: {hw * 2.1, 0.06, 0.36} }
+
+    for s in 0..2 {
+      const sx = (s - 0.5) * 2
+      "ram_{s}" : ShipChrome {
+        Position: {sx * hw * 0.6, top / 2, 0}
+        Cylinder: {radius: 0.045, length: top, segments: 10, smooth: true}
+      }
+
+      "sleeve_{s}" : ShipTrim {
+        Position: {sx * hw * 0.6, 0.17, 0}
+        Cylinder: {radius: 0.075, length: 0.24, segments: 10, smooth: true}
+      }
+
+      "chock_{s}" : ShipRubber {
+        Position: {sx * hw * 0.6, top - 0.02, 0}
+        Box: {0.18, 0.04, 0.22}
+      }
+    }
+
+    yoke : ShipYellow { Position: {0, top - 0.1, 0}; Box: {hw * 1.7, 0.12, 0.26} }
+  }
+
+  template FabBayCrane {
+    prop r: f32 = 1
+    prop cz: f32 = 0
+    prop gx: f32 = 0
+    prop gy: f32 = 0
+    prop tx0: f32 = 0
+    prop yc: f32 = 0
+    prop power: f32 = 1
+
+    Position: {0, 0, cz}
+
+    for s in 0..2 {
+      const sx = (s - 0.5) * 2
+      "truck_{s}" : ShipTrim { Position: {sx * gx, gy - 0.06, 0}; Box: {0.34, 0.3, 0.56} }
+      "girder_{s}" : ShipYellow {
+        Position: {0, gy - 0.26, (s - 0.5) * 0.3}
+        Box: {2 * gx + 0.1, 0.2, 0.09}
+      }
+
+      "cable_{s}" : ShipSteel {
+        Position: {tx0, (gy - 0.5 + yc + 1.05) / 2, (s - 0.5) * 0.22}
+        Cylinder: {radius: 0.012, length: gy - 0.5 - yc - 1.05, segments: 6}
+      }
+
+      "sling_{s}" : ShipSteel {
+        Position: {tx0, yc + 0.95, (s - 0.5) * 0.4}
+        Box: {0.015, 0.16, 0.015}
+      }
+    }
+
+    trolley : ShipHullDark { Position: {tx0, gy - 0.42, 0}; Box: {0.42, 0.18, 0.46} }
+    drum : ShipSteel {
+      Position: {tx0, gy - 0.42, 0}
+      Rotation: {HALF_PI, 0, 0}
+      Cylinder: {radius: 0.08, length: 0.5, segments: 12, smooth: true}
+    }
+
+    spreader : ShipYellow { Position: {tx0, yc + 1.05, 0}; Box: {0.08, 0.06, 0.6} }
+    plate : ShipHullFine {
+      Position: {tx0, yc + 0.86, 0}
+      Rotation: {0, 0, 0.12}
+      Box: {0.56, 0.035, 0.46}
+    }
+
+    warn : PowerLamp {
+      Position: {tx0, gy - 0.3, 0.25}
+      Sphere: {radius: 0.04, segments: 3, smooth: true}
+      Emissive: {strength: 4 * power, color: {255, 160, 50}}
+    }
+
+    work_light : PowerLight {
+      Position: {0, gy - 0.65, 0.85}
+      PointLight: {intensity: 5 * power, range: r * 3.2}
+      Rgb: {255, 236, 210}
+    }
+  }
+
+  template FabBayBooth {
+    prop ap: f32 = 0
+    prop fd: f32 = 0
+    prop ze: f32 = 0
+    prop power: f32 = 1
+
+    Position: {0.24 - ap, fd + 0.25, ze - 0.4}
+    cab : ShipHullDark { Box: {0.36, 0.5, 0.5} }
+    mount : ShipTrim { Position: {-0.2, 0, 0}; Box: {0.06, 0.56, 0.58} }
+    glass : PowerWindow {
+      Position: {0.185, 0.02, 0}
+      Box: {0.01, 0.24, 0.42}
+      Emissive: {strength: 3.2 * power, color: {255, 204, 136}}
+    }
+
+    sill : PowerLamp {
+      Position: {0.185, -0.15, 0}
+      Box: {0.012, 0.02, 0.42}
+      Emissive: {strength: 4 * power, color: {80, 214, 255}}
+    }
+  }
+
+  template FabBayStack {
+    prop ap: f32 = 0
+    prop fd: f32 = 0
+
+    Position: {ap - 0.85, fd, 1.15}
+    pallet : ShipTrim { Position: {0, 0.03, 0}; Box: {0.5, 0.06, 0.6} }
+
+    for p in 0..4 {
+      "sheet_{p}" : ShipHullFine {
+        Position: {0, 0.085 + p * 0.05, 0}
+        Rotation: {0, (p % 2 - 0.5) * 0.08, 0}
+        Box: {0.46, 0.04, 0.56}
+      }
+    }
+  }
+
+  template FabBaySpool {
+    prop s: i32 = 0
+    prop ap: f32 = 0
+    prop fd: f32 = 0
+
+    Position: {0.85 - ap, fd + 0.24, s * 0.55 - 0.05}
+    Rotation: {HALF_PI, 0, 0}
+    core : ShipCopper { Cylinder: {radius: 0.17, length: 0.36, segments: 16, smooth: true} }
+
+    for f in 0..2 {
+      "flange_{f}" : ShipTrim {
+        Position: {0, (f - 0.5) * 0.4, 0}
+        Cylinder: {radius: 0.24, length: 0.04, segments: 16, smooth: true}
+      }
+    }
+  }
+
   template FabBay {
     prop r: f32 = 1
     prop core: bool = true
@@ -248,8 +506,6 @@ assets {
     prop seed: i32 = 0
     prop power: f32 = 1
 
-    const on = power > 0
-    const status: Emissive = match on { true: {4 * power, {90, 255, 110}}; _: {1.5, {255, 60, 40}} }
     const rr = core ? r * 1.4 : r * 1.55
     const ap = rr * 0.92388
     const hf = rr * 0.38268
@@ -302,30 +558,7 @@ assets {
           Box: {0.16, 0.006, zl - pt - 0.1}
         }
 
-        "flank_{s}" {
-          Position: {cos(fa) * ap, sin(fa) * ap, 0}
-          Rotation: {0, 0, fa}
-          run : PowerRunLights {
-            Position: {0.01, 0.25, 0}
-            Box: {0.02, 0.1, zl - 0.2}
-            Emissive: {strength: 6 * power, color: {255, 196, 120}}
-          }
-
-          for v in 0..3 {
-            "vent_{v}" : ShipRecess {
-              Position: {0.006, -0.15, (v - 1) * 1.05}
-              Box: {0.02, 0.3, 0.7}
-            }
-          }
-
-          for c in 0..2 {
-            "conduit_{c}" : ShipCopper {
-              Position: {0.06, -0.55 + c * 0.13, 0}
-              Rotation: {HALF_PI, 0, 0}
-              Cylinder: {radius: 0.045, length: zl, segments: 8, smooth: true}
-            }
-          }
-        }
+        FabBayFlank "flank_{s}"(fa: fa, ap: ap, zl: zl, power: power)
 
         "end_band_{s}" : ShipHazard {
           Position: {0, 0 - (ap + hf) / 2, sx * (hz / 2 + 0.008)}
@@ -367,79 +600,7 @@ assets {
           Emissive: {strength: 4 * lit_share(power, s, 2), color: {220, 236, 255}}
         }
 
-        "portal_{s}" {
-          Position: {0, 0, sx * ze}
-          ring {
-            Rotation: {0, 0, PI / 8}
-            frame : ShipYellow {
-              Rotation: {HALF_PI, 0, 0}
-              Tube: {radius: rr, thickness: 0.28, length: pt, segments: 8}
-            }
-          }
-
-          collar : ShipTrim {
-            Rotation: {HALF_PI, 0, 0}
-            Tube: {radius: r * 1.14, thickness: 0.16, length: 0.2, segments: 40, smooth: true}
-          }
-
-          for i in 0..4 {
-            const a = PI / 4 + i * HALF_PI
-            const s0 = r * 1.1
-            const s1 = ap - 0.2
-            "spoke_{i}" : ShipTrim {
-              Position: {cos(a) * (s0 + s1) / 2, sin(a) * (s0 + s1) / 2, 0}
-              Rotation: {0, 0, a}
-              Box: {s1 - s0, 0.14, 0.16}
-            }
-          }
-
-          stripe : ShipHazard {
-            Position: {0, ap - 0.14, (0 - sx) * (pt / 2 + 0.006)}
-            Box: {2 * hf - 0.3, 0.2, 0.01}
-          }
-
-          for p in 0..2 {
-            const px = (p - 0.5) * 2
-            const fa = p == 0 ? PI * 0.75 : PI * 0.25
-            "flood_{p}" {
-              Position: {cos(fa) * (ap - 0.36), sin(fa) * (ap - 0.36), (0 - sx) * 0.24}
-              Rotation: {0, 0, fa}
-              housing : ShipTrim { Box: {0.18, 0.34, 0.18} }
-              const fl = lit_share(power, s * 2 + p, 4)
-              lens : PowerLamp {
-                Position: {-0.095, 0, 0}
-                Box: {0.01, 0.28, 0.14}
-                Emissive: {strength: 4 * fl, color: {220, 236, 255}}
-              }
-
-              beam : FabBeam {
-                Position: {-0.7, 0, 0}
-                Rotation: {0, 0, HALF_PI}
-                Frustum: {
-                  radius_bottom: 0.14,
-                  radius_top: 0.5,
-                  length: 1.2,
-                  segments: 16,
-                  smooth: true
-                }
-                Opacity: {0.035 * fl}
-                Emissive: {strength: 0.8 * fl, color: {255, 236, 200}}
-                Ignore
-              }
-            }
-
-            "status_{p}" : PowerLamp {
-              Position: {px * (ap + 0.005), 0, 0}
-              Box: {0.02, 0.24, 0.1}
-              Emissive: status
-            }
-          }
-
-          beacon : ShipBeaconWhite {
-            Position: {0, ap + 0.05, 0}
-            Sphere: {radius: 0.06, segments: 3, smooth: true}
-          }
-        }
+        FabBayPortal "portal_{s}"(s: s, r: r, rr: rr, ap: ap, hf: hf, pt: pt, ze: ze, power: power)
       }
 
       for i in 0..8 {
@@ -468,30 +629,7 @@ assets {
 
       for c in 0..2 {
         const top = cb - fd - (c == 0 ? 0 : 0.3 * kx)
-        "saddle_{c}" {
-          Position: {0, fd, c == 0 ? -1.04 : -0.02}
-          pad : ShipTrim { Position: {0, 0.03, 0}; Box: {hw * 2.1, 0.06, 0.36} }
-
-          for s in 0..2 {
-            const sx = (s - 0.5) * 2
-            "ram_{s}" : ShipChrome {
-              Position: {sx * hw * 0.6, top / 2, 0}
-              Cylinder: {radius: 0.045, length: top, segments: 10, smooth: true}
-            }
-
-            "sleeve_{s}" : ShipTrim {
-              Position: {sx * hw * 0.6, 0.17, 0}
-              Cylinder: {radius: 0.075, length: 0.24, segments: 10, smooth: true}
-            }
-
-            "chock_{s}" : ShipRubber {
-              Position: {sx * hw * 0.6, top - 0.02, 0}
-              Box: {0.18, 0.04, 0.22}
-            }
-          }
-
-          yoke : ShipYellow { Position: {0, top - 0.1, 0}; Box: {hw * 1.7, 0.12, 0.26} }
-        }
+        FabBaySaddle "saddle_{c}"(c: c, top: top, hw: hw, fd: fd)
       }
 
       arm_0 {
@@ -527,98 +665,14 @@ assets {
         FabArm a(sx: -1, tx: ap - 0.2 - hw - 0.04, ty: yc - 0.1 - yr, power: lit_share(power, 3, 4))
       }
 
-      crane {
-        Position: {0, 0, cz}
+      FabBayCrane crane(r: r, cz: cz, gx: gx, gy: gy, tx0: tx0, yc: yc, power: power)
 
-        for s in 0..2 {
-          const sx = (s - 0.5) * 2
-          "truck_{s}" : ShipTrim { Position: {sx * gx, gy - 0.06, 0}; Box: {0.34, 0.3, 0.56} }
-          "girder_{s}" : ShipYellow {
-            Position: {0, gy - 0.26, (s - 0.5) * 0.3}
-            Box: {2 * gx + 0.1, 0.2, 0.09}
-          }
+      FabBayBooth booth(ap: ap, fd: fd, ze: ze, power: power)
 
-          "cable_{s}" : ShipSteel {
-            Position: {tx0, (gy - 0.5 + yc + 1.05) / 2, (s - 0.5) * 0.22}
-            Cylinder: {radius: 0.012, length: gy - 0.5 - yc - 1.05, segments: 6}
-          }
-
-          "sling_{s}" : ShipSteel {
-            Position: {tx0, yc + 0.95, (s - 0.5) * 0.4}
-            Box: {0.015, 0.16, 0.015}
-          }
-        }
-
-        trolley : ShipHullDark { Position: {tx0, gy - 0.42, 0}; Box: {0.42, 0.18, 0.46} }
-        drum : ShipSteel {
-          Position: {tx0, gy - 0.42, 0}
-          Rotation: {HALF_PI, 0, 0}
-          Cylinder: {radius: 0.08, length: 0.5, segments: 12, smooth: true}
-        }
-
-        spreader : ShipYellow { Position: {tx0, yc + 1.05, 0}; Box: {0.08, 0.06, 0.6} }
-        plate : ShipHullFine {
-          Position: {tx0, yc + 0.86, 0}
-          Rotation: {0, 0, 0.12}
-          Box: {0.56, 0.035, 0.46}
-        }
-
-        warn : PowerLamp {
-          Position: {tx0, gy - 0.3, 0.25}
-          Sphere: {radius: 0.04, segments: 3, smooth: true}
-          Emissive: {strength: 4 * power, color: {255, 160, 50}}
-        }
-
-        work_light : PowerLight {
-          Position: {0, gy - 0.65, 0.85}
-          PointLight: {intensity: 5 * power, range: r * 3.2}
-          Rgb: {255, 236, 210}
-        }
-      }
-
-      booth {
-        Position: {0.24 - ap, fd + 0.25, ze - 0.4}
-        cab : ShipHullDark { Box: {0.36, 0.5, 0.5} }
-        mount : ShipTrim { Position: {-0.2, 0, 0}; Box: {0.06, 0.56, 0.58} }
-        glass : PowerWindow {
-          Position: {0.185, 0.02, 0}
-          Box: {0.01, 0.24, 0.42}
-          Emissive: {strength: 3.2 * power, color: {255, 204, 136}}
-        }
-
-        sill : PowerLamp {
-          Position: {0.185, -0.15, 0}
-          Box: {0.012, 0.02, 0.42}
-          Emissive: {strength: 4 * power, color: {80, 214, 255}}
-        }
-      }
-
-      stack {
-        Position: {ap - 0.85, fd, 1.15}
-        pallet : ShipTrim { Position: {0, 0.03, 0}; Box: {0.5, 0.06, 0.6} }
-
-        for p in 0..4 {
-          "sheet_{p}" : ShipHullFine {
-            Position: {0, 0.085 + p * 0.05, 0}
-            Rotation: {0, (p % 2 - 0.5) * 0.08, 0}
-            Box: {0.46, 0.04, 0.56}
-          }
-        }
-      }
+      FabBayStack stack(ap: ap, fd: fd)
 
       for s in 0..2 {
-        "spool_{s}" {
-          Position: {0.85 - ap, fd + 0.24, s * 0.55 - 0.05}
-          Rotation: {HALF_PI, 0, 0}
-          core : ShipCopper { Cylinder: {radius: 0.17, length: 0.36, segments: 16, smooth: true} }
-
-          for f in 0..2 {
-            "flange_{f}" : ShipTrim {
-              Position: {0, (f - 0.5) * 0.4, 0}
-              Cylinder: {radius: 0.24, length: 0.04, segments: 16, smooth: true}
-            }
-          }
-        }
+        FabBaySpool "spool_{s}"(s: s, ap: ap, fd: fd)
       }
 
       for g in 0..3 {

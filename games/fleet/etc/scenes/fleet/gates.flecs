@@ -152,7 +152,6 @@ assets {
     head : HarborHullDark { Position: {0, h - 3, 0}; Box: {w + 8, 6, d + 6} }
   }
 
-  // The arms that carry the station out to the liner gates.
   template HarborGateArms {
     const p = 722 / 12
 
@@ -307,9 +306,7 @@ assets {
   }
 
   // A clamp boom on the wall of a dock, hinged at the origin on a vertical axis. It lies folded
-  // along the wall (-z, or +z when fold is -1) when not down and swings out (+x) to the near flank
-  // of a liner when down, and set pushes its pad onto the hull, reach out from the hinge. fueling
-  // lights the fuel line along its top.
+  // along the wall (-z, or +z when fold is -1) and swings out (+x) to a liner when down.
   template HarborClamp {
     prop down: bool = false
     prop set: bool = false
@@ -409,10 +406,388 @@ assets {
     }
   }
 
+  template HarborGateGangway {
+    prop set: bool = false
+    collar : HarborHullDark { Position: {2, 0, 0}; Box: {4, 17, 17} }
+    tube : HarborWhite {
+      Position: {9, 0, 0}
+      Rotation: {0, 0, HALF_PI}
+      Cylinder: {radius: 5, length: 14, segments: 16}
+    }
+
+    band_a : HarborPanel {
+      Position: {6, 0, 0}
+      Rotation: {0, 0, HALF_PI}
+      Cylinder: {radius: 5.5, length: 1, segments: 16}
+    }
+
+    band_b : HarborPanel {
+      Position: {13, 0, 0}
+      Rotation: {0, 0, HALF_PI}
+      Cylinder: {radius: 5.5, length: 1, segments: 16}
+    }
+
+    windows : HarborWindow { Position: {9.5, 0.5, 0}; Box: {7, 1.2, 10.1} }
+    strut : HarborSteel {
+      Position: {5, -9.5, 0}
+      Rotation: {0, 0, 0.73}
+      Box: {13.4, 1.5, 1.5}
+    }
+
+    tele {
+      Position: {set ? 20 : 14, 0, 0}
+      Transition: [Position: {duration: 4, timing_function: EaseInOut}]
+      tube : HarborWhite {
+        Rotation: {0, 0, HALF_PI}
+        Cylinder: {radius: 4.4, length: 12, segments: 16}
+      }
+
+      stripe : HarborHazard {
+        Position: {3.5, 0, 0}
+        Rotation: {0, 0, HALF_PI}
+        Cylinder: {radius: 4.5, length: 1.5, segments: 16}
+      }
+
+      rim : HarborYellow {
+        Position: {6, 0, 0}
+        Rotation: {0, 0, HALF_PI}
+        Cylinder: {radius: 6, length: 2, segments: 16}
+      }
+
+      seal : HarborRubber {
+        Position: {7.5, 0, 0}
+        Rotation: {0, 0, HALF_PI}
+        Cylinder: {radius: 5.4, length: 1, segments: 16}
+      }
+
+      lamp {
+        Position: {6, 7, 0}
+        Sphere: {radius: 1, segments: 8}
+
+        if set {
+          Rgb: {110, 240, 130}
+          Emissive: {strength: 8, color: {90, 255, 110}}
+        } else {
+          Rgb: {255, 176, 60}
+          Emissive: {strength: 6, color: {255, 150, 40}}
+        }
+      }
+    }
+  }
+
+  template HarborGateSide0 {
+    prop idx: i32 = 0
+    prop label: string = "NORTH GATE"
+    sign : HarborSign { Position: {-53, 100, 55}; Box: {1, 40, 240} }
+    rail_top : HarborGateFrame { Position: {-53.7, 121.2, 55}; Box: {2.4, 2.4, 244.8} }
+    rail_bottom : HarborGateFrame { Position: {-53.7, 78.8, 55}; Box: {2.4, 2.4, 244.8} }
+    cap_aft : HarborGateFrame { Position: {-53.7, 100, -66.2}; Box: {2.4, 44.8, 2.4} }
+    cap_fore : HarborGateFrame { Position: {-53.7, 100, 176.2}; Box: {2.4, 44.8, 2.4} }
+    title {
+      Position: {-53.8, 106, 55}
+      Rotation: {0, 0 - HALF_PI, 0}
+      Text: {value: label, size: 26, align: Center}
+      Rgb: {235, 238, 245}
+      Emissive: {strength: 1.5, color: {235, 238, 245}}
+    }
+
+    subtitle {
+      Position: {-53.8, 89, 55}
+      Rotation: {0, 0 - HALF_PI, 0}
+      Text: {value: "LINER DOCK {idx}", size: 11, align: Center}
+      Rgb: {255, 190, 90}
+      Emissive: {strength: 2, color: {255, 170, 60}}
+    }
+
+    trim : HarborAmber { Position: {-53.6, 82, 55}; Box: {0.6, 1.5, 236} }
+  }
+
+  template HarborGateSide1 {
+    prop idx: i32 = 0
+    prop label: string = "NORTH GATE"
+    sign : HarborSign { Position: {95.6, 127.5, 55}; Box: {1, 40, 230} }
+    rail_top : HarborGateFrame { Position: {96.3, 148.7, 55}; Box: {2.4, 2.4, 234.8} }
+    rail_bottom : HarborGateFrame { Position: {96.3, 106.3, 55}; Box: {2.4, 2.4, 234.8} }
+    cap_aft : HarborGateFrame { Position: {96.3, 127.5, -61.2}; Box: {2.4, 44.8, 2.4} }
+    cap_fore : HarborGateFrame { Position: {96.3, 127.5, 171.2}; Box: {2.4, 44.8, 2.4} }
+    title {
+      Position: {96.4, 133.5, 55}
+      Rotation: {0, HALF_PI, 0}
+      Text: {value: label, size: 26, align: Center}
+      Rgb: {235, 238, 245}
+      Emissive: {strength: 1.5, color: {235, 238, 245}}
+    }
+
+    subtitle {
+      Position: {96.4, 116.5, 55}
+      Rotation: {0, HALF_PI, 0}
+      Text: {value: "LINER DOCK {idx}", size: 11, align: Center}
+      Rgb: {255, 190, 90}
+      Emissive: {strength: 2, color: {255, 170, 60}}
+    }
+
+    trim : HarborAmber { Position: {96.2, 109.5, 55}; Box: {0.6, 1.5, 226} }
+    gallery_aft : HarborWindowGrid { Position: {95.5, 127.5, -106}; Box: {1, 14, 76} }
+    gallery_fore : HarborWindowGrid { Position: {95.5, 127.5, 216}; Box: {1, 14, 76} }
+  }
+
+  template HarborGateHvac {
+    base : HarborPanel { Position: {0, 2.5, 0}; Box: {16, 5, 26} }
+
+    for f in 0..2 {
+      "fan_{f}" : HarborSteel {
+        Position: {0, 5.4, f == 0 ? -6 : 6}
+        Cylinder: {radius: 5, length: 1.2, segments: 16}
+      }
+
+      "grill_{f}" : HarborRubber {
+        Position: {0, 5.6, f == 0 ? -6 : 6}
+        Cylinder: {radius: 4.2, length: 1.2, segments: 16}
+      }
+    }
+
+    duct : HarborHullDark { Position: {0, 1.5, 15}; Box: {6, 3, 4} }
+  }
+
+  template HarborGateTower {
+    stem : HarborHullDark { Position: {0, 5, 0}; Box: {12, 10, 12} }
+    cab : HarborPanel { Position: {0, 13.5, 0}; Box: {24, 7, 18} }
+    glass : HarborWindowCool { Position: {0, 14, 0}; Box: {24.4, 3.2, 18.4} }
+    cap : HarborHullDark { Position: {0, 17.5, 0}; Box: {26, 1, 20} }
+    HarborMast mast(h: 10) { Position: {8, 18, 5} }
+  }
+
+  template HarborGateFlood {
+    lamp {
+      Rotation: {-1.35, 0, 0}
+      housing : HarborPanel { Position: {0, 0, 2}; Box: {8, 5, 4} }
+      lens : HarborWindowCool { Position: {0, 0, -0.1}; Box: {7, 4, 0.2} }
+      Rgb: {255, 240, 220}
+      SpotLight: {
+        intensity: 300000,
+        range: 400,
+        inner_angle: 30,
+        outer_angle: 46,
+        shadows: true,
+        shadow_resolution: 1024
+      }
+    }
+  }
+
+  template HarborGateGauge {
+    prop lit: bool = false
+    Box: {1, 3.5, 10}
+
+    if lit {
+      Rgb: {110, 240, 130}
+      Emissive: {strength: 8, color: {90, 255, 110}}
+    } else {
+      Rgb: {40, 44, 52}
+      Emissive: {strength: 0.5, color: {255, 60, 40}}
+    }
+  }
+
+  template HarborGateDock {
+    prop idx: i32 = 0
+    prop label: string = "NORTH GATE"
+    prop set: bool = false
+    prop fueling: bool = false
+    prop fuel: i32 = 0
+    upper : HarborHull {
+      Position: {0, 0, 55}
+      Rotation: {HALF_PI, 0, 0}
+      ProfileExtrusion: {profile: harbor_dock_upper, depth: 410, cap_start: true, cap_end: true}
+    }
+
+    lower : HarborHull {
+      Position: {0, 0, 30}
+      Rotation: {HALF_PI, 0, 0}
+      ProfileExtrusion: {profile: harbor_dock_lower, depth: 360, cap_start: true, cap_end: true}
+    }
+
+    throat : HarborHullDark { Position: {36, 99, -144}; Box: {12, 12, 12} }
+
+    for f in 0..5 {
+      const zf = f == 0 ? -147 : f == 1 ? -75 : f == 2 ? 0 : f == 3 ? 75 : 207
+      "frame_{f}" : HarborGateFrame {
+        Position: {0, 0, zf}
+        Rotation: {HALF_PI, 0, 0}
+        ProfileExtrusion: {profile: harbor_gate_frame, depth: 4, cap_start: true, cap_end: true}
+      }
+    }
+
+    frame_end : HarborGateFrame {
+      Position: {0, 0, 257}
+      Rotation: {HALF_PI, 0, 0}
+      ProfileExtrusion: {profile: harbor_gate_frame_end, depth: 4, cap_start: true, cap_end: true}
+    }
+
+    for b in 0..5 {
+      const z0 = b == 0 ? -145 : b == 1 ? -73 : b == 2 ? 2 : b == 3 ? 77 : 209
+      const z1 = b == 0 ? -77 : b == 1 ? -2 : b == 2 ? 73 : b == 3 ? 205 : 255
+      const bz = (z0 + z1) / 2
+      const bl = z1 - z0
+      "ceiling_light_{b}" : HarborAmber { Position: {62, 104.7, bz}; Box: {50, 0.6, bl - 8} }
+      "skylight_{b}" : HarborWindowGrid { Position: {35, 150.25, bz}; Box: {12, 0.5, bl - 12} }
+      "roof_plate_{b}" : HarborGateSkin { Position: {75, 150.2, bz}; Box: {24, 0.4, bl - 14} }
+
+      if b < 4 {
+        "concourse_{b}" : HarborWindowGrid { Position: {-50.5, 40, bz}; Box: {1, 15, bl - 10} }
+        "spandrel_{b}" : HarborGateRecess { Position: {-50.3, 60, bz}; Box: {0.6, 5, bl - 6} }
+      }
+
+      if b == 2 || b == 3 {
+        "lower_deck_{b}" : HarborWindowGrid { Position: {-50.5, -20, bz}; Box: {1, 15, bl - 10} }
+      }
+    }
+
+    gallery_aft : HarborWindowGrid { Position: {-50.5, 113, -111}; Box: {1, 10, 58} }
+    gallery_fore : HarborWindowGrid { Position: {-50.5, 113, 232}; Box: {1, 10, 40} }
+
+    for d in 0..2 {
+      const dz = d == 0 ? -120 : -40
+      "door_{d}" : HarborPanel { Position: {-50.3, 7.5, dz}; Box: {0.6, 15, 22} }
+      "lintel_{d}" : HarborHazard { Position: {-50.5, 16.5, dz}; Box: {1, 2.4, 25} }
+    }
+
+    wall_aft : HarborWindowGrid { Position: {30.5, 50, -110}; Box: {1, 16, 64} }
+    wall_mid : HarborWindowGrid { Position: {30.5, 50, -37.5}; Box: {1, 16, 65} }
+    wall_rim : HarborWindowGrid { Position: {30.5, 50, 17}; Box: {1, 16, 28} }
+    wall_fore : HarborWindowGrid { Position: {30.5, 50, 105}; Box: {1, 16, 50} }
+    wall_end : HarborWindowGrid { Position: {30.5, 50, 165}; Box: {1, 16, 32} }
+
+    for w in 0..2 {
+      HarborGateGangway "gangway_{w}"(set: set) { Position: {30, 50, w == 0 ? 40 : 140} }
+    }
+
+    beam : HarborYellow { Position: {91, 101, 55}; Box: {8, 8, 410} }
+    beam_light : HarborAmber { Position: {95.3, 101, 55}; Box: {0.6, 2, 400} }
+    catwalk : HarborGateFrame { Position: {32.5, 27, 17.5}; Box: {5, 1.2, 325} }
+    catwalk_rail : HarborSteel { Position: {34.7, 30, 17.5}; Box: {0.4, 0.4, 325} }
+    catwalk_light : HarborAmber { Position: {35.05, 27, 17.5}; Box: {0.2, 0.5, 321} }
+    conduit_a : HarborSteel {
+      Position: {31.6, -36, 30}
+      Rotation: {HALF_PI, 0, 0}
+      Cylinder: {radius: 1.4, length: 350, segments: 8}
+    }
+
+    conduit_b : HarborGateFrame { Position: {31.2, -40, 30}; Box: {2.4, 2.4, 350} }
+
+    for b in 0..4 {
+      const pz = b == 0 ? -111 : b == 1 ? -37.5 : b == 2 ? 37.5 : 92
+      "wall_panel_{b}" : HarborGateSkin {
+        Position: {30.2, 5, pz}
+        Box: {0.6, 30, b == 3 ? 20 : 56}
+      }
+
+      "wall_lamp_{b}" : HarborAmber {
+        Position: {30.4, 21.5, pz}
+        Box: {0.4, 0.8, b == 3 ? 16 : 52}
+      }
+    }
+
+    HarborGateSide0 side_0(idx: idx, label: label)
+
+    HarborGateSide1 side_1(idx: idx, label: label)
+
+    gauge_housing : HarborPanel { Position: {30.2, 45.5, 190}; Box: {0.4, 64, 14} }
+
+    for r in 0..2 {
+      "gauge_rail_{r}" : HarborYellow {
+        Position: {30.8, 45.5, r == 0 ? 183.5 : 196.5}
+        Box: {1.6, 64, 1}
+      }
+    }
+
+    for g in 0..12 {
+      HarborGateGauge "gauge_{g}"(lit: g < fuel) { Position: {30.6, 18 + g * 5, 190} }
+    }
+
+    end_glazing_a : HarborWindowGrid { Position: {22.5, 127, 260.6}; Box: {120, 14, 1} }
+    end_glazing_b : HarborWindowGrid { Position: {-10, 40, 210.6}; Box: {70, 14, 1} }
+    end_light_port : HarborBeaconRed { Position: {-48, 147, 261}; Sphere: {radius: 2, segments: 8} }
+    end_light_berth {
+      Position: {93, 147, 261}
+      Sphere: {radius: 2, segments: 8}
+      Rgb: {80, 255, 110}
+      Emissive: {strength: 1, color: {60, 255, 90}}
+      Animator: {clip: harbor_blink}
+    }
+
+    for m in 0..3 {
+      HarborMast "mast_{m}"(h: m == 1 ? 30 : 20) { Position: {20, 150, -100 + m * 150} }
+    }
+
+    for v in 0..4 {
+      HarborGateHvac "hvac_{v}" { Position: {v % 2 == 0 ? -12 : 52, 150, v < 2 ? -40 : 140} }
+    }
+
+    HarborRadiators roof_fins(n: 4, l: 40, h: 10) { Position: {-5, 150, 100} }
+    HarborDish roof_dish(r: 9, tilt: 0.7, spin: 0.04) { Position: {-12, 150, -112} }
+    HarborGateTower tower { Position: {68, 150, 228} }
+
+    fuel_line : HarborYellow {
+      Position: {33, -24, 5}
+      Rotation: {HALF_PI, 0, 0}
+      Cylinder: {radius: 2, length: 310, segments: 10}
+    }
+
+    fuel_drop : HarborYellow {
+      Position: {33, -19.5, 160}
+      Cylinder: {radius: 2, length: 9, segments: 8}
+    }
+
+    for b in 0..5 {
+      "fuel_bracket_{b}" : HarborGateFrame { Position: {32, -24, 10 + b * 35}; Box: {4, 5.5, 1.5} }
+    }
+
+    fuel_riser : HarborYellow {
+      Position: {33, -45.5, 138}
+      Cylinder: {radius: 1.5, length: 43, segments: 8}
+    }
+
+    fuel_header : HarborYellow {
+      Position: {7.5, -67, 138}
+      Rotation: {0, 0, HALF_PI}
+      Cylinder: {radius: 1.5, length: 51, segments: 8}
+    }
+
+    for t in 0..2 {
+      "tank_{t}" : HarborWhite {
+        Position: {t == 0 ? -18 : 2, -67, 100}
+        Rotation: {HALF_PI, 0, 0}
+        Capsule: {radius: 6, length: 60, segments: 16, smooth: true}
+      }
+
+      "tank_band_{t}" : HarborRed {
+        Position: {t == 0 ? -18 : 2, -67, 100}
+        Rotation: {HALF_PI, 0, 0}
+        Cylinder: {radius: 6.2, length: 2, segments: 16}
+      }
+
+      "saddle_{t}" : HarborGateFrame { Position: {-8, -61, t == 0 ? 80 : 120}; Box: {34, 2, 3} }
+    }
+
+    if fueling {
+      for p in 0..8 {
+        "pulse_{p}" : HarborPulse {
+          Position: {33, -24, -150}
+          Sphere: {radius: 3, segments: 10}
+          Animator: {clip: harbor_fuel_flow, time: p * 0.375, speed: 1, mode: Loop}
+        }
+      }
+    }
+
+    for f in 0..2 {
+      HarborGateFlood "flood_{f}" {
+        Position: {55, 103, f == 0 ? 120 : 160}
+        Rotation: {0, 0 - HALF_PI, 0}
+      }
+    }
+  }
+
   // A liner gate on the rim of the station, in its own frame: the rim at z = 0, +z away from the
-  // station and the deck at y = 0. The dock is a hall that continues the arm of the station out
-  // past the rim. The liner berths alongside it (+x) with its bow out, its near pods in the cutout
-  // under the overhang with the label, where two clamp booms on the wall swing out to them.
+  // station and the deck at y = 0. The liner berths alongside the dock (+x) with its bow out.
   template LinerGate {
     prop idx: i32 = 0
     prop label: string = "NORTH GATE"
@@ -427,378 +802,13 @@ assets {
     const set = step == 1 || step == 2
     const fueling = step == 2
 
-    dock {
-      upper : HarborHull {
-        Position: {0, 0, 55}
-        Rotation: {HALF_PI, 0, 0}
-        ProfileExtrusion: {profile: harbor_dock_upper, depth: 410, cap_start: true, cap_end: true}
-      }
-
-      lower : HarborHull {
-        Position: {0, 0, 30}
-        Rotation: {HALF_PI, 0, 0}
-        ProfileExtrusion: {profile: harbor_dock_lower, depth: 360, cap_start: true, cap_end: true}
-      }
-
-      throat : HarborHullDark { Position: {36, 99, -144}; Box: {12, 12, 12} }
-
-      for f in 0..5 {
-        const zf = f == 0 ? -147 : f == 1 ? -75 : f == 2 ? 0 : f == 3 ? 75 : 207
-        "frame_{f}" : HarborGateFrame {
-          Position: {0, 0, zf}
-          Rotation: {HALF_PI, 0, 0}
-          ProfileExtrusion: {profile: harbor_gate_frame, depth: 4, cap_start: true, cap_end: true}
-        }
-      }
-
-      frame_end : HarborGateFrame {
-        Position: {0, 0, 257}
-        Rotation: {HALF_PI, 0, 0}
-        ProfileExtrusion: {profile: harbor_gate_frame_end, depth: 4, cap_start: true, cap_end: true}
-      }
-
-      for b in 0..5 {
-        const z0 = b == 0 ? -145 : b == 1 ? -73 : b == 2 ? 2 : b == 3 ? 77 : 209
-        const z1 = b == 0 ? -77 : b == 1 ? -2 : b == 2 ? 73 : b == 3 ? 205 : 255
-        const bz = (z0 + z1) / 2
-        const bl = z1 - z0
-        "ceiling_light_{b}" : HarborAmber { Position: {62, 104.7, bz}; Box: {50, 0.6, bl - 8} }
-        "skylight_{b}" : HarborWindowGrid { Position: {35, 150.25, bz}; Box: {12, 0.5, bl - 12} }
-        "roof_plate_{b}" : HarborGateSkin { Position: {75, 150.2, bz}; Box: {24, 0.4, bl - 14} }
-
-        if b < 4 {
-          "concourse_{b}" : HarborWindowGrid { Position: {-50.5, 40, bz}; Box: {1, 15, bl - 10} }
-          "spandrel_{b}" : HarborGateRecess { Position: {-50.3, 60, bz}; Box: {0.6, 5, bl - 6} }
-        }
-
-        if b == 2 || b == 3 {
-          "lower_deck_{b}" : HarborWindowGrid { Position: {-50.5, -20, bz}; Box: {1, 15, bl - 10} }
-        }
-      }
-
-      gallery_aft : HarborWindowGrid { Position: {-50.5, 113, -111}; Box: {1, 10, 58} }
-      gallery_fore : HarborWindowGrid { Position: {-50.5, 113, 232}; Box: {1, 10, 40} }
-
-      for d in 0..2 {
-        const dz = d == 0 ? -120 : -40
-        "door_{d}" : HarborPanel { Position: {-50.3, 7.5, dz}; Box: {0.6, 15, 22} }
-        "lintel_{d}" : HarborHazard { Position: {-50.5, 16.5, dz}; Box: {1, 2.4, 25} }
-      }
-
-      wall_aft : HarborWindowGrid { Position: {30.5, 50, -110}; Box: {1, 16, 64} }
-      wall_mid : HarborWindowGrid { Position: {30.5, 50, -37.5}; Box: {1, 16, 65} }
-      wall_rim : HarborWindowGrid { Position: {30.5, 50, 17}; Box: {1, 16, 28} }
-      wall_fore : HarborWindowGrid { Position: {30.5, 50, 105}; Box: {1, 16, 50} }
-      wall_end : HarborWindowGrid { Position: {30.5, 50, 165}; Box: {1, 16, 32} }
-
-      for w in 0..2 {
-        "gangway_{w}" {
-          Position: {30, 50, w == 0 ? 40 : 140}
-          collar : HarborHullDark { Position: {2, 0, 0}; Box: {4, 17, 17} }
-          tube : HarborWhite {
-            Position: {9, 0, 0}
-            Rotation: {0, 0, HALF_PI}
-            Cylinder: {radius: 5, length: 14, segments: 16}
-          }
-
-          band_a : HarborPanel {
-            Position: {6, 0, 0}
-            Rotation: {0, 0, HALF_PI}
-            Cylinder: {radius: 5.5, length: 1, segments: 16}
-          }
-
-          band_b : HarborPanel {
-            Position: {13, 0, 0}
-            Rotation: {0, 0, HALF_PI}
-            Cylinder: {radius: 5.5, length: 1, segments: 16}
-          }
-
-          windows : HarborWindow { Position: {9.5, 0.5, 0}; Box: {7, 1.2, 10.1} }
-          strut : HarborSteel {
-            Position: {5, -9.5, 0}
-            Rotation: {0, 0, 0.73}
-            Box: {13.4, 1.5, 1.5}
-          }
-
-          tele {
-            Position: {set ? 20 : 14, 0, 0}
-            Transition: [Position: {duration: 4, timing_function: EaseInOut}]
-            tube : HarborWhite {
-              Rotation: {0, 0, HALF_PI}
-              Cylinder: {radius: 4.4, length: 12, segments: 16}
-            }
-
-            stripe : HarborHazard {
-              Position: {3.5, 0, 0}
-              Rotation: {0, 0, HALF_PI}
-              Cylinder: {radius: 4.5, length: 1.5, segments: 16}
-            }
-
-            rim : HarborYellow {
-              Position: {6, 0, 0}
-              Rotation: {0, 0, HALF_PI}
-              Cylinder: {radius: 6, length: 2, segments: 16}
-            }
-
-            seal : HarborRubber {
-              Position: {7.5, 0, 0}
-              Rotation: {0, 0, HALF_PI}
-              Cylinder: {radius: 5.4, length: 1, segments: 16}
-            }
-
-            lamp {
-              Position: {6, 7, 0}
-              Sphere: {radius: 1, segments: 8}
-
-              if set {
-                Rgb: {110, 240, 130}
-                Emissive: {strength: 8, color: {90, 255, 110}}
-              } else {
-                Rgb: {255, 176, 60}
-                Emissive: {strength: 6, color: {255, 150, 40}}
-              }
-            }
-          }
-        }
-      }
-
-      beam : HarborYellow { Position: {91, 101, 55}; Box: {8, 8, 410} }
-      beam_light : HarborAmber { Position: {95.3, 101, 55}; Box: {0.6, 2, 400} }
-      catwalk : HarborGateFrame { Position: {32.5, 27, 17.5}; Box: {5, 1.2, 325} }
-      catwalk_rail : HarborSteel { Position: {34.7, 30, 17.5}; Box: {0.4, 0.4, 325} }
-      catwalk_light : HarborAmber { Position: {35.05, 27, 17.5}; Box: {0.2, 0.5, 321} }
-      conduit_a : HarborSteel {
-        Position: {31.6, -36, 30}
-        Rotation: {HALF_PI, 0, 0}
-        Cylinder: {radius: 1.4, length: 350, segments: 8}
-      }
-
-      conduit_b : HarborGateFrame { Position: {31.2, -40, 30}; Box: {2.4, 2.4, 350} }
-
-      for b in 0..4 {
-        const pz = b == 0 ? -111 : b == 1 ? -37.5 : b == 2 ? 37.5 : 92
-        "wall_panel_{b}" : HarborGateSkin {
-          Position: {30.2, 5, pz}
-          Box: {0.6, 30, b == 3 ? 20 : 56}
-        }
-
-        "wall_lamp_{b}" : HarborAmber {
-          Position: {30.4, 21.5, pz}
-          Box: {0.4, 0.8, b == 3 ? 16 : 52}
-        }
-      }
-
-      side_0 {
-        sign : HarborSign { Position: {-53, 100, 55}; Box: {1, 40, 240} }
-        rail_top : HarborGateFrame { Position: {-53.7, 121.2, 55}; Box: {2.4, 2.4, 244.8} }
-        rail_bottom : HarborGateFrame { Position: {-53.7, 78.8, 55}; Box: {2.4, 2.4, 244.8} }
-        cap_aft : HarborGateFrame { Position: {-53.7, 100, -66.2}; Box: {2.4, 44.8, 2.4} }
-        cap_fore : HarborGateFrame { Position: {-53.7, 100, 176.2}; Box: {2.4, 44.8, 2.4} }
-        title {
-          Position: {-53.8, 106, 55}
-          Rotation: {0, 0 - HALF_PI, 0}
-          Text: {value: label, size: 26, align: Center}
-          Rgb: {235, 238, 245}
-          Emissive: {strength: 1.5, color: {235, 238, 245}}
-        }
-
-        subtitle {
-          Position: {-53.8, 89, 55}
-          Rotation: {0, 0 - HALF_PI, 0}
-          Text: {value: "LINER DOCK {idx}", size: 11, align: Center}
-          Rgb: {255, 190, 90}
-          Emissive: {strength: 2, color: {255, 170, 60}}
-        }
-
-        trim : HarborAmber { Position: {-53.6, 82, 55}; Box: {0.6, 1.5, 236} }
-      }
-
-      side_1 {
-        sign : HarborSign { Position: {95.6, 127.5, 55}; Box: {1, 40, 230} }
-        rail_top : HarborGateFrame { Position: {96.3, 148.7, 55}; Box: {2.4, 2.4, 234.8} }
-        rail_bottom : HarborGateFrame { Position: {96.3, 106.3, 55}; Box: {2.4, 2.4, 234.8} }
-        cap_aft : HarborGateFrame { Position: {96.3, 127.5, -61.2}; Box: {2.4, 44.8, 2.4} }
-        cap_fore : HarborGateFrame { Position: {96.3, 127.5, 171.2}; Box: {2.4, 44.8, 2.4} }
-        title {
-          Position: {96.4, 133.5, 55}
-          Rotation: {0, HALF_PI, 0}
-          Text: {value: label, size: 26, align: Center}
-          Rgb: {235, 238, 245}
-          Emissive: {strength: 1.5, color: {235, 238, 245}}
-        }
-
-        subtitle {
-          Position: {96.4, 116.5, 55}
-          Rotation: {0, HALF_PI, 0}
-          Text: {value: "LINER DOCK {idx}", size: 11, align: Center}
-          Rgb: {255, 190, 90}
-          Emissive: {strength: 2, color: {255, 170, 60}}
-        }
-
-        trim : HarborAmber { Position: {96.2, 109.5, 55}; Box: {0.6, 1.5, 226} }
-        gallery_aft : HarborWindowGrid { Position: {95.5, 127.5, -106}; Box: {1, 14, 76} }
-        gallery_fore : HarborWindowGrid { Position: {95.5, 127.5, 216}; Box: {1, 14, 76} }
-      }
-
-      gauge_housing : HarborPanel { Position: {30.2, 45.5, 190}; Box: {0.4, 64, 14} }
-
-      for r in 0..2 {
-        "gauge_rail_{r}" : HarborYellow {
-          Position: {30.8, 45.5, r == 0 ? 183.5 : 196.5}
-          Box: {1.6, 64, 1}
-        }
-      }
-
-      for g in 0..12 {
-        "gauge_{g}" {
-          Position: {30.6, 18 + g * 5, 190}
-          Box: {1, 3.5, 10}
-
-          if g < fuel {
-            Rgb: {110, 240, 130}
-            Emissive: {strength: 8, color: {90, 255, 110}}
-          } else {
-            Rgb: {40, 44, 52}
-            Emissive: {strength: 0.5, color: {255, 60, 40}}
-          }
-        }
-      }
-
-      end_glazing_a : HarborWindowGrid { Position: {22.5, 127, 260.6}; Box: {120, 14, 1} }
-      end_glazing_b : HarborWindowGrid { Position: {-10, 40, 210.6}; Box: {70, 14, 1} }
-      end_light_port : HarborBeaconRed {
-        Position: {-48, 147, 261}
-        Sphere: {radius: 2, segments: 8}
-      }
-
-      end_light_berth {
-        Position: {93, 147, 261}
-        Sphere: {radius: 2, segments: 8}
-        Rgb: {80, 255, 110}
-        Emissive: {strength: 1, color: {60, 255, 90}}
-        Animator: {clip: harbor_blink}
-      }
-
-      for m in 0..3 {
-        HarborMast "mast_{m}"(h: m == 1 ? 30 : 20) { Position: {20, 150, -100 + m * 150} }
-      }
-
-      for v in 0..4 {
-        "hvac_{v}" {
-          Position: {v % 2 == 0 ? -12 : 52, 150, v < 2 ? -40 : 140}
-          base : HarborPanel { Position: {0, 2.5, 0}; Box: {16, 5, 26} }
-
-          for f in 0..2 {
-            "fan_{f}" : HarborSteel {
-              Position: {0, 5.4, f == 0 ? -6 : 6}
-              Cylinder: {radius: 5, length: 1.2, segments: 16}
-            }
-
-            "grill_{f}" : HarborRubber {
-              Position: {0, 5.6, f == 0 ? -6 : 6}
-              Cylinder: {radius: 4.2, length: 1.2, segments: 16}
-            }
-          }
-
-          duct : HarborHullDark { Position: {0, 1.5, 15}; Box: {6, 3, 4} }
-        }
-      }
-
-      HarborRadiators roof_fins(n: 4, l: 40, h: 10) { Position: {-5, 150, 100} }
-      HarborDish roof_dish(r: 9, tilt: 0.7, spin: 0.04) { Position: {-12, 150, -112} }
-      tower {
-        Position: {68, 150, 228}
-        stem : HarborHullDark { Position: {0, 5, 0}; Box: {12, 10, 12} }
-        cab : HarborPanel { Position: {0, 13.5, 0}; Box: {24, 7, 18} }
-        glass : HarborWindowCool { Position: {0, 14, 0}; Box: {24.4, 3.2, 18.4} }
-        cap : HarborHullDark { Position: {0, 17.5, 0}; Box: {26, 1, 20} }
-        HarborMast mast(h: 10) { Position: {8, 18, 5} }
-      }
-
-      fuel_line : HarborYellow {
-        Position: {33, -24, 5}
-        Rotation: {HALF_PI, 0, 0}
-        Cylinder: {radius: 2, length: 310, segments: 10}
-      }
-
-      fuel_drop : HarborYellow {
-        Position: {33, -19.5, 160}
-        Cylinder: {radius: 2, length: 9, segments: 8}
-      }
-
-      for b in 0..5 {
-        "fuel_bracket_{b}" : HarborGateFrame {
-          Position: {32, -24, 10 + b * 35}
-          Box: {4, 5.5, 1.5}
-        }
-      }
-
-      fuel_riser : HarborYellow {
-        Position: {33, -45.5, 138}
-        Cylinder: {radius: 1.5, length: 43, segments: 8}
-      }
-
-      fuel_header : HarborYellow {
-        Position: {7.5, -67, 138}
-        Rotation: {0, 0, HALF_PI}
-        Cylinder: {radius: 1.5, length: 51, segments: 8}
-      }
-
-      for t in 0..2 {
-        "tank_{t}" : HarborWhite {
-          Position: {t == 0 ? -18 : 2, -67, 100}
-          Rotation: {HALF_PI, 0, 0}
-          Capsule: {radius: 6, length: 60, segments: 16, smooth: true}
-        }
-
-        "tank_band_{t}" : HarborRed {
-          Position: {t == 0 ? -18 : 2, -67, 100}
-          Rotation: {HALF_PI, 0, 0}
-          Cylinder: {radius: 6.2, length: 2, segments: 16}
-        }
-
-        "saddle_{t}" : HarborGateFrame { Position: {-8, -61, t == 0 ? 80 : 120}; Box: {34, 2, 3} }
-      }
-
-      if fueling {
-        for p in 0..8 {
-          "pulse_{p}" : HarborPulse {
-            Position: {33, -24, -150}
-            Sphere: {radius: 3, segments: 10}
-            Animator: {clip: harbor_fuel_flow, time: p * 0.375, speed: 1, mode: Loop}
-          }
-        }
-      }
-
-      for f in 0..2 {
-        "flood_{f}" {
-          Position: {55, 103, f == 0 ? 120 : 160}
-          Rotation: {0, 0 - HALF_PI, 0}
-          lamp {
-            Rotation: {-1.35, 0, 0}
-            housing : HarborPanel { Position: {0, 0, 2}; Box: {8, 5, 4} }
-            lens : HarborWindowCool { Position: {0, 0, -0.1}; Box: {7, 4, 0.2} }
-            Rgb: {255, 240, 220}
-            SpotLight: {
-              intensity: 300000,
-              range: 400,
-              inner_angle: 30,
-              outer_angle: 46,
-              shadows: true,
-              shadow_resolution: 1024
-            }
-          }
-        }
-      }
-    }
+    HarborGateDock dock(idx: idx, label: label, set: set, fueling: fueling, fuel: fuel)
 
     HarborClamp clamp_aft(down: down, set: set, reach: 25) { Position: {30, 0, 120} }
     HarborClamp clamp_fore(down: down, set: set, fueling: fueling, fold: -1, reach: 29) {
       Position: {30, 0, 160}
     }
 
-    // The berth of the liners alongside the dock, with the jump points where a liner arrives and
-    // where one leaves.
     berth {
       Position: {170, 0, 0}
       flash_in : HarborFlash {
@@ -829,8 +839,8 @@ assets {
         Animator: {clip: harbor_flash_out_light, time: offset, speed: 1, mode: Loop}
       }
 
-      // The three liners. Liner k is 90 s ahead of liner k - 1 in the cycle, the one docked in
-      // turn n is the one with (n + k) % 3 == 0.
+      // Liner k is 90 s ahead of liner k - 1 in the cycle, the one docked in turn n is the one with
+      // (n + k) % 3 == 0.
       for k in 0..3 {
         "liner_{k}" {
           Animator: {clip: harbor_liner_cycle, time: k * 90 + offset, speed: 1, mode: Loop}

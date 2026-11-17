@@ -15,14 +15,8 @@ using state
 // gates and bays read the clock of their own Animator to clamp, refuel and light up in step
 // with it, so ships move without jumps and keep their distance.
 //
-// A gate holds three liners that take turns of 90 s. The liner of a turn sits in the berth:
-// the clamp booms swing out to its flank (0-4 s), their pads press onto the hull (4-8), it
-// refuels (8-38), the pads release (38-42) and the booms fold back (42-46). It then
-// flies out bow first along the axis of the berth and dives away, while the next liner comes
-// down from where it holds above the approach and backs into the berth (62-90). The third
-// liner jumps in 11 km out above the approach (60), turns around and holds. In the frame of a
-// gate +z points away from the station along the berth and y up, so liners never cross the
-// rig bays between the gates.
+// A gate holds three liners that take turns of 90 s: one berths and refuels, one holds above
+// the approach and one leaves and jumps back in.
 state {
   fn harbor_mod3(v: i32) -> i32 { v >= 6 ? v - 6 : v >= 3 ? v - 3 : v }
 
@@ -34,7 +28,8 @@ state {
   // The step of the turn of a rig bay at t (0 to 150 s): arrive, descend, settle, boom in,
   // refuel, boom out, wait, lift, turn and depart.
   fn harbor_bay_step(t: f32) -> i32 {
-    t < 40 ? 0 : t < 56 ? 1 : t < 58 ? 2 : t < 61 ? 3 : t < 88 ? 4 : t < 91 ? 5 : t < 94 ? 6 : t < 110 ? 7 : t < 116 ? 8 : 9
+    t < 40 ? 0 : t < 56 ? 1 : t < 58 ? 2 : t < 61 ? 3 : t < 88 ? 4 : t < 91 ? 5 :
+      t < 94 ? 6 : t < 110 ? 7 : t < 116 ? 8 : 9
   }
 
   // Whether a liner of a role (0 docked, 1 leaving and arriving, 2 holding) fires its drives in
@@ -43,7 +38,6 @@ state {
     (role == 0 && step >= 5) || role == 1 || (role == 2 && step <= 1)
   }
 
-  // The number of whole units in x, at most n.
   fn harbor_ticks(x: f32, n: i32) -> i32 {
     mut c: i32 = 0
 
@@ -95,10 +89,8 @@ assets {
   prefab harbor_gate_clock { Clip: {duration: 270} }
   prefab harbor_bay_clock { Clip: {duration: 300} }
 
-  // The 270 s of a liner, for its center in the frame of its gate: docked with its bow out
-  // (0-46), out of the berth and down away from the station (46-132), gone (132-150), in from
-  // the jump point above the approach (150-200), turned around (200-222), holding above the
-  // approach (222-242) and down and back into the berth stern first (242-270).
+  // The 270 s of a liner, for its center in the frame of its gate: docked (0-46), leaving
+  // (46-132), gone (132-150), arriving and holding (150-242) and backing into the berth (242-270).
   prefab harbor_liner_cycle {
     Clip: {duration: 270}
     y { Track: {component: box.transform.Position, member: "y", curve: {kind: CurveBezier, keys: [
@@ -209,11 +201,8 @@ assets {
     }
   }
 
-  // The 300 s of a rig, in the frame of its bay (+z away from the station, deck at y = 0): down
-  // from where it waits its turn above the approach (0-40), over the rim and down onto the deck
-  // nose first (40-56), parked (56-94), up and back out over the rim (94-110), turned around
-  // (110-116), away (116-146), gone (146-180), in from its jump point (180-220) and waiting
-  // while the other rig of the bay has its turn (220-300).
+  // The 300 s of a rig, in the frame of its bay: landing (0-56), parked (56-94), leaving
+  // (94-146), gone (146-180), arriving (180-220) and waiting its turn (220-300).
   prefab harbor_rig_cycle {
     Clip: {duration: 300}
     y { Track: {component: box.transform.Position, member: "y", curve: {kind: CurveBezier, keys: [

@@ -86,6 +86,192 @@ assets {
     }
   }
 
+  template HeavyAssemblerArmBase {
+    prop side: f32 = 1
+    prop bx: f32 = 0
+    prop by: f32 = 0
+    prop ba: f32 = 0
+    prop w: f32 = 1
+
+    Position: {bx, by, 0}
+    Rotation: {0, 0, ba - HALF_PI}
+    turntable : ShipTrim {
+      Position: {0, 0.09, 0}
+      Cylinder: {radius: 0.62, length: 0.18, segments: 28, smooth: true}
+    }
+
+    slew : ShipHazard {
+      Position: {0, 0.22, 0}
+      Cylinder: {radius: 0.56, length: 0.1, segments: 28, smooth: true}
+    }
+
+    housing : ShipYellow {
+      Position: {0, 0.46, 0}
+      RoundedBox: {1.2, 0.44, 0.8, 0.08, segments: 2}
+    }
+
+    grille : ShipRecess { Position: {side * 0.605, 0.46, 0}; Box: {0.02, 0.24, 0.5} }
+
+    for c in 0..2 {
+      const cz = (c - 0.5) * 0.76
+      "cheek_{c}" : ShipYellow {
+        Position: {0, 0.72, cz}
+        RoundedBox: {0.72, 0.56, 0.1, 0.04, segments: 2}
+      }
+
+      "lug_{c}" : ShipTrim {
+        Position: {0 - side * 0.45, 0.5, cz * 1.21}
+        Box: {0.26, 0.26, 0.14}
+      }
+    }
+
+    mast : ShipTrim {
+      Position: {side * 0.44, 0.74, 0}
+      Cylinder: {radius: 0.05, length: 0.14, segments: 8, smooth: true}
+    }
+
+    lamp_base : ShipTrim {
+      Position: {side * 0.44, 0.86, 0}
+      Sphere: {radius: 0.075, segments: 3, smooth: true}
+    }
+
+    lamp : HeavyBeaconAmber {
+      Position: {side * 0.44, 0.86, 0}
+      Sphere: {radius: 0.08, segments: 3, smooth: true}
+      Scale: {w, w, w}
+    }
+  }
+
+  template HeavyAssemblerArmWrist {
+    prop side: f32 = 1
+    prop ta: f32 = 0
+    prop a2: f32 = 0
+    prop tool: i32 = 0
+    prop grip: f32 = 0.45
+    prop power: f32 = 1
+    prop u: f32 = 1
+    const on = power > 0
+    const w = on ? 1 : 0.001
+    const l2 = 1.7
+    const tl = tool == 0 ? 0.8 : 0.95
+
+    Position: {0, l2, 0}
+    Rotation: {0, 0, ta - a2}
+    joint : ShipSteel {
+      Rotation: {HALF_PI, 0, 0}
+      Cylinder: {radius: 0.2, length: 0.44, segments: 16, smooth: true}
+    }
+
+    flange : ShipTrim {
+      Position: {0, 0.2, 0}
+      Cylinder: {radius: 0.22, length: 0.12, segments: 16, smooth: true}
+    }
+
+    if tool == 0 {
+      palm : ShipYellow {
+        Position: {0, 0.35, 0}
+        RoundedBox: {grip * 2 + 0.3, 0.2, 0.44, 0.04, segments: 2}
+      }
+
+      actuator : ShipChrome {
+        Position: {0, 0.48, 0}
+        Rotation: {0, 0, HALF_PI}
+        Cylinder: {radius: 0.05, length: grip * 2 + 0.1, segments: 8, smooth: true}
+      }
+
+      for j in 0..2 {
+        const js = (j - 0.5) * 2
+        "jaw_{j}" : ShipSteel {
+          Position: {js * (grip + 0.06), (0.44 + tl + 0.3) / 2, 0}
+          Box: {0.08, tl + 0.3 - 0.44, 0.34}
+        }
+
+        "pad_{j}" : ShipRubber {
+          Position: {js * (grip + 0.01), tl + 0.1, 0}
+          Box: {0.02, 0.36, 0.3}
+        }
+      }
+    } else {
+      motor : ShipHullDark {
+        Position: {0, 0.36, 0}
+        RoundedBox: {0.32, 0.22, 0.32, 0.04, segments: 2}
+      }
+
+      feed : ShipRubber {
+        Position: {0 - side * 0.2, 0.3, 0}
+        Rotation: {0, 0, side * 0.3}
+        Cylinder: {radius: 0.04, length: 0.5, segments: 8, smooth: true}
+      }
+
+      torch {
+        Position: {0, 0.47, 0}
+
+        if on {
+          Animator: {clip: heavy_weld_sweep}
+        }
+
+        barrel : ShipSteel {
+          Position: {0, 0.15, 0}
+          Cylinder: {radius: 0.07, length: 0.3, segments: 10, smooth: true}
+        }
+
+        nozzle : ShipCopper {
+          Position: {0, tl - 0.57, 0}
+          Frustum: {
+            radius_bottom: 0.075,
+            radius_top: 0.035,
+            length: 0.2,
+            segments: 10,
+            smooth: true
+          }
+        }
+
+        arc_base : ShipTrim {
+          Position: {0, tl - 0.47, 0}
+          Sphere: {radius: 0.065, segments: 3, smooth: true}
+          NoShadow
+        }
+
+        arc : ShipWeldFade {
+          Position: {0, tl - 0.47, 0}
+          Sphere: {radius: 0.07, segments: 3, smooth: true}
+          Scale: {w, w, w}
+          NoShadow
+        }
+
+        light : PowerLight {
+          Position: {0, tl - 0.6, 0}
+          PointLight: {intensity: 6 * power / (u * u), range: 5 / u}
+          Rgb: {170, 210, 255}
+        }
+
+        sparks {
+          Position: {0, tl - 0.47, 0}
+          Rotation: {PI, 0, 0}
+          Emitter: {
+            max: 120, rate: 150, shape: EmitterDisc, radius: 0.03,
+            direction: {0, 1, 0}, spread: 70, speed: {1, 3.5},
+            lifetime: {0.2, 0.6}, size: {0.02, 0.05}, opacity: {0.7, 1},
+            color: {255, 190, 110}, seed: 510
+          }
+
+          if on {
+            Playback: {state: Playing}
+          } else {
+            Playback: {state: Stopped}
+          }
+
+          Appearance: {blend: Additive, stretch: 0.05}
+          Curves: {
+            opacity: {keys: [{0, 1}, {0.6, 0.7}, {1, 0}]},
+            color: {keys: [{0, {255, 255, 230}}, {0.4, {255, 180, 90}}, {1, {255, 90, 30}}]}
+          }
+          Ignore
+        }
+      }
+    }
+  }
+
   template HeavyAssemblerArm {
     prop side: f32 = 1
     prop tx: f32 = 0
@@ -135,55 +321,7 @@ assets {
     const hx = ex - vx * 0.62 + qx * 0.05
     const hy = ey - vy * 0.62 + qy * 0.05
 
-    base {
-      Position: {bx, by, 0}
-      Rotation: {0, 0, ba - HALF_PI}
-      turntable : ShipTrim {
-        Position: {0, 0.09, 0}
-        Cylinder: {radius: 0.62, length: 0.18, segments: 28, smooth: true}
-      }
-
-      slew : ShipHazard {
-        Position: {0, 0.22, 0}
-        Cylinder: {radius: 0.56, length: 0.1, segments: 28, smooth: true}
-      }
-
-      housing : ShipYellow {
-        Position: {0, 0.46, 0}
-        RoundedBox: {1.2, 0.44, 0.8, 0.08, segments: 2}
-      }
-
-      grille : ShipRecess { Position: {side * 0.605, 0.46, 0}; Box: {0.02, 0.24, 0.5} }
-
-      for c in 0..2 {
-        const cz = (c - 0.5) * 0.76
-        "cheek_{c}" : ShipYellow {
-          Position: {0, 0.72, cz}
-          RoundedBox: {0.72, 0.56, 0.1, 0.04, segments: 2}
-        }
-
-        "lug_{c}" : ShipTrim {
-          Position: {0 - side * 0.45, 0.5, cz * 1.21}
-          Box: {0.26, 0.26, 0.14}
-        }
-      }
-
-      mast : ShipTrim {
-        Position: {side * 0.44, 0.74, 0}
-        Cylinder: {radius: 0.05, length: 0.14, segments: 8, smooth: true}
-      }
-
-      lamp_base : ShipTrim {
-        Position: {side * 0.44, 0.86, 0}
-        Sphere: {radius: 0.075, segments: 3, smooth: true}
-      }
-
-      lamp : HeavyBeaconAmber {
-        Position: {side * 0.44, 0.86, 0}
-        Sphere: {radius: 0.08, segments: 3, smooth: true}
-        Scale: {w, w, w}
-      }
-    }
+    HeavyAssemblerArmBase base(side: side, bx: bx, by: by, ba: ba, w: w)
 
     pin : ShipSteel {
       Position: {ax, ay, 0}
@@ -299,124 +437,119 @@ assets {
           "fork_{c}" : ShipTrim { Position: {0, l2 - 0.08, (c - 0.5) * 0.5}; Box: {0.4, 0.4, 0.06} }
         }
 
-        wrist {
-          Position: {0, l2, 0}
-          Rotation: {0, 0, ta - a2}
-          joint : ShipSteel {
-            Rotation: {HALF_PI, 0, 0}
-            Cylinder: {radius: 0.2, length: 0.44, segments: 16, smooth: true}
-          }
+        HeavyAssemblerArmWrist wrist(
+          side: side,
+          ta: ta,
+          a2: a2,
+          tool: tool,
+          grip: grip,
+          power: power,
+          u: u
+        )
+      }
+    }
+  }
 
-          flange : ShipTrim {
-            Position: {0, 0.2, 0}
-            Cylinder: {radius: 0.22, length: 0.12, segments: 16, smooth: true}
-          }
+  template HeavyAssemblerSaddle {
+    prop k: i32 = 0
+    prop ka: f32 = 0
 
-          if tool == 0 {
-            palm : ShipYellow {
-              Position: {0, 0.35, 0}
-              RoundedBox: {grip * 2 + 0.3, 0.2, 0.44, 0.04, segments: 2}
-            }
+    Rotation: {0, 0, ka - HALF_PI}
+    const mz = k == 0 ? 0.85 : k == 1 ? -0.85 : 0
+    mount : ShipTrim { Position: {0, 2.45, mz}; Box: {1.36, 0.22, 1.3} }
 
-            actuator : ShipChrome {
-              Position: {0, 0.48, 0}
-              Rotation: {0, 0, HALF_PI}
-              Cylinder: {radius: 0.05, length: grip * 2 + 0.1, segments: 8, smooth: true}
-            }
+    for e in 0..2 {
+      const es = (e - 0.5) * 2
+      "side_{e}" : ShipYellow { Position: {es * 0.6, 2.38, 0}; Box: {0.26, 0.3, 3.4} }
+      "edge_{e}" : ShipHazard { Position: {es * 0.74, 2.38, 0}; Box: {0.02, 0.18, 3.3} }
+      "tie_{e}" : ShipYellow { Position: {0, 2.4, es * 1.5}; Box: {0.96, 0.22, 0.36} }
+      "bogie_{e}" : ShipHullDark { Position: {0, 2.11, es * 1.5}; Box: {1.2, 0.38, 0.5} }
 
-            for j in 0..2 {
-              const js = (j - 0.5) * 2
-              "jaw_{j}" : ShipSteel {
-                Position: {js * (grip + 0.06), (0.44 + tl + 0.3) / 2, 0}
-                Box: {0.08, tl + 0.3 - 0.44, 0.34}
-              }
-
-              "pad_{j}" : ShipRubber {
-                Position: {js * (grip + 0.01), tl + 0.1, 0}
-                Box: {0.02, 0.36, 0.3}
-              }
-            }
-          } else {
-            motor : ShipHullDark {
-              Position: {0, 0.36, 0}
-              RoundedBox: {0.32, 0.22, 0.32, 0.04, segments: 2}
-            }
-
-            feed : ShipRubber {
-              Position: {0 - side * 0.2, 0.3, 0}
-              Rotation: {0, 0, side * 0.3}
-              Cylinder: {radius: 0.04, length: 0.5, segments: 8, smooth: true}
-            }
-
-            torch {
-              Position: {0, 0.47, 0}
-
-              if on {
-                Animator: {clip: heavy_weld_sweep}
-              }
-
-              barrel : ShipSteel {
-                Position: {0, 0.15, 0}
-                Cylinder: {radius: 0.07, length: 0.3, segments: 10, smooth: true}
-              }
-
-              nozzle : ShipCopper {
-                Position: {0, tl - 0.57, 0}
-                Frustum: {
-                  radius_bottom: 0.075,
-                  radius_top: 0.035,
-                  length: 0.2,
-                  segments: 10,
-                  smooth: true
-                }
-              }
-
-              arc_base : ShipTrim {
-                Position: {0, tl - 0.47, 0}
-                Sphere: {radius: 0.065, segments: 3, smooth: true}
-                NoShadow
-              }
-
-              arc : ShipWeldFade {
-                Position: {0, tl - 0.47, 0}
-                Sphere: {radius: 0.07, segments: 3, smooth: true}
-                Scale: {w, w, w}
-                NoShadow
-              }
-
-              light : PowerLight {
-                Position: {0, tl - 0.6, 0}
-                PointLight: {intensity: 6 * power / (u * u), range: 5 / u}
-                Rgb: {170, 210, 255}
-              }
-
-              sparks {
-                Position: {0, tl - 0.47, 0}
-                Rotation: {PI, 0, 0}
-                Emitter: {
-                  max: 120, rate: 150, shape: EmitterDisc, radius: 0.03,
-                  direction: {0, 1, 0}, spread: 70, speed: {1, 3.5},
-                  lifetime: {0.2, 0.6}, size: {0.02, 0.05}, opacity: {0.7, 1},
-                  color: {255, 190, 110}, seed: 510
-                }
-
-                if on {
-                  Playback: {state: Playing}
-                } else {
-                  Playback: {state: Stopped}
-                }
-
-                Appearance: {blend: Additive, stretch: 0.05}
-                Curves: {
-                  opacity: {keys: [{0, 1}, {0.6, 0.7}, {1, 0}]},
-                  color: {keys: [{0, {255, 255, 230}}, {0.4, {255, 180, 90}}, {1, {255, 90, 30}}]}
-                }
-                Ignore
-              }
-            }
-          }
+      for w in 0..2 {
+        "wheel_{e}_{w}" : ShipSteel {
+          Position: {(w - 0.5) * 0.8, 1.88, es * 1.5}
+          Rotation: {HALF_PI, 0, 0}
+          Cylinder: {radius: 0.16, length: 0.4, segments: 14, smooth: true}
         }
       }
+    }
+
+    if k == 2 {
+      for t in 0..2 {
+        const tkx = (t - 0.5) * 0.8
+        "tank_{t}" : ShipHullDark {
+          Position: {tkx, 2.84, 0}
+          Rotation: {HALF_PI, 0, 0}
+          Cylinder: {radius: 0.3, length: 2.6, segments: 18, smooth: true}
+        }
+
+        for b in 0..3 {
+          "strap_{t}_{b}" : ShipYellow {
+            Position: {tkx, 2.84, (b - 1) * 1.0}
+            Rotation: {HALF_PI, 0, 0}
+            Cylinder: {radius: 0.32, length: 0.1, segments: 18, smooth: true}
+          }
+        }
+
+        "dome_{t}" : ShipSteel {
+          Position: {tkx, 2.84, 1.3}
+          Rotation: {HALF_PI, 0, 0}
+          HemiSphere: {radius: 0.3, segments: 16, smooth: true}
+        }
+      }
+
+      pump : ShipTrim { Position: {0, 2.72, -1.45}; Box: {1.2, 0.36, 0.4} }
+    }
+  }
+
+  template HeavyAssemblerTruss {
+    prop cy: f32 = 0
+    prop m: f32 = 1
+    prop wz: f32 = 0
+    prop power: f32 = 1
+
+    Position: {0, cy, 0}
+
+    for c in 0..4 {
+      const cx = (c % 2 - 0.5) * 0.72
+      const ccy = ((c - c % 2) / 2 - 0.5) * 0.72
+      "chord_{c}" : ShipSteel { Position: {cx, ccy, 0}; Box: {0.09, 0.09, 3.4} }
+    }
+
+    for f in 0..5 {
+      const fz = (f - 2) * 0.85
+
+      for s in 0..2 {
+        const ss = (s - 0.5) * 0.72
+        "batten_h_{f}_{s}" : YardGirder { Position: {0, ss, fz}; Box: {0.64, 0.07, 0.07} }
+        "batten_v_{f}_{s}" : YardGirder { Position: {ss, 0, fz}; Box: {0.07, 0.64, 0.07} }
+      }
+    }
+
+    for b in 0..4 {
+      const bz = (b - 1.5) * 0.85
+      const flip = (b % 2 - 0.5) * 2
+
+      for s in 0..2 {
+        const ss = (s - 0.5) * 0.72
+        "diag_v_{b}_{s}" : ShipOrange {
+          Position: {ss, 0, bz}
+          Rotation: {flip * 0.7, 0, 0}
+          Box: {0.05, 0.05, 1.08}
+        }
+
+        "diag_h_{b}_{s}" : ShipOrange {
+          Position: {0, ss, bz}
+          Rotation: {0, flip * 0.7, 0}
+          Box: {0.05, 0.05, 1.08}
+        }
+      }
+    }
+
+    hot : ShipHeatFade {
+      Position: {m * 0.36, 0.36, wz}
+      Sphere: {radius: 0.09, segments: 3, smooth: true}
+      Emissive: {strength: 5 * power, color: {255, 110, 40}}
     }
   }
 
@@ -496,102 +629,11 @@ assets {
 
       for k in 0..3 {
         const ka = k == 0 ? PI / 4 : k == 1 ? PI * 0.75 : 0 - HALF_PI
-        "saddle_{k}" {
-          Rotation: {0, 0, ka - HALF_PI}
-          const mz = k == 0 ? 0.85 : k == 1 ? -0.85 : 0
-          mount : ShipTrim { Position: {0, 2.45, mz}; Box: {1.36, 0.22, 1.3} }
-
-          for e in 0..2 {
-            const es = (e - 0.5) * 2
-            "side_{e}" : ShipYellow { Position: {es * 0.6, 2.38, 0}; Box: {0.26, 0.3, 3.4} }
-            "edge_{e}" : ShipHazard { Position: {es * 0.74, 2.38, 0}; Box: {0.02, 0.18, 3.3} }
-            "tie_{e}" : ShipYellow { Position: {0, 2.4, es * 1.5}; Box: {0.96, 0.22, 0.36} }
-            "bogie_{e}" : ShipHullDark { Position: {0, 2.11, es * 1.5}; Box: {1.2, 0.38, 0.5} }
-
-            for w in 0..2 {
-              "wheel_{e}_{w}" : ShipSteel {
-                Position: {(w - 0.5) * 0.8, 1.88, es * 1.5}
-                Rotation: {HALF_PI, 0, 0}
-                Cylinder: {radius: 0.16, length: 0.4, segments: 14, smooth: true}
-              }
-            }
-          }
-
-          if k == 2 {
-            for t in 0..2 {
-              const tkx = (t - 0.5) * 0.8
-              "tank_{t}" : ShipHullDark {
-                Position: {tkx, 2.84, 0}
-                Rotation: {HALF_PI, 0, 0}
-                Cylinder: {radius: 0.3, length: 2.6, segments: 18, smooth: true}
-              }
-
-              for b in 0..3 {
-                "strap_{t}_{b}" : ShipYellow {
-                  Position: {tkx, 2.84, (b - 1) * 1.0}
-                  Rotation: {HALF_PI, 0, 0}
-                  Cylinder: {radius: 0.32, length: 0.1, segments: 18, smooth: true}
-                }
-              }
-
-              "dome_{t}" : ShipSteel {
-                Position: {tkx, 2.84, 1.3}
-                Rotation: {HALF_PI, 0, 0}
-                HemiSphere: {radius: 0.3, segments: 16, smooth: true}
-              }
-            }
-
-            pump : ShipTrim { Position: {0, 2.72, -1.45}; Box: {1.2, 0.36, 0.4} }
-          }
-        }
+        HeavyAssemblerSaddle "saddle_{k}"(k: k, ka: ka)
       }
 
       if truss {
-        piece {
-          Position: {0, cy, 0}
-
-          for c in 0..4 {
-            const cx = (c % 2 - 0.5) * 0.72
-            const ccy = ((c - c % 2) / 2 - 0.5) * 0.72
-            "chord_{c}" : ShipSteel { Position: {cx, ccy, 0}; Box: {0.09, 0.09, 3.4} }
-          }
-
-          for f in 0..5 {
-            const fz = (f - 2) * 0.85
-
-            for s in 0..2 {
-              const ss = (s - 0.5) * 0.72
-              "batten_h_{f}_{s}" : YardGirder { Position: {0, ss, fz}; Box: {0.64, 0.07, 0.07} }
-              "batten_v_{f}_{s}" : YardGirder { Position: {ss, 0, fz}; Box: {0.07, 0.64, 0.07} }
-            }
-          }
-
-          for b in 0..4 {
-            const bz = (b - 1.5) * 0.85
-            const flip = (b % 2 - 0.5) * 2
-
-            for s in 0..2 {
-              const ss = (s - 0.5) * 0.72
-              "diag_v_{b}_{s}" : ShipOrange {
-                Position: {ss, 0, bz}
-                Rotation: {flip * 0.7, 0, 0}
-                Box: {0.05, 0.05, 1.08}
-              }
-
-              "diag_h_{b}_{s}" : ShipOrange {
-                Position: {0, ss, bz}
-                Rotation: {0, flip * 0.7, 0}
-                Box: {0.05, 0.05, 1.08}
-              }
-            }
-          }
-
-          hot : ShipHeatFade {
-            Position: {m * 0.36, 0.36, wz}
-            Sphere: {radius: 0.09, segments: 3, smooth: true}
-            Emissive: {strength: 5 * power, color: {255, 110, 40}}
-          }
-        }
+        HeavyAssemblerTruss piece(cy: cy, m: m, wz: wz, power: power)
 
         arm_grip {
           Position: {0, 0, gz}
