@@ -5,7 +5,6 @@ using box.material
 using state
 
 state {
-  export const UNITS: i32 = 12
   export const CHANNELS: i32 = 9
   export const MAX_BARS: i32 = 8
   export const REACTOR_BARS: i32 = 12
@@ -33,24 +32,22 @@ state {
   export const BURN_TIME: f32 = 90
   export const HEAT_STEPS: i32 = 8
 
-  export mut units: i32[12] = {}
-  export mut unit_kind: i32[12] = {}
-  export mut unit_on: bool[12] = {}
-  export mut unit_trip: bool[12] = {}
-  export mut unit_heat: f32[12] = {}
-  export mut unit_charge: f32[12] = {}
-  export mut unit_n: i32 = 0
-  export mut slot_on: bool[90] = {}
+  struct OpsUnit(cell: i32, kind: i32, on: bool, trip: bool, heat: f32, charge: f32)
+
+  export mut units: OpsUnit[] = []
+  export mut slot_on: LinerFlags = {}
   export mut slot_trip: LinerFlags = {}
   export mut slot_heat: LinerLevels = {}
-  export mut unit_level: f32[12] = {}
+  export mut cell_on: RigFlags = {}
+  export mut cell_trip: RigFlags = {}
+  export mut cell_heat: RigLevels = {}
   export mut ship_heat: f32 = 0
   export mut heat_falling: bool = false
 
-  export mut need: i32[9] = {}
-  export mut want: i32[9] = {}
-  export mut alloc: i32[9] = {}
-  export mut pf: f32[9] = {}
+  export mut need: i32[CHANNELS] = {}
+  export mut want: i32[CHANNELS] = {}
+  export mut alloc: i32[CHANNELS] = {}
+  export mut pf: f32[CHANNELS] = {}
   export mut supply: i32 = 0
   export mut radiators: i32 = 0
   export mut drives: i32 = 0
@@ -163,8 +160,8 @@ state {
   fn online() -> i32 {
     mut n: i32 = 0
 
-    for u in 0..unit_n {
-      if unit_kind[u] == U_REACTOR && unit_on[u] {
+    for u in 0..units.count() {
+      if units[u].kind == U_REACTOR && units[u].on {
         n += 1
       }
     }
@@ -175,8 +172,8 @@ state {
   fn unit_count(kind: i32) -> i32 {
     mut n: i32 = 0
 
-    for u in 0..unit_n {
-      if unit_kind[u] == kind {
+    for u in 0..units.count() {
+      if units[u].kind == kind {
         n += 1
       }
     }
@@ -188,7 +185,7 @@ state {
     mut n: i32 = 1
 
     for v in 0..u {
-      if unit_kind[v] == unit_kind[u] {
+      if units[v].kind == units[u].kind {
         n += 1
       }
     }
@@ -196,8 +193,7 @@ state {
     n
   }
 
-  fn unit_place(u: i32) -> string {
-    const i = units[u]
+  fn unit_place(i: i32) -> string {
     liner ? "{lane_name(lane_of(i))} {slot_of(i) + 1}" : "Deck {cell_y(i) + 1}"
   }
 
@@ -258,20 +254,7 @@ state {
     p
   }
 
-  // Unit of the power plant at rig cell i, -1 for none
-  fn rig_unit(i: i32) -> i32 {
-    mut n: i32 = -1
-
-    for u in 0..unit_n {
-      if units[u] == i {
-        n = u
-      }
-    }
-
-    n
-  }
-
-  // Share of the supply that the channels draw, in quarters, so that it changes with the routing only
+  // Share of the supply that the channels draw, in quarters, so it changes only with the routing
   fn load_level() -> f32 {
     mut q: f32 = 0
 
@@ -289,12 +272,8 @@ state {
     mut p: f32 = 0
 
     if k == K_POWER {
-      const u = rig_unit(i)
-
-      if u >= 0 {
-        if unit_on[u] {
-          p = 0.5 + 0.5 * load_level()
-        }
+      if cell_on[i] {
+        p = 0.5 + 0.5 * load_level()
       }
     } else if k == K_ENGINE {
       p = burning ? pf[C_DRIVE] : 0
@@ -312,29 +291,14 @@ state {
     if k == K_RADIATOR {
       h = ship_heat
     } else if k == K_POWER {
-      const u = rig_unit(i)
-
-      if u >= 0 {
-        h = unit_level[u]
-      }
+      h = cell_heat[i]
     }
 
     h
   }
 
-  // Whether the power plant at rig cell i tripped
-  fn rig_trip(i: i32) -> bool {
-    mut t = false
-    const u = rig_unit(i)
+  fn rig_trip(i: i32) -> bool { cell_trip[i] }
 
-    if u >= 0 {
-      t = unit_trip[u]
-    }
-
-    t
-  }
-
-  // The power and heat levels of the modules of the rig, for its Rig instance
   fn rig_power() -> RigPower {
     mut live: RigLevels = {}
     mut heat: RigLevels = {}
@@ -361,28 +325,29 @@ state {
   // Heat level of the units and of the ship, updated only when a level changes
   fn mark_heat() {
     mut sh: LinerLevels = {}
-    mut ul: f32[12] = {}
+    mut ch: RigLevels = {}
     mut top: f32 = 0
 
-    for u in 0..unit_n {
+    for u in 0..units.count() {
       if liner {
-        sh[units[u]] = heat_level(unit_heat[u])
+        sh[units[u].cell] = heat_level(units[u].heat)
+      } else {
+        ch[units[u].cell] = heat_level(units[u].heat)
       }
 
-      ul[u] = heat_level(unit_heat[u])
-      top = max(top, unit_heat[u])
+      top = max(top, units[u].heat)
     }
 
-    mut same_units = true
+    mut same_cells = true
 
-    for u in 0..UNITS {
-      if ul[u] != unit_level[u] {
-        same_units = false
+    for i in 0..CELLS {
+      if ch[i] != cell_heat[i] {
+        same_cells = false
       }
     }
 
-    if !same_units {
-      unit_level = ul
+    if !same_cells {
+      cell_heat = ch
     }
 
     mut same = true
@@ -409,7 +374,7 @@ state {
 
   fn route() {
     mut left: i32 = supply
-    mut a: i32[9] = {}
+    mut a: i32[CHANNELS] = {}
 
     for r in 0..CHANNELS {
       const c = chan_at_rank(r)
@@ -419,7 +384,7 @@ state {
     }
 
     alloc = a
-    mut f: f32[9] = {}
+    mut f: f32[CHANNELS] = {}
     mut same = true
 
     for c in 0..CHANNELS {
@@ -446,59 +411,50 @@ state {
   }
 
   fn mark_slots() {
-    mut so: bool[90] = {}
+    mut so: LinerFlags = {}
     mut st: LinerFlags = {}
+    mut co: RigFlags = {}
+    mut ct: RigFlags = {}
 
-    if liner {
-      for u in 0..unit_n {
-        so[units[u]] = unit_on[u]
-        st[units[u]] = unit_trip[u]
+    for u in 0..units.count() {
+      if liner {
+        so[units[u].cell] = units[u].on
+        st[units[u].cell] = units[u].trip
+      } else {
+        co[units[u].cell] = units[u].on
+        ct[units[u].cell] = units[u].trip
       }
     }
 
     slot_on = so
     slot_trip = st
+    cell_on = co
+    cell_trip = ct
   }
 
   fn ops_sync() {
-    mut nu: i32[12] = {}
-    mut nk: i32[12] = {}
-    mut non: bool[12] = {}
-    mut ntrip: bool[12] = {}
-    mut nheat: f32[12] = {}
-    mut ncharge: f32[12] = {}
-    mut n: i32 = 0
+    mut nu: OpsUnit[] = []
     const total = liner ? LCELLS : CELLS
 
     for i in 0..total {
       const k = liner ? lgrid[i] : grid[i]
-      const kind = liner ? (k == L_REACTOR ? U_REACTOR : k == L_JUMP ? U_JUMP : -1) : (k == K_POWER ? U_REACTOR : -1)
+      const kind = liner ? (k == L_REACTOR ? U_REACTOR : k == L_JUMP ? U_JUMP : -1) :
+        (k == K_POWER ? U_REACTOR : -1)
 
-      if kind >= 0 && n < UNITS {
-        nu[n] = i
-        nk[n] = kind
-        non[n] = kind == U_REACTOR
+      if kind >= 0 {
+        mut unit: OpsUnit = {cell: i, kind: kind, on: kind == U_REACTOR}
 
-        for u in 0..unit_n {
-          if units[u] == i && unit_kind[u] == kind {
-            non[n] = unit_on[u]
-            ntrip[n] = unit_trip[u]
-            nheat[n] = unit_heat[u]
-            ncharge[n] = unit_charge[u]
+        for u in 0..units.count() {
+          if units[u].cell == i && units[u].kind == kind {
+            unit = units[u]
           }
         }
 
-        n += 1
+        nu.push(unit)
       }
     }
 
     units = nu
-    unit_kind = nk
-    unit_on = non
-    unit_trip = ntrip
-    unit_heat = nheat
-    unit_charge = ncharge
-    unit_n = n
     mark_slots()
 
     radiators = liner ? lc(L_RADIATOR) : counts[K_RADIATOR]
@@ -515,8 +471,8 @@ state {
       fuel = 0
     }
 
-    mut nn: i32[9] = {}
-    mut nw: i32[9] = {}
+    mut nn: i32[CHANNELS] = {}
+    mut nw: i32[CHANNELS] = {}
 
     for c in 0..CHANNELS {
       nn[c] = bars_for(chan_demand(c))
@@ -531,13 +487,15 @@ state {
   }
 
   fn toggle_unit(u: i32) {
-    if u >= 0 && u < unit_n {
-      unit_on[u] = !unit_on[u]
+    if u >= 0 && u < units.count() {
+      mut us = units
+      us[u].on = !us[u].on
 
-      if unit_on[u] {
-        unit_trip[u] = false
+      if us[u].on {
+        us[u].trip = false
       }
 
+      units = us
       mark_slots()
       resupply()
     }
@@ -554,40 +512,38 @@ state {
     const load: f32 = supply > 0 ? used_bars() * 1.0 / supply : 0
     mut active: i32 = 0
 
-    for u in 0..unit_n {
-      if unit_on[u] || unit_heat[u] > 0.02 {
+    for u in 0..units.count() {
+      if units[u].on || units[u].heat > 0.02 {
         active += 1
       }
     }
 
     const share: f32 = radiators * COOLING / max(active, 1) + PASSIVE
-    mut h: f32[12] = unit_heat
-    mut ch: f32[12] = unit_charge
+    mut us = units
     mut tripped = false
 
-    for u in 0..unit_n {
+    for u in 0..us.count() {
       mut gain: f32 = 0
 
-      if unit_on[u] && unit_kind[u] == U_REACTOR {
+      if us[u].on && us[u].kind == U_REACTOR {
         gain = 0.25 + 0.75 * load
-      } else if unit_on[u] {
-        gain = ch[u] < 1 ? 1.1 * pf[C_JUMP] : 0.3
-        ch[u] = min(ch[u] + dt * 0.08 * pf[C_JUMP], 1)
+      } else if us[u].on {
+        gain = us[u].charge < 1 ? 1.1 * pf[C_JUMP] : 0.3
+        us[u].charge = min(us[u].charge + dt * 0.08 * pf[C_JUMP], 1)
       } else {
-        ch[u] = max(ch[u] - dt * 0.02, 0)
+        us[u].charge = max(us[u].charge - dt * 0.02, 0)
       }
 
-      h[u] = max(h[u] + (gain - share * h[u]) * 0.25 * dt, 0)
+      us[u].heat = max(us[u].heat + (gain - share * us[u].heat) * 0.25 * dt, 0)
 
-      if h[u] > 1 && unit_on[u] {
-        unit_on[u] = false
-        unit_trip[u] = true
+      if us[u].heat > 1 && us[u].on {
+        us[u].on = false
+        us[u].trip = true
         tripped = true
       }
     }
 
-    unit_heat = h
-    unit_charge = ch
+    units = us
 
     if tripped {
       mark_slots()
@@ -637,7 +593,7 @@ async {
       drive_on = !drive_on && fuel > 0 && drives > 0
     } else if op == OP_REFUEL {
       fuel = tanks > 0 ? 1 : 0
-    } else if op >= OP_UNIT && op < OP_UNIT + UNITS {
+    } else if op >= OP_UNIT && op < OP_UNIT + units.count() {
       toggle_unit(op - OP_UNIT)
     } else if op >= OP_POWER && op < OP_POWER + CHANNELS * 10 {
       set_power((op - OP_POWER - (op - OP_POWER) % 10) / 10, (op - OP_POWER) % 10)

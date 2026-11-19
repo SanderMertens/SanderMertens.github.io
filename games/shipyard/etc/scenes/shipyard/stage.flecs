@@ -701,10 +701,101 @@ assets {
     }
   }
 
-  // One side structure of the liner drydock, built for the starboard side (x > 0) and turned by
-  // PI for port. Nothing reaches inside |x| < 24 or past |z| = 46, so the liner and its shield
-  // bubble stay clear. The structure rises away from the ship, so from the default camera the
-  // near wing stays below the lower half of the hab rings.
+  template DockWingGlacis {
+    const len = 88
+    const bay = 11
+    const rib_a = atan2(11.0, 8.0)
+    const rib_l = sqrt(185.0)
+    const gx = 40 - 0.6 * sin(rib_a)
+    const gy = -4.5 + 0.6 * cos(rib_a)
+
+    Position: {gx, gy, 0}
+    Rotation: {0, 0, rib_a}
+    plate : DockHull { Box: {rib_l - 1, 0.4, len - 2} }
+
+    for b in 0..8 {
+      const bz = (b - 3.5) * bay
+      "gallery_a_{b}" : DockWindows { Position: {2.6, 0.32, bz}; Box: {1.4, 0.12, bay - 2.5} }
+      "gallery_b_{b}" : DockWindows { Position: {-1.8, 0.32, bz}; Box: {0.9, 0.12, bay - 2.5} }
+      "lights_top_{b}" : DockRunLights { Position: {5.4, 0.32, bz}; Box: {0.14, 0.12, bay - 3} }
+      "lights_low_{b}" : DockRunLightsCyan {
+        Position: {-5.4, 0.32, bz}
+        Box: {0.14, 0.12, bay - 3}
+      }
+
+      for h in 0..2 {
+        const z = bz + (h - 0.5) * 4
+        "hatch_{b}_{h}" : DockGrime { Position: {-3.7, 0.34, z}; Box: {1, 0.16, 1} }
+        "hatch_lamp_{b}_{h}" : ShipAmberLight {
+          Position: {-3.05, 0.34, z}
+          Box: {0.08, 0.12, 0.5}
+        }
+
+        for f in 0..2 {
+          "hinge_{b}_{h}_{f}" : ShipSteel {
+            Position: {-4.24, 0.4, z + (f - 0.5) * 0.6}
+            Box: {0.12, 0.16, 0.18}
+          }
+        }
+      }
+
+      "service_trunk_{b}" : DockPipe {
+        Position: {0.4, 0.48, bz}
+        Rotation: {0, 0, HALF_PI}
+        Cylinder: {radius: 0.1, length: rib_l - 2.6, segments: 8}
+      }
+
+      for c in 0..3 {
+        "clamp_{b}_{c}" : ShipTrim { Position: {(c - 1) * 4, 0.4, bz}; Box: {0.15, 0.4, 0.32} }
+      }
+    }
+  }
+
+  template DockWingHangar {
+    Position: {36.5, -4.5, 38.5}
+    back : DockHull { Position: {3.9, -0.1, 0}; Box: {1.2, 6, 7.4} }
+    ceiling : DockHull { Position: {0, 3.2, 0}; Box: {9, 0.6, 9} }
+    floor : DockHullDark { Position: {0, -3.3, 0}; Box: {9, 0.4, 9} }
+
+    for f in 0..2 {
+      "wall_{f}" : DockHull { Position: {0, -0.1, (f - 0.5) * 8.2}; Box: {9, 6, 0.8} }
+      "track_{f}" : ShipSteel { Position: {-0.5, -3.04, (f - 0.5) * 4}; Box: {7.5, 0.12, 0.08} }
+      "ceiling_light_{f}" : ShipWhiteLight {
+        Position: {-0.5, 2.84, (f - 0.5) * 5.8}
+        Box: {6.5, 0.08, 0.08}
+      }
+    }
+
+    for r in 0..5 {
+      "roof_fin_{r}" : ShipTrim { Position: {0.8, 4.44, (r - 2) * 1.1}; Box: {3.2, 0.32, 0.12} }
+    }
+
+    roof_kit : DockHullDark { Position: {1.5, 3.9, 0}; Box: {4, 0.8, 6} }
+    interior : ShipLounge { Position: {3.22, -0.1, 0}; Box: {0.08, 5.6, 7.2} }
+    bay_lights : ShipWhiteLight { Position: {-4.62, 1.1, 0}; Box: {0.04, 0.08, 6.6} }
+    door : DockHullDark { Position: {-4.62, 1.9, 0}; Box: {0.14, 1.4, 7.4} }
+    door_band : ShipHazard { Position: {-4.76, 1.4, 0}; Box: {0.02, 0.24, 7.4} }
+    gallery : DockWindows { Position: {-4.62, 3.0, 0}; Box: {0.04, 0.6, 8} }
+
+    for s in 0..2 {
+      const sz = s == 0 ? -1 : 1
+      "jamb_{s}" : DockHullDark { Position: {-4.6, -0.9, sz * 3.7}; Box: {0.3, 4.8, 0.4} }
+      "airlock_{s}" : DockHullDark { Position: {-4.62, -2.75, sz * 4.1}; Box: {0.03, 0.3, 0.2} }
+      "airlock_lamp_{s}" : ShipAmberLight {
+        Position: {-4.65, -2.55, sz * 4.1}
+        Box: {0.03, 0.03, 0.14}
+      }
+
+      "corner_beacon_{s}" : ShipBeaconWhite {
+        Position: {-4.3, 3.65, sz * 4.3}
+        Sphere: {radius: 0.15, segments: 3, smooth: true}
+      }
+    }
+  }
+
+  // One side structure of the liner drydock, built for starboard (x > 0) and turned by PI for
+  // port. Nothing reaches inside |x| < 24 or past |z| = 46, so the liner and its shield bubble
+  // stay clear.
   template DockWing {
     prop side: i32 = 1
     prop high: f32 = 13
@@ -785,48 +876,7 @@ assets {
       }
     }
 
-    glacis {
-      Position: {gx, gy, 0}
-      Rotation: {0, 0, rib_a}
-      plate : DockHull { Box: {rib_l - 1, 0.4, len - 2} }
-
-      for b in 0..8 {
-        const bz = (b - 3.5) * bay
-        "gallery_a_{b}" : DockWindows { Position: {2.6, 0.32, bz}; Box: {1.4, 0.12, bay - 2.5} }
-        "gallery_b_{b}" : DockWindows { Position: {-1.8, 0.32, bz}; Box: {0.9, 0.12, bay - 2.5} }
-        "lights_top_{b}" : DockRunLights { Position: {5.4, 0.32, bz}; Box: {0.14, 0.12, bay - 3} }
-        "lights_low_{b}" : DockRunLightsCyan {
-          Position: {-5.4, 0.32, bz}
-          Box: {0.14, 0.12, bay - 3}
-        }
-
-        for h in 0..2 {
-          const z = bz + (h - 0.5) * 4
-          "hatch_{b}_{h}" : DockGrime { Position: {-3.7, 0.34, z}; Box: {1, 0.16, 1} }
-          "hatch_lamp_{b}_{h}" : ShipAmberLight {
-            Position: {-3.05, 0.34, z}
-            Box: {0.08, 0.12, 0.5}
-          }
-
-          for f in 0..2 {
-            "hinge_{b}_{h}_{f}" : ShipSteel {
-              Position: {-4.24, 0.4, z + (f - 0.5) * 0.6}
-              Box: {0.12, 0.16, 0.18}
-            }
-          }
-        }
-
-        "service_trunk_{b}" : DockPipe {
-          Position: {0.4, 0.48, bz}
-          Rotation: {0, 0, HALF_PI}
-          Cylinder: {radius: 0.1, length: rib_l - 2.6, segments: 8}
-        }
-
-        for c in 0..3 {
-          "clamp_{b}_{c}" : ShipTrim { Position: {(c - 1) * 4, 0.4, bz}; Box: {0.15, 0.4, 0.32} }
-        }
-      }
-    }
+    DockWingGlacis glacis()
 
     ledge : YardDeckFine { Position: {29.75, -7.9, 0}; Box: {7.5, 0.2, len - 6} }
     ledge_lip : DockHullDark { Position: {25.88, -8.1, 0}; Box: {0.16, 0.6, len - 6} }
@@ -920,47 +970,7 @@ assets {
       }
     }
 
-    hangar {
-      Position: {36.5, -4.5, 38.5}
-      back : DockHull { Position: {3.9, -0.1, 0}; Box: {1.2, 6, 7.4} }
-      ceiling : DockHull { Position: {0, 3.2, 0}; Box: {9, 0.6, 9} }
-      floor : DockHullDark { Position: {0, -3.3, 0}; Box: {9, 0.4, 9} }
-
-      for f in 0..2 {
-        "wall_{f}" : DockHull { Position: {0, -0.1, (f - 0.5) * 8.2}; Box: {9, 6, 0.8} }
-        "track_{f}" : ShipSteel { Position: {-0.5, -3.04, (f - 0.5) * 4}; Box: {7.5, 0.12, 0.08} }
-        "ceiling_light_{f}" : ShipWhiteLight {
-          Position: {-0.5, 2.84, (f - 0.5) * 5.8}
-          Box: {6.5, 0.08, 0.08}
-        }
-      }
-
-      for r in 0..5 {
-        "roof_fin_{r}" : ShipTrim { Position: {0.8, 4.44, (r - 2) * 1.1}; Box: {3.2, 0.32, 0.12} }
-      }
-
-      roof_kit : DockHullDark { Position: {1.5, 3.9, 0}; Box: {4, 0.8, 6} }
-      interior : ShipLounge { Position: {3.22, -0.1, 0}; Box: {0.08, 5.6, 7.2} }
-      bay_lights : ShipWhiteLight { Position: {-4.62, 1.1, 0}; Box: {0.04, 0.08, 6.6} }
-      door : DockHullDark { Position: {-4.62, 1.9, 0}; Box: {0.14, 1.4, 7.4} }
-      door_band : ShipHazard { Position: {-4.76, 1.4, 0}; Box: {0.02, 0.24, 7.4} }
-      gallery : DockWindows { Position: {-4.62, 3.0, 0}; Box: {0.04, 0.6, 8} }
-
-      for s in 0..2 {
-        const sz = s == 0 ? -1 : 1
-        "jamb_{s}" : DockHullDark { Position: {-4.6, -0.9, sz * 3.7}; Box: {0.3, 4.8, 0.4} }
-        "airlock_{s}" : DockHullDark { Position: {-4.62, -2.75, sz * 4.1}; Box: {0.03, 0.3, 0.2} }
-        "airlock_lamp_{s}" : ShipAmberLight {
-          Position: {-4.65, -2.55, sz * 4.1}
-          Box: {0.03, 0.03, 0.14}
-        }
-
-        "corner_beacon_{s}" : ShipBeaconWhite {
-          Position: {-4.3, 3.65, sz * 4.3}
-          Sphere: {radius: 0.15, segments: 3, smooth: true}
-        }
-      }
-    }
+    DockWingHangar hangar()
 
     MiniTug tug_dock(seed: side) { Position: {29.4, -7.8, 38.5}; Rotation: {0, HALF_PI, 0} }
     MiniTug tug_hover(seed: side + 1) { Position: {29.6, -4.6, 30.5}; Rotation: {0, -0.8, 0} }

@@ -2,7 +2,7 @@ using flecs.script
 using flecs.script.math
 using state
 
-// The liner that the shipyard editor works on, its lane, cursor and faults, and the rules it checks.
+// The liner that the shipyard editor works on, its lane, cursor and faults, and its rules.
 state {
   event SlotClick(slot: i32)
 
@@ -12,8 +12,8 @@ state {
   export mut lane: i32 = 0
   export mut lhover: i32 = -1
   export mut lgrid: LinerDesign = {}
-  export mut lstatus: i32[90] = {}
-  export mut lcounts: i32[21] = {}
+  export mut lstatus: i32[LCELLS] = {}
+  export mut lcounts: i32[LKINDS] = {}
   export mut lmodules: i32 = 0
   export mut lproblems: i32 = 0
   export mut lspan: i32 = 0
@@ -22,11 +22,13 @@ state {
   fn lc(k: i32) -> i32 { lcounts[clamp(k - L_BASE, 0, LKINDS - 1)] }
 
   fn outriggers_at(z: i32) -> i32 {
-    (lkind(lgrid, 1, z) != 0 ? 1 : 0) + (lkind(lgrid, 2, z) != 0 ? 1 : 0) + (lkind(lgrid, 3, z) != 0 ? 1 : 0) + (lkind(lgrid, 4, z) != 0 ? 1 : 0)
+    (lkind(lgrid, 1, z) != 0 ? 1 : 0) + (lkind(lgrid, 2, z) != 0 ? 1 : 0) +
+      (lkind(lgrid, 3, z) != 0 ? 1 : 0) + (lkind(lgrid, 4, z) != 0 ? 1 : 0)
   }
 
   fn trusses_at(z: i32) -> i32 {
-    (lkind(lgrid, 1, z) == L_TRUSS ? 1 : 0) + (lkind(lgrid, 2, z) == L_TRUSS ? 1 : 0) + (lkind(lgrid, 3, z) == L_TRUSS ? 1 : 0) + (lkind(lgrid, 4, z) == L_TRUSS ? 1 : 0)
+    (lkind(lgrid, 1, z) == L_TRUSS ? 1 : 0) + (lkind(lgrid, 2, z) == L_TRUSS ? 1 : 0) +
+      (lkind(lgrid, 3, z) == L_TRUSS ? 1 : 0) + (lkind(lgrid, 4, z) == L_TRUSS ? 1 : 0)
   }
 
   fn open_ahead(l: i32, z: i32) -> bool {
@@ -72,8 +74,8 @@ state {
   }
 
   fn lvalidate() {
-    mut st: i32[90] = {}
-    mut tally: i32[21] = {}
+    mut st: i32[LCELLS] = {}
+    mut tally: i32[LKINDS] = {}
     mut front: i32 = SLOTS
     mut back: i32 = -1
     mut total: i32 = 0
@@ -129,7 +131,8 @@ state {
           mut tied = false
 
           for q in start..z {
-            if lkind(lgrid, 0, q) == L_YOKE && lkind(lgrid, l, q) == L_TRUSS && q >= best_start && q < best_end {
+            if lkind(lgrid, 0, q) == L_YOKE && lkind(lgrid, l, q) == L_TRUSS &&
+              q >= best_start && q < best_end {
               tied = true
             }
           }
@@ -165,7 +168,10 @@ state {
 
   fn load_liner(op: i32) {
     const none: LinerDesign = {}
-    lgrid = op == OP_PASSENGER ? passenger_design : op == OP_FREIGHTER ? freighter_design : op == OP_TENDER ? tender_design : op == OP_BATTLESHIP ? battleship_design : none
+    lgrid = op == OP_PASSENGER ? passenger_design :
+      op == OP_FREIGHTER ? freighter_design :
+      op == OP_TENDER ? tender_design :
+      op == OP_BATTLESHIP ? battleship_design : none
     lvalidate()
   }
 
@@ -179,7 +185,8 @@ state {
 
   fn lkind_power(k: i32) -> f32 {
     match k {
-      40: 2; 41: 4; 42: 1; 43: 6; 44: 4; 47: 30; 48: 10; 49: 0.2; 50: 0.2; 51: 2; 52: 8; 53: 6; 57: 6; 58: 2; 59: 15; 60: 20
+      40: 2; 41: 4; 42: 1; 43: 6; 44: 4; 47: 30; 48: 10; 49: 0.2
+      50: 0.2; 51: 2; 52: 8; 53: 6; 57: 6; 58: 2; 59: 15; 60: 20
       _: 0
     }
   }

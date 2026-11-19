@@ -34,27 +34,7 @@ fn scroll_track(size: f64, edge: f64, other: f64) -> f64 {
   max(size - edge * 2 - other, 0)
 }
 
-// Behavior of a scroll view: its children are the content, shifted by the offset in the muts x
-// and y (Scroll), which the input clamps to 0..Content.max_x/max_y. The content is
-// clipped to the view (ClipChildren), so the part outside it is not drawn or picked.
-//
-// The wheel scrolls step points per wheel step, shift turns a vertical step horizontal. The
-// scroll bars are bar points thick along the right and the bottom edge, edge points inside them
-// (clear of the border of the view), while the content does not fit on their axis; the vertical
-// track ends above the horizontal bar. A press on a thumb drags it, a press on a track moves a
-// page (the size of the view) toward the press. While the view itself is focused and keys is
-// set, the arrow keys scroll a step, PageUp and PageDown a page, Home and End to the start and the
-// end. The wheel goes to the innermost scroll view under the cursor, the first Interactive element
-// on its path. drag is the thumb held and over the thumb under the pointer: 1 vertical,
-// 2 horizontal, 0 none.
-// With overlay the bars draw over the content and are hidden until there is activity: shown is
-// set while the scroll offset changes, by any path, while the pointer is over the strip of a bar
-// the content needs (hot, 1 vertical, 2 horizontal, 0 none) or a thumb is dragged, and cleared
-// hide_delay seconds after the last of these. A press in the strip of a hidden bar is no bar
-// press, so it reaches the content under it.
-// Without focusable the view is only Interactive: it is no Tab stop and a press on it clears the
-// focus, as for a page that scrolls the widgets in it into view while Tab moves through them.
-template HeadlessScrollView {
+template HeadlessScrollCore {
   prop width: f32 = 0
   prop height: f32 = 0
   prop horizontal: bool = false
@@ -91,10 +71,8 @@ template HeadlessScrollView {
   ClipChildren
   Scroll: {x: x, y: y, horizontal: horizontal, vertical: vertical}
 
-  // The bars of an overlay view: each frame, a change of the offset since the last one, the
-  // pointer over a strip or a held thumb shows them, and idle counts the seconds of world time
-  // since; they hide once it reaches hide_delay. A change of a mut restarts no block, so the
-  // block looks every frame, which catches each path that sets x or y.
+  // A change of a mut restarts no block, so this block looks every frame, which catches each
+  // path that sets x or y. idle counts the seconds of world time since the last activity.
   async {
     if overlay {
       seen_x = x
@@ -195,7 +173,15 @@ template HeadlessScrollView {
       }
     }
   }
+}
 
+// Behavior of a scroll view: its children are the content, shifted by the offset in the muts x
+// and y (Scroll) and clipped to the view. The wheel scrolls step points per wheel step, shift
+// turns it horizontal. drag is the thumb held and over the thumb under the pointer.
+//
+// With overlay the bars draw over the content and show (shown) only while there is activity:
+// scrolling, the pointer over the strip of a bar (hot) or a drag, until hide_delay seconds after.
+template HeadlessScrollView : HeadlessScrollCore {
   // A press on a bar: grab its thumb or page toward the press
   async {
     while true {
@@ -353,16 +339,9 @@ template HeadlessScrollView {
   }
 }
 
-// The look of a scroll bar, centered on its Position: an opaque track length points long and
-// size points thick, its corners rounded by radius, with a thumb of length thumb at offset at from
-// the start of the track (its top or its left end). The thumb lightens toward the text color
-// while the pointer is over it (hover) and takes that color while it is dragged (active). ring is
-// the part of the focus ring of the view the bar lies over, in points from its outer side (the
-// right or the bottom): that strip takes the focus color, so the ring keeps its width along the
-// bar. The pointer shows a hand over the bar.
-// An overlay bar has no opaque track: only its thumb shows, the muted text color at partial
-// alpha, and a faint track while the pointer is over the bar (track). Its track is still there
-// for picking, at no opacity, so a press on it pages rather than reaching the content under it.
+// The look of a scroll bar, centered on its Position, with a thumb at offset at from the start of
+// the track. ring is the width of the focus ring under the bar, drawn in the focus color. An
+// overlay bar keeps an invisible track for picking, so a press on it pages.
 template ScrollBar {
   prop vertical: bool = true
   prop length: f32 = 0
@@ -434,21 +413,11 @@ template ScrollBar {
 }
 
 // A scroll view: a surface whose children are laid out in a column and scroll, with scroll bars
-// inside the right and bottom edges while the content does not fit; the padding leaves room for a
-// bar while it shows. width and height fix the view, 0 grows it to the space its parent gives.
-// Without frame it has no border or padding and the background of the theme, so only its content
-// and its bars show. transparent drops the fill, so the surface behind the view shows; it still
-// takes the wheel and presses (picking uses the layout bounds of an Interactive element) and
-// clips its content to its bounds. A border has no shape to draw on then, so the border and the
-// focus ring of a transparent view are four edges in outline, an overlay like the bars.
-// With overlay the padding leaves no room for the bars, which draw over the content: they are
-// hidden until there is activity (see HeadlessScrollView), fade in while shown and fade out after.
-// A hidden bar is Ignore, so it is not picked while it fades out or after.
+// while the content does not fit. width and height fix the view, 0 grows it. transparent drops
+// the fill, so the border and focus ring are drawn as four edges in outline.
 //
-// The bars are in scrollbars, a clipped overlay (Float with clip) of no size on the center
-// of the view: the column leaves it out of its flow and the scroll offset does not move it, yet
-// the view and the clips around it clip it, and it draws and picks over the content wherever it
-// is among the children, so content added after the bars show stays under them.
+// The bars are in scrollbars, a clipped Float of no size on the center of the view, so the scroll
+// offset does not move it and it draws and picks over the content.
 template ScrollView : HeadlessScrollView {
   prop bar: f32 = 10
   prop edge: f32 = 1
@@ -574,12 +543,8 @@ template ScrollView : HeadlessScrollView {
 }
 
 // Behavior of a list view: rows of row points with the strings of items in a vertical scroll
-// view, one of which is selected. current is the index of the selected row, -1 for none. A press
-// on a row selects it; Up and Down select the next and the previous row, PageUp and PageDown move
-// a page, Home and End select the first and the last row, and the scroll offset follows so the
-// selected row stays in view. Each change of the selection reports a change. hover is the row
-// under the pointer, -1 for none and while disabled. The rows start inset points below the top of the content. The
-// pointer shows a hand over the list, a crossed circle while it is disabled.
+// view. current is the index of the selected row and hover the row under the pointer, -1 for
+// none. The rows start inset points below the top of the content.
 template HeadlessListView : HeadlessScrollView {
   prop items = ["Item"]
   prop value: i32 = -1
@@ -770,10 +735,8 @@ template ListView : HeadlessListView {
     }
   }
 
-  // The bar sits edge points inside the right, top and bottom edges, clear of the border. It is
-  // in scrollbars, which has no Item, so it does not scroll, and no size or Layout, so the
-  // layout does not measure the bar into the content: a child without an Item needs twice
-  // its distance from the center, which would widen the list by the padding of the rows.
+  // scrollbars has no Item, so it does not scroll, and no size or Layout, so the layout does not
+  // measure the bar into the content, which would widen the list by the padding of the rows.
   if vbar {
     scrollbars {
       ScrollBar vscroll(

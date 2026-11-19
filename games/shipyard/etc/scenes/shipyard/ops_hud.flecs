@@ -120,12 +120,14 @@ assets {
 
   template ReactorRow {
     prop u: i32 = 0
+    prop unit: OpsUnit = {}
+    prop ordinal: i32 = 1
 
-    const kind = unit_kind[u]
-    const on = unit_on[u]
-    const trip = unit_trip[u]
-    const heat = unit_heat[u]
-    const charge = unit_charge[u]
+    const kind = unit.kind
+    const on = unit.on
+    const trip = unit.trip
+    const heat = unit.heat
+    const charge = unit.charge
     const jump = kind == U_JUMP
     const level: i32 = floor(heat * 12 + 0.5)
     const state = trip ? UI_BAD : on ? UI_OK : UI_MUTED
@@ -138,11 +140,12 @@ assets {
       Layout: {direction: Column, spacing: 1}
       Item: {width: {min: 92, max: 92}}
       OpsCaption name(
-        text: jump ? "Jump Drive {unit_ordinal(u)}" : liner ? "Reactor {unit_ordinal(u)}" : "Power Plant {unit_ordinal(u)}",
+        text: jump ? "Jump Drive {ordinal}" :
+          liner ? "Reactor {ordinal}" : "Power Plant {ordinal}",
         size: 12,
         tone: on ? UI_TEXT : UI_SOFT
       )
-      OpsCaption place(text: unit_place(u), size: 10, tone: UI_MUTED, mono: true)
+      OpsCaption place(text: unit_place(unit.cell), size: 10, tone: UI_MUTED, mono: true)
     }
 
     gauge {
@@ -199,7 +202,7 @@ assets {
     const jumps = unit_count(U_JUMP)
     const up = online()
 
-    if unit_n == 0 {
+    if units.count() == 0 {
       OpsCaption empty(
         text: liner ? "No reactors or jump drives aboard" : "No power plants aboard",
         size: 11,
@@ -211,8 +214,8 @@ assets {
       Layout: {direction: Column, spacing: 7}
       Item: {width: {mode: Grow}}
 
-      for u in 0..unit_n {
-        ReactorRow "row_{u}"(u: u)
+      for u in 0..units.count() {
+        ReactorRow "row_{u}"(u: u, unit: units[u], ordinal: unit_ordinal(u))
       }
     }
 
@@ -468,7 +471,8 @@ assets {
         )
       } else {
         OpsCaption note(
-          text: liner ? "{drives} drives  ·  {tanks} tank clusters" : "{drives} engines  ·  {tanks} tanks",
+          text: liner ?
+            "{drives} drives  ·  {tanks} tank clusters" : "{drives} engines  ·  {tanks} tanks",
           size: 11,
           tone: UI_SOFT
         )
