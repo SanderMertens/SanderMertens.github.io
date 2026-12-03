@@ -1,0 +1,89 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.camera
+using box.view
+using box.effects
+using box.surface
+using box.geometry
+using box.material
+using box.text
+using box.input
+using box.picking
+using box.transition
+
+export const DESIGN_W: f32 = 1600
+export const DESIGN_H: f32 = 900
+export const MARGIN: f32 = 40
+export const EDGE_X: f32 = DESIGN_W / 2 - MARGIN
+export const TOP_Y: f32 = DESIGN_H / 2 - 36
+
+$ {
+  box.app.FpsTarget: {60}
+  Scene: {shader_features: {Extended: {blend_modes: true, distortion: true}}}
+}
+
+window {
+  Surface: {width: DESIGN_W, height: DESIGN_H, vsync: true}
+}
+
+fn window_size() -> vec2 {
+  mut size: vec2 = {window[Surface].width, window[Surface].height}
+
+  if window.has(box.surface.Status) {
+    const st = window[box.surface.Status]
+
+    if st.point_width > 0 && st.point_height > 0 {
+      size = {st.point_width, st.point_height}
+    }
+  }
+
+  size
+}
+
+fn fit_height(size: vec2) -> f32 {
+  max(DESIGN_H, DESIGN_W * size.y / max(1, size.x))
+}
+
+fn frame_dt() -> f32 {
+  min(0.1, box.app.Status[box.app.Status].delta_time)
+}
+
+camera {
+  Position: {0, 0, 100}
+  Camera: {ortho: true, ortho_height: DESIGN_H}
+}
+
+fn screen_to_world(sx: f32, sy: f32) -> vec2 {
+  const size = window_size()
+  const scale = camera[Camera].ortho_height / max(1, size.y)
+  const p: vec2 = {camera[Position].x + (sx - size.x / 2) * scale, (size.y / 2 - sy) * scale}
+  p
+}
+
+async {
+  while true {
+    const h = fit_height(window_size())
+
+    if abs(camera[Camera].ortho_height - h) > 0.5 {
+      camera[Camera].ortho_height = h
+    }
+
+    await next_frame()
+  }
+}
+
+view {
+  glow {
+    Bloom: {intensity: 0.35, threshold: 1.05, threshold_softness: 0.2}
+  }
+
+  View: {
+    camera: camera,
+    clear: {enabled: true, color: with_alpha(GROUND, 255)},
+    lighting: {enabled: false},
+    culling: {enabled: false},
+    effects: [{effect: glow}]
+  }
+}

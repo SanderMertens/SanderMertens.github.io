@@ -1,0 +1,215 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.picking
+using box.texture
+using box.spatial
+using box.transition
+
+export const PORT_R: f32 = 6.5
+export const PORT_BIG: f32 = 1.75
+export const PORT_HOT: f32 = 1.95
+export const EDGE_IN: f32 = 26
+export const EDGE_OUT: f32 = 18
+export const WALL_EDGE: f32 = 6
+export const HOVER_SLACK: f32 = 4
+
+icons {
+  power { Path: {path: BUSES[Bus.Power].icon, width: 48, height: 48} }
+  heat { Path: {path: BUSES[Bus.Heat].icon, width: 48, height: 48} }
+  air { Path: {path: BUSES[Bus.Air].icon, width: 48, height: 48} }
+  water { Path: {path: BUSES[Bus.Water].icon, width: 48, height: 48} }
+  carbon { Path: {path: BUSES[Bus.Carbon].icon, width: 48, height: 48} }
+  co2 { Path: {path: BUSES[Bus.Co2].icon, width: 48, height: 48} }
+  fuel { Path: {path: BUSES[Bus.Fuel].icon, width: 48, height: 48} }
+  power_switch { Path: {path: "etc/scenes/cantor/icons/power.svg", width: 96, height: 96} }
+  vent { Path: {path: "etc/scenes/cantor/icons/vent.svg", width: 96, height: 96} }
+}
+
+export const BUS_ICON: entity[] = [icons.power, icons.heat, icons.air, icons.water, icons.carbon,
+  icons.co2, icons.fuel]
+
+fn edge_gap(m: i32, s: Side, x: f32, y: f32) -> f32 {
+  const md = ship.modules[m]
+  const n = side_normal(s)
+  (n.x != 0 ? md.w / 2 : md.h / 2) - (x * n.x + y * n.y)
+}
+
+fn nearest_edge(m: i32, x: f32, y: f32) -> Side {
+  mut best = Side.West
+
+  for s in SIDES {
+    if edge_gap(m, s, x, y) < edge_gap(m, best, x, y) {
+      best = s
+    }
+  }
+
+  best
+}
+
+fn hover_side(m: i32, x: f32, y: f32, held: Side) -> Side {
+  const wall = is_wall(m)
+  const edge = wall ? inward(m) : nearest_edge(m, x, y)
+  const reach = wall ? WALL_EDGE : EDGE_IN
+  const keep = held != Side.Auto && edge_gap(m, held, x, y) < reach + HOVER_SLACK
+  const band = held == Side.Auto ? reach - HOVER_SLACK : reach
+  keep ? held : (edge_gap(m, edge, x, y) < band ? edge : Side.Auto)
+}
+
+fn focus_on(m: i32, x: f32, y: f32) {
+  const held = eng.focus_room == m ? eng.focus_side : Side.Auto
+  const s = hover_side(m, x, y, held)
+
+  if eng.focus_room != m {
+    eng.focus_room = m
+  }
+
+  if eng.focus_side != s {
+    eng.focus_side = s
+  }
+}
+
+template HoverReach {
+  prop w: f32 = 10
+  prop h: f32 = 10
+
+  Position: {0, 0, -0.05}
+  Rect: {w + 2 * EDGE_OUT, h + 2 * EDGE_OUT}
+  Rgb: BLACK
+  BlendMode: Screen
+}
+
+template RoomHover : Hoverable {
+  prop room: i32 = 0
+
+  async {
+    while true {
+      const e = await on.enter(this)
+      focus_on(room, e.local_x, e.local_y)
+      await on.leave(this)
+
+      if eng.focus_room == room {
+        eng.focus_room = -1
+        eng.focus_side = Side.Auto
+      }
+    }
+  }
+
+  async {
+    while true {
+      const e = await on.move(this)
+
+      if eng.focus_room == room {
+        focus_on(room, e.local_x, e.local_y)
+      }
+    }
+  }
+}
+
+template Port : Hoverable {
+  prop room: i32 = 0
+  prop pin: i32 = 0
+  prop side: Side = Auto
+
+  Cursor: {CursorCrosshair}
+
+  const bus = pin_bus(room, pin)
+
+  async {
+    while true {
+      const e = await on.press(this)
+      await e.stop_propagation()
+
+      if e.button == 2 {
+        emit EngUnplug(room: room, pin: pin, side: side)
+      } else {
+        eng.draft = {active: true, from: room, pin: pin, side: side, bus: bus}
+        eng.draft_at = port_pos(room, pin, side)
+        await on.release(this)
+        emit EngConnect
+      }
+    }
+  }
+
+  async {
+    while true {
+      const e = await on.drag(this)
+
+      if eng.draft.active {
+        const at = deck_point(e.screen_x, e.screen_y)
+        const over = module_at(at, eng.layer)
+        const to = over >= 0 && over != room && has_port(over, bus) ? over : -1
+        mut port: PortRef = {}
+
+        if to >= 0 {
+          port = nearest_port(to, bus, at)
+        }
+
+        eng.draft_at = at
+
+        if to != eng.draft.to || port.pin != eng.draft.to_pin || port.side != eng.draft.to_side {
+          eng.draft.to = to
+          eng.draft.to_pin = port.pin
+          eng.draft.to_side = port.side
+        }
+      }
+    }
+  }
+
+  const tint = BUSES[bus].tint
+  const links = port_wires(eng.wires, room, pin, side)
+  const d = eng.draft
+  const source = d.active && d.from == room && d.pin == pin && d.side == side
+  const target = d.active && d.to == room && d.to_pin == pin && d.to_side == side
+  const compatible = d.bus == bus && (d.from != room || source)
+  const near = d.active ? compatible : (eng.focus_room == room && eng.focus_side == side &&
+    eng.lift < 0)
+  const shown = links > 0 || near
+  const scale = hover || source || target ? PORT_HOT : (near ? PORT_BIG : 1)
+  const normal = side_normal(side)
+
+  Opacity: {shown ? 1 : 0}
+  Transition: [Opacity: {duration: 0.18, timing_function: EaseOut}]
+
+  if !shown {
+    Ignore
+  }
+
+  body {
+    Circle: {radius: PORT_R}
+    Scale: {scale, scale, 1}
+    Rgb: links > 0 ? mix(NIGHT, tint, 0.3) : NIGHT
+    Border: {width: 1.4, color: with_alpha(tint, 255)}
+    Transition: [Scale: {duration: 0.16, timing_function: EaseOut},
+      Rgb: {duration: 0.3, timing_function: EaseOut}]
+
+    icon {
+      Position: {0, 0, 0.2}
+      Rect: {8.6, 8.6}
+      Image: {texture: BUS_ICON[bus]}
+      Rgb: links > 0 ? PEARL : tint
+      Transition: [Rgb: {duration: 0.3, timing_function: EaseOut}]
+      PickThrough
+    }
+
+    if pin_out(room, pin) {
+      source {
+        Ring: {radius: PORT_R + 1.7, width: 1, color: tint, alpha: 200, z: -0.1}
+        PickThrough
+      }
+    }
+
+    for j in 0..links {
+      "pip_{j}" {
+        const off = PORT_R + 4.5 + j * 3.5
+        Position: {normal.x * off, normal.y * off, 0.5}
+        Circle: {radius: 1.2}
+        Rgb: tint
+        PickThrough
+      }
+    }
+  }
+}

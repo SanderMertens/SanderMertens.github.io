@@ -1,0 +1,75 @@
+using flecs.script.math
+using box.types
+using box.material
+
+enum Row(Title, Rule, Reading, TempLabel, AirLabel, FoodLabel)
+
+export const ROWS: f32[] = [13, 24, 40, 60, 74, 88]
+
+fn deck_point(sx: f32, sy: f32) -> vec2 {
+  const lay = ship.layout
+  const w = screen_to_world(sx, sy)
+  const p: vec2 = {(w.x - lay.origin.x) / lay.scale, (w.y - lay.origin.y) / lay.scale}
+  p
+}
+
+fn text_left(m: i32) -> f32 {
+  15 - ship.modules[m].w / 2
+}
+
+fn text_right(m: i32) -> f32 {
+  ship.modules[m].w / 2 - (is_chamfered(ship.modules[m]) ? 19 : 13)
+}
+
+fn row_y(m: i32, row: Row) -> f32 {
+  facing(m) * (ship.modules[m].h / 2 - ROWS[row])
+}
+
+fn meter_x(m: i32) -> f32 {
+  text_left(m) + 24
+}
+
+fn meter_w(m: i32) -> f32 {
+  text_right(m) - 30 - meter_x(m)
+}
+
+fn heat_tint(m: i32, t: f32) -> Rgb {
+  const md = ship.modules[m]
+  t > md.comfort_hi ? CORAL : (t < md.comfort_lo ? FROST : PEARL)
+}
+
+fn heat_frac(m: i32, t: f32) -> f32 {
+  clamp01((t - SPACE_T) / (ship.modules[m].trip - SPACE_T))
+}
+
+fn coldness(m: i32) -> f32 {
+  const md = ship.modules[m]
+  md.radiator ? 0 : clamp01((md.comfort_lo - eng.temp[m]) / 28)
+}
+
+fn hotness(m: i32) -> f32 {
+  const md = ship.modules[m]
+  clamp01((eng.temp[m] - md.comfort_hi) / max(20, (md.trip - md.comfort_hi) * 0.8))
+}
+
+fn thin_air(m: i32) -> bool {
+  has_port(m, Air) && (eng.air[m] < 40 || eng.mode[m] == Venting)
+}
+
+fn is_lit(m: i32) -> bool {
+  eng.live[m] && eng.mode[m] == Online
+}
+
+fn air_fed(m: i32) -> bool {
+  const pin = find_pin(m, Air)
+  pin >= 0 && eng.fed[m][pin]
+}
+
+fn starved(m: i32) -> bool {
+  eng.mode[m] == Online && !eng.live[m] && has_port(m, Power)
+}
+
+fn in_alarm(m: i32) -> bool {
+  const mode = eng.mode[m]
+  mode == Venting || starved(m) || thin_air(m)
+}

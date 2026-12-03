@@ -1,0 +1,564 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.text
+using box.layout
+using box.picking
+using box.input
+using box.transition
+using box.texture
+
+export const ENGINE_ACCEL: f32 = 34
+export const RCS_ACCEL: f32 = 12
+export const RCS_TURN: f32 = 0.35
+export const THROTTLE_RATE: f32 = 0.6
+export const THROTTLE_STEP: f32 = 0.1
+export const STOP_GAIN: f32 = 1.5
+export const STOP_DONE: f32 = 0.3
+export const STOP_SPIN: f32 = 0.01
+export const PANEL_W: f32 = 440
+export const PANEL_H: f32 = 180
+export const PANEL_CUT: f32 = 18
+export const DIAL_R: f32 = 44
+export const DIAL_SPEED: f32 = 40
+export const PAD_X: f32 = 140
+export const PAD_Y: f32 = 8
+export const PAD_STEP: f32 = 30
+export const DUST_W: f32 = 3000
+export const DUST_H: f32 = 3000
+
+icons {
+  rotate { Path: {path: "etc/scenes/cantor/icons/rotate.svg", width: 96, height: 96} }
+  rotate_cw { Path: {path: "etc/scenes/cantor/icons/rotate_cw.svg", width: 96, height: 96} }
+  helm_icon { Path: {path: "etc/scenes/cantor/icons/bridge.svg", width: 64, height: 64} }
+  engines_icon { Path: {path: "etc/scenes/cantor/icons/engines.svg", width: 64, height: 64} }
+  thrusters_icon { Path: {path: "etc/scenes/cantor/icons/thrusters.svg", width: 64, height: 64} }
+}
+
+nav_keys {
+  fwd {
+    Action: {description: "Thrusters forward"}
+    Binding: {key: D}
+    alt { Binding: {key: Right} }
+  }
+
+  aft {
+    Action: {description: "Thrusters aft"}
+    Binding: {key: A}
+    alt { Binding: {key: Left} }
+  }
+
+  port {
+    Action: {description: "Thrusters to port"}
+    Binding: {key: W}
+    alt { Binding: {key: Up} }
+  }
+
+  stbd {
+    Action: {description: "Thrusters to starboard"}
+    Binding: {key: S}
+    alt { Binding: {key: Down} }
+  }
+
+  ccw { Action: {description: "Turn the bow to port"}; Binding: {key: Q} }
+  cw { Action: {description: "Turn the bow to starboard"}; Binding: {key: E} }
+
+  throttle_up { Action: {description: "Open the engine throttle"}; Binding: {key: R} }
+  throttle_down { Action: {description: "Close the engine throttle"}; Binding: {key: F} }
+  cut { Action: {description: "Cut the engines"}; Binding: {key: X} }
+  stop { Action: {description: "Null the velocity with the thrusters"}; Binding: {key: Space} }
+}
+
+fn held(down: bool) -> f32 {
+  down ? 1 : 0
+}
+
+fn flying() -> bool {
+  eng.layer == Nav && helm_ready()
+}
+
+fn hash01(n: f32) -> f32 {
+  const v = sin(n * 12.9898) * 43758.5453
+  v - floor(v)
+}
+
+fn wrap(v: f32, t: f32) -> f32 {
+  v - t * floor(v / t)
+}
+
+fn wrap_angle(a: f32) -> f32 {
+  wrap(a + PI, 2 * PI) - PI
+}
+
+fn to_ship(v: vec2) -> vec2 {
+  const c = cos(ship.heading)
+  const s = sin(ship.heading)
+  const out: vec2 = {c * v.x + s * v.y, c * v.y - s * v.x}
+  out
+}
+
+fn heading_deg() -> f32 {
+  wrap(ship.heading * 180 / PI, 360)
+}
+
+fn helm_status() -> string {
+  const drive = drive_ready(Room.Engines) || drive_ready(Room.Thrusters)
+  ship.clamped ? "CLAMPED" : (!drive ? "NO DRIVE" : (helm.hold ? "ALL STOP" : "FREE FLIGHT"))
+}
+
+async {
+  while true {
+    await on.pressed(nav_keys.stop)
+
+    if flying() {
+      helm.hold = !helm.hold
+    }
+  }
+}
+
+async {
+  while true {
+    await on.pressed(nav_keys.cut)
+
+    if flying() {
+      helm.throttle = 0
+    }
+  }
+}
+
+async {
+  while true {
+    await next_frame()
+    const dt = frame_dt()
+    const keyed = flying()
+    const ramp = keyed ? held(nav_keys.throttle_up[ActionState].down) -
+      held(nav_keys.throttle_down[ActionState].down) : 0
+
+    if ramp != 0 {
+      helm.throttle = clamp(helm.throttle + ramp * THROTTLE_RATE * dt, 0, 1)
+    }
+
+    const kx = keyed ? held(nav_keys.fwd[ActionState].down) -
+      held(nav_keys.aft[ActionState].down) : 0
+    const ky = keyed ? held(nav_keys.port[ActionState].down) -
+      held(nav_keys.stbd[ActionState].down) : 0
+    const kt = keyed ? held(nav_keys.ccw[ActionState].down) -
+      held(nav_keys.cw[ActionState].down) : 0
+    const mx = clamp(helm.pad.x + kx, -1, 1)
+    const my = clamp(helm.pad.y + ky, -1, 1)
+    const mt = clamp(helm.pad_turn + kt, -1, 1)
+
+    if helm.hold && (mx != 0 || my != 0 || mt != 0) {
+      helm.hold = false
+    }
+
+    const h = ship.heading
+    const c = cos(h)
+    const s = sin(h)
+    const v = ship.vel
+    const sx = c * v.x + s * v.y
+    const sy = c * v.y - s * v.x
+    const wx = helm.hold ? clamp(-sx * STOP_GAIN / RCS_ACCEL, -1, 1) : mx
+    const wy = helm.hold ? clamp(-sy * STOP_GAIN / RCS_ACCEL, -1, 1) : my
+    const wt = helm.hold ? clamp(-ship.spin * STOP_GAIN / RCS_TURN, -1, 1) : mt
+    const free = !ship.clamped && helm_ready()
+    const power = eng.supply / 100.0
+    const rcs = free && drive_ready(Room.Thrusters) ? power : 0
+    const burn = free && drive_ready(Room.Engines) ? helm.throttle * power : 0
+    const fx = wx * rcs
+    const fy = wy * rcs
+    const ft = wt * rcs
+    const ax = fx * RCS_ACCEL + burn * ENGINE_ACCEL
+    const ay = fy * RCS_ACCEL
+    mut vx = v.x + (c * ax - s * ay) * dt
+    mut vy = v.y + (s * ax + c * ay) * dt
+    mut w = ship.spin + ft * RCS_TURN * dt
+
+    if helm.hold && sqrt(vx * vx + vy * vy) < STOP_DONE && abs(w) < STOP_SPIN {
+      vx = 0
+      vy = 0
+      w = 0
+      helm.hold = false
+      notify("ALL STOP")
+    }
+
+    if vx != v.x || vy != v.y {
+      ship.vel = {vx, vy}
+    }
+
+    if vx != 0 || vy != 0 {
+      ship.pos = {ship.pos.x + vx * dt, ship.pos.y + vy * dt}
+    }
+
+    if w != ship.spin {
+      ship.spin = w
+    }
+
+    if w != 0 {
+      ship.heading = wrap_angle(h + w * dt)
+    }
+
+    if fx != helm.fire.x || fy != helm.fire.y {
+      helm.fire = {fx, fy}
+    }
+
+    if ft != helm.turn {
+      helm.turn = ft
+    }
+
+    if burn != helm.burn {
+      helm.burn = burn
+    }
+  }
+}
+
+template RcsButton : Button {
+  prop dir: vec2 = {0, 0}
+  prop angle: f32 = 0
+
+  async {
+    while true {
+      await on.press(this)
+      helm.pad = dir
+      await on.release(this)
+      helm.pad = {0, 0}
+    }
+  }
+
+  arrow {
+    Position: {0, 0, 0.2}
+    Rotation: {0, 0, angle}
+    Triangle: {10, 8}
+    Rgb: ready ? (lit || hover ? PEARL : tint) : DUSK
+    Transition: [Rgb: {duration: 0.15, timing_function: EaseOut}]
+    PickThrough
+  }
+}
+
+template TurnButton : Button {
+  prop turn: f32 = 0
+
+  async {
+    while true {
+      await on.press(this)
+      helm.pad_turn = turn
+      await on.release(this)
+      helm.pad_turn = 0
+    }
+  }
+}
+
+template ThrottleButton : Button {
+  prop step: f32 = 0
+
+  async {
+    while true {
+      await on.click(this)
+      helm.throttle = step == 0 ? 0 : clamp(helm.throttle + step, 0, 1)
+    }
+  }
+}
+
+template StopButton : Button {
+  async {
+    while true {
+      await on.click(this)
+      helm.hold = !helm.hold
+    }
+  }
+}
+
+fn panel_points() -> vec2[] {
+  const hw = PANEL_W / 2
+  const hh = PANEL_H / 2
+  const pts: vec2[] = [{-hw, -hh}, {-hw, hh}, {hw - PANEL_CUT, hh}, {hw, hh - PANEL_CUT},
+    {hw, -hh}]
+  pts
+}
+
+template SectionTitle {
+  prop icon: entity = 0
+  prop text: string = ""
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop color: Rgb = LILAC
+
+  glyph {
+    Position: {x + 5, y, 0.3}
+    Rect: {11, 11}
+    Image: {texture: icon}
+    Rgb: color
+    PickThrough
+  }
+
+  word {
+    Label: {text: text, x: x + 16, y: y, size: 7, color: color}
+  }
+}
+
+template HelmDial {
+  const vs = to_ship(ship.vel)
+  const speed = span_of(ship.vel)
+  const reach = min(1, speed / DIAL_SPEED) * (DIAL_R - 8)
+  const home: vec2 = {-ship.pos.x, -ship.pos.y}
+  const bearing = to_ship(home)
+  const far = span_of(ship.pos) > 2
+
+  face {
+    Position: {0, 0, 0}
+    Circle: {radius: DIAL_R}
+    Rgb: NIGHT
+    Border: {width: 1, color: with_alpha(LILAC, 150)}
+    PickThrough
+  }
+
+  inner {
+    Ring: {radius: DIAL_R * 0.55, width: 1, color: DUSK, alpha: 200, z: 0.05}
+    PickThrough
+  }
+
+  card {
+    Position: {0, 0, 0.1}
+    Rotation: {0, 0, -ship.heading}
+    PickThrough
+
+    for k in 0..12 {
+      const a = k * PI / 6
+      const r0 = DIAL_R - (k % 3 == 0 ? 8 : 4)
+
+      "tick_{k}" {
+        Seg: {x1: cos(a) * r0, y1: sin(a) * r0, x2: cos(a) * (DIAL_R - 1),
+          y2: sin(a) * (DIAL_R - 1), width: k == 0 ? 1.8 : 1, color: k == 0 ? PEACH : DUSK}
+      }
+    }
+  }
+
+  if far {
+    berth_mark {
+      const a = atan2(bearing.y, bearing.x)
+
+      Position: {cos(a) * (DIAL_R - 13), sin(a) * (DIAL_R - 13), 0.3}
+      Circle: {radius: 3}
+      Rgb: MINT
+      Emissive: {strength: 0.8, color: MINT}
+      PickThrough
+    }
+  }
+
+  if reach > 0.5 {
+    drift {
+      Seg: {x1: 0, y1: 0, x2: vs.x / speed * reach, y2: vs.y / speed * reach, width: 1.6,
+        color: PEACH, z: 0.25}
+    }
+  }
+
+  ship_mark {
+    Position: {0, 0, 0.4}
+    Rotation: {0, 0, -PI / 2}
+    Triangle: {8, 11}
+    Rgb: PEARL
+    PickThrough
+  }
+}
+
+template HelmPanel {
+  const hw = PANEL_W / 2
+  const top = PANEL_H / 2
+  const l = 15 - hw
+  const rr = hw - 19
+  const x1 = -82
+  const engines = drive_ready(Room.Engines)
+  const thrusters = drive_ready(Room.Thrusters)
+  const engines_word = running(Room.Engines) ? (engines ? "MAIN ENGINES" : "ENGINES NO FUEL") :
+    "ENGINES OFFLINE"
+  const thrusters_word = running(Room.Thrusters) ? (thrusters ? "THRUSTERS" :
+    "THRUSTERS NO FUEL") : "THRUSTERS OFFLINE"
+  const free = !ship.clamped
+  const status = helm_status()
+  const pct = helm.throttle * 100
+  const unit_dx = pct >= 99.5 ? 36 : (pct >= 9.5 ? 25 : 13)
+  const fire = helm.fire
+  const turn = helm.turn
+
+  body {
+    Path2D: fill_path(panel_points())
+  }
+
+  edge {
+    Path2D: stroke_path(panel_points())
+  }
+
+  Polygon2D: {path: body}
+  Rgb: BAY
+  Interactive
+
+  rim {
+    Position: {0, 0, 0.05}
+    Polygon2D: {path: edge, width: 1}
+    Rgb: LILAC
+    Opacity: {0.6}
+    PickThrough
+  }
+
+  helm_glyph {
+    Position: {l + 6, top - 13, 0.3}
+    Rect: {13, 13}
+    Image: {texture: icons.helm_icon}
+    Rgb: PEARL
+    PickThrough
+  }
+
+  title {
+    Label: {text: "HELM", x: l + 18, y: top - 13, size: 9, color: PEARL}
+  }
+
+  status_word {
+    Label: {text: status, x: rr, y: top - 13, size: 7.5,
+      color: status == "FREE FLIGHT" ? MINT : (status == "ALL STOP" ? PEACH : CORAL),
+      align: Right}
+  }
+
+  divider {
+    Seg: {x1: l - 6, y1: top - 24, x2: rr + 4, y2: top - 24, width: 1, color: DUSK, z: 0.1}
+  }
+
+  engines_title {
+    SectionTitle: {icon: icons.engines_icon, text: engines_word,
+      x: l - 4, y: top - 36, color: engines ? LILAC : CORAL}
+  }
+
+  reading {
+    Label: {text: "{pct:.0}", x: l, y: top - 56, size: 20, color: engines ? PEARL : LILAC}
+  }
+
+  reading_unit {
+    Label: {text: "%", x: l + 2 + unit_dx, y: top - 52, size: 8, color: LILAC}
+  }
+
+  throttle_label {
+    Label: {text: "THROTTLE", x: x1, y: top - 56, size: 7, color: DUSK, align: Right}
+  }
+
+  throttle_meter {
+    Meter: {x: l, y: top - 76, w: x1 - l, value: helm.throttle, mark: helm.burn > 0 ? helm.burn : -1,
+      color: PEACH, dim: !engines || !free}
+  }
+
+  less {
+    Position: {l + 15, top - 98, 0.3}
+    ThrottleButton: {label: "-", w: 30, h: 20, size: 10, tint: PEACH, ready: engines,
+      step: -THROTTLE_STEP}
+  }
+
+  more {
+    Position: {l + 50, top - 98, 0.3}
+    ThrottleButton: {label: "+", w: 30, h: 20, size: 10, tint: PEACH, ready: engines,
+      step: THROTTLE_STEP}
+  }
+
+  cut {
+    Position: {x1 - 20, top - 98, 0.3}
+    ThrottleButton: {label: "CUT", w: 40, h: 20, tint: CORAL, ready: engines, step: 0}
+  }
+
+  dial {
+    Position: {0, PAD_Y, 0.2}
+    HelmDial
+  }
+
+  thrusters_title {
+    SectionTitle: {icon: icons.thrusters_icon, text: thrusters_word, x: PAD_X - 44, y: top - 36,
+      color: thrusters ? LILAC : CORAL}
+  }
+
+  pad_ccw {
+    Position: {PAD_X - PAD_STEP, PAD_Y + PAD_STEP - 2, 0.3}
+    TurnButton: {icon: icons.rotate, w: 26, h: 24, tint: MINT, ready: thrusters, lit: turn > 0,
+      turn: 1}
+  }
+
+  pad_cw {
+    Position: {PAD_X + PAD_STEP, PAD_Y + PAD_STEP - 2, 0.3}
+    TurnButton: {icon: icons.rotate_cw, w: 26, h: 24, tint: MINT, ready: thrusters,
+      lit: turn < 0, turn: -1}
+  }
+
+  pad_port {
+    Position: {PAD_X, PAD_Y + PAD_STEP - 2, 0.3}
+    RcsButton: {w: 26, h: 24, tint: MINT, ready: thrusters, lit: fire.y > 0, dir: {0, 1},
+      angle: 0}
+  }
+
+  pad_aft {
+    Position: {PAD_X - PAD_STEP, PAD_Y, 0.3}
+    RcsButton: {w: 26, h: 24, tint: MINT, ready: thrusters, lit: fire.x < 0, dir: {-1, 0},
+      angle: PI / 2}
+  }
+
+  pad_stop {
+    Position: {PAD_X, PAD_Y, 0.3}
+    StopButton: {label: "STOP", w: 26, h: 24, size: 6, tint: PEACH, ready: thrusters,
+      lit: helm.hold}
+  }
+
+  pad_fwd {
+    Position: {PAD_X + PAD_STEP, PAD_Y, 0.3}
+    RcsButton: {w: 26, h: 24, tint: MINT, ready: thrusters, lit: fire.x > 0, dir: {1, 0},
+      angle: -PI / 2}
+  }
+
+  pad_stbd {
+    Position: {PAD_X, PAD_Y - PAD_STEP + 2, 0.3}
+    RcsButton: {w: 26, h: 24, tint: MINT, ready: thrusters, lit: fire.y < 0, dir: {0, -1},
+      angle: PI}
+  }
+
+  speed_row {
+    InfoRow: {label: "SPEED", value: "{span_of(ship.vel):.1} M/S", x0: l, x1: x1,
+      y: 24 - top}
+  }
+
+  heading_row {
+    InfoRow: {label: "HEADING", value: "{heading_deg():.0} DEG", x0: -DIAL_R - 6,
+      x1: DIAL_R + 6, y: 24 - top}
+  }
+
+  berth_row {
+    InfoRow: {label: "BERTH", value: "{span_of(ship.pos):.0} M", x0: PAD_X - 44, x1: rr,
+      y: 24 - top, color: near_berth() ? MINT : PEARL}
+  }
+}
+
+template DustField {
+  prop tile: f32 = 420
+  prop dots: i32 = 8
+  prop parallax: f32 = 1
+  prop seed: f32 = 0
+  prop radius: f32 = 1.2
+  prop alpha: f32 = 0.5
+  prop color: Rgb = LILAC
+
+  const nx = ceil(DUST_W / tile)
+  const ny = ceil(DUST_H / tile)
+
+  Position: {-wrap(ship.pos.x * parallax, tile), -wrap(ship.pos.y * parallax, tile), 0}
+  PickThrough
+
+  for i in 0..nx {
+    for j in 0..ny {
+      for k in 0..dots {
+        "dot_{i}_{j}_{k}" {
+          Position: {(i - nx / 2) * tile + hash01(seed + k) * tile,
+            (j - ny / 2) * tile + hash01(seed + k + 50) * tile, 0}
+          Circle: {radius: radius * (0.6 + hash01(seed + k + 90))}
+          Rgb: color
+          Opacity: {alpha * (0.4 + 0.6 * hash01(seed + k + 130))}
+          PickThrough
+        }
+      }
+    }
+  }
+}

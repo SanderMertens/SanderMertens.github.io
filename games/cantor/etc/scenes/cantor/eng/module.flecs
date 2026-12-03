@@ -1,0 +1,680 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using box.picking
+using box.spatial
+using box.layout
+using box.transition
+using box.animation
+using box.curve
+using box.particle
+using box.text
+
+export const BUTTON_PAD: f32 = 26
+export const IDLE_DIM: f32 = 0.38
+export const VAPOR_Z: f32 = 30
+export const BADGE_R: f32 = 8
+export const BADGE_BLINK: Key[] = [{0, 1}, {0.45, 1}, {0.6, 0.3}, {0.95, 0.3}, {1.1, 1}]
+export const BUTTON_GAP: f32 = 8
+
+template ModuleShape {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+
+  if is_chamfered(md) {
+    outline {
+      Path2D: fill_path(module_outline(md))
+    }
+
+    Polygon2D: {path: outline}
+  } else {
+    Rect: {md.w, md.h}
+    Border: {width: 0, radius: 3}
+  }
+}
+
+template ModuleRim {
+  prop room: i32 = 0
+  prop width: f32 = 1
+  prop color: Rgb = LILAC
+  prop alpha: f32 = 1
+
+  const md = ship.modules[room]
+
+  Position: {0, 0, 0.95}
+  PickThrough
+
+  if is_chamfered(md) {
+    outline {
+      Path2D: stroke_path(module_outline(md))
+    }
+
+    Polygon2D: {path: outline, width: width}
+    Rgb: color
+    Opacity: {alpha}
+    Transition: [Rgb: {duration: 0.25}, Opacity: {duration: 0.25}]
+  } else {
+    Rect: {md.w, md.h}
+    Rgb: BLACK
+    BlendMode: Screen
+    Border: {width: width, radius: 3, color: with_alpha(color, alpha * 255)}
+    Transition: [Border: {duration: 0.25}]
+  }
+}
+
+template RoomFx {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+  const hot = hotness(room)
+  const cold = coldness(room)
+  const fade = 1.2
+
+  if !md.radiator {
+    frost_light {
+      FrostTex: {w: md.w, h: md.h, reach0: 2.5, reach1: 9, seed: 2 * room + 1}
+    }
+
+    frost_heavy {
+      FrostTex: {w: md.w, h: md.h, reach0: 7, reach1: 23, seed: 2 * room + 2}
+    }
+
+    if cold > 0 {
+      frost_a {
+        Position: {0, 0, 0.3}
+        Rect: {md.w, md.h}
+        Image: {texture: frost_light}
+        Opacity: {min(1, cold * 2.2)}
+        Transition: [Opacity: {duration: fade, timing_function: EaseInOut, on_add: true,
+          on_remove: true}]
+        PickThrough
+      }
+    }
+
+    if cold > 0.45 {
+      frost_b {
+        Position: {0, 0, 0.35}
+        Rect: {md.w, md.h}
+        Image: {texture: frost_heavy}
+        Opacity: {min(1, (cold - 0.45) * 1.9)}
+        Transition: [Opacity: {duration: fade, timing_function: EaseInOut, on_add: true,
+          on_remove: true}]
+        PickThrough
+      }
+    }
+  }
+
+  if hot > 0 {
+    flush {
+      Position: {0, 0, 0.1}
+      Rect: {md.w, md.h}
+      Rgb: CORAL
+      Opacity: {0.025 + 0.06 * hot}
+      Transition: [Opacity: {duration: 0.8, on_add: true, on_remove: true}]
+      PickThrough
+    }
+  }
+
+  if thin_air(room) {
+    stripes {
+      Position: {0, 0, 0.15}
+
+      async {
+        mut t = 0.0
+
+        while true {
+          await next_frame()
+          t += frame_dt()
+          this[Position] = {(t * 14) % 12, 0, 0.15}
+        }
+      }
+
+      for j in 0..floor((md.w + md.h) / 12) + 3 {
+        "hatch_{j}" {
+          const x0 = -md.w / 2 - md.h - 12 + j * 12
+          Line: {x1: x0, y1: -md.h / 2, x2: x0 + md.h, y2: md.h / 2, width: 3}
+          Rgb: CORAL
+          Opacity: {0.11}
+          Transition: [Opacity: {duration: 0.5, delay: j * 0.015, on_add: true,
+            on_remove: true}]
+          PickThrough
+        }
+      }
+    }
+  }
+
+  if eng.mode[room] == Venting {
+    vapor {
+      const rise = facing(room)
+      const flow = 0.3 + 0.7 * eng.air[room] / 100
+
+      Position: {0, -rise * md.h * 0.08, VAPOR_Z}
+      Emitter: {max: 160, rate: 48 * flow, shape: EmitterBox,
+        extents: {md.w * 0.42, md.h * 0.3, 0}, direction: {0, rise, 0}, spread: 25,
+        speed: {14, 34}, lifetime: {1, 1.6}, size: {4, 9}, opacity: {0.3, 0.55},
+        color: {205, 222, 255}, color_variance: {30, 20, 0}, seed: 40 + room, linger: true}
+      Forces: {gravity: {0, 0, 0}, turbulence: 30, turbulence_scale: 0.05}
+      Curves: {size: {keys: [{0, 0.5}, {1, 1.8}]},
+        opacity: {keys: [{0, 0}, {0.15, 1}, {0.6, 0.7}, {1, 0}]}}
+      Appearance: {overlay: true}
+    }
+  }
+}
+
+template RimePlate {
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop w: f32 = 10
+  prop h: f32 = 10
+  prop rime: f32 = 0
+
+  Position: {x, y, 0.02}
+  Rect: {w, h}
+  Border: {width: 0, radius: 3}
+  Rgb: NIGHT
+  Opacity: {0.85 * rime}
+  Transition: [Opacity: {duration: 1.2, timing_function: EaseInOut, on_add: true,
+    on_remove: true}]
+  PickThrough
+}
+
+template ModuleReadout {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+  const lit = is_lit(room)
+  const t = eng.temp[room]
+  const o = eng.air[room]
+  const cl = text_left(room)
+  const cr = text_right(room)
+  const ink = lit ? PEARL : LILAC
+  const muted = lit ? LILAC : DUSK
+  const unit_dx = t >= 100 || t <= -10 ? 36 : (t < 0 || t >= 10 ? 25 : 13)
+  const span = md.trip - SPACE_T
+  const rime = min(1, coldness(room) * 2.2)
+  const aired = air_fed(room)
+  const air_tint = eng.warm[room] ? PEACH : BUSES[Bus.Air].tint
+  const venting = eng.mode[room] == Venting
+  const idle = eng.mode[room] == Off
+  const gauged = md.kind != Room.FuelStorage
+
+  Position: {0, 0, 1}
+
+  icon_art {
+    Path: {path: md.icon, width: 64, height: 64}
+  }
+
+  if rime > 0 {
+    name_plate {
+      RimePlate: {x: (cl + cr) / 2 - 1, y: row_y(room, Title), w: cr - cl + 12, h: 15,
+        rime: rime}
+    }
+
+    if !venting && gauged {
+      temp_plate {
+        RimePlate: {x: cl + 22, y: row_y(room, Reading) + 1, w: 58, h: 26, rime: rime}
+      }
+    }
+  }
+
+  icon {
+    Position: {cl + 6, row_y(room, Title), 0.7}
+    Rect: {13, 13}
+    Image: {texture: icon_art}
+    Rgb: ink
+    Transition: [Rgb: {duration: 0.3, timing_function: EaseOut}]
+    PickThrough
+  }
+
+  name {
+    Position: {cl + 318, row_y(room, Title), 3}
+    Layout: {direction: Row, spacing: 5, v: Middle}
+    Item: {width: {mode: Fixed, value: 600}, height: {mode: Fixed, value: 18}}
+
+    word {
+      Text: {value: md.name, size: 9}
+      Rgb: ink
+      PickThrough
+    }
+
+    for k in 0..crew_in(room) {
+      "crew_{k}" {
+        Item: {width: {mode: Fixed, value: 10}, height: {mode: Fixed, value: 10}}
+        CrewGlyph: {danger: crew_danger(room)}
+      }
+    }
+  }
+
+  divider {
+    Seg: {x1: cl - 6, y1: row_y(room, Rule), x2: cr + 4, y2: row_y(room, Rule), width: 1,
+      color: DUSK, z: 0.6}
+  }
+
+  if idle {
+    off_tag {
+      Label: {text: "OFF", x: cr, y: row_y(room, Title), size: 7.5, color: LILAC, align: Right}
+    }
+  } else if has_port(room, Power) {
+    draw {
+      Label: {text: md.kind == Room.Reactor ? "{eng.load} MW OUT" : "{module_draw(room):.0} MW",
+        x: cr, y: row_y(room, Title), size: 7, color: muted, align: Right}
+    }
+  }
+
+  if venting {
+    off_word {
+      Label: {text: "VENTING", x: (cl + cr) / 2, y: facing(room) * (md.h / 2 - 64), size: 18,
+        color: CORAL, align: Center}
+    }
+  } else {
+    if gauged {
+      reading {
+        Label: {text: "{t}", x: cl, y: row_y(room, Reading), size: 20,
+          color: lit ? heat_tint(room, t) : LILAC}
+      }
+
+      unit {
+        Label: {text: "C", x: cl + 2 + unit_dx, y: row_y(room, Reading) + 4, size: 8, color: muted}
+      }
+
+      temp_label {
+        Label: {text: "TEMP", x: cl, y: row_y(room, TempLabel), size: 7, color: muted}
+      }
+
+      temp_limit {
+        Label: {text: "{md.trip:.0}", x: cr, y: row_y(room, TempLabel), size: 7, color: DUSK,
+          align: Right}
+      }
+
+      temp_meter {
+        Meter: {x: meter_x(room), y: row_y(room, TempLabel), w: meter_w(room),
+          value: heat_frac(room, t), band_lo: (md.comfort_lo - SPACE_T) / span,
+          band_hi: (md.comfort_hi - SPACE_T) / span, mark: 1, color: heat_tint(room, t), dim: !lit}
+      }
+    }
+
+    if has_port(room, Air) {
+      air_label {
+        Label: {text: "O2", x: cl, y: row_y(room, AirLabel), size: 7, color: muted}
+      }
+
+      air_value {
+        Label: {text: "{o}%", x: cr, y: row_y(room, AirLabel), size: 7.5,
+          color: o < 40 ? CORAL : (aired ? air_tint : muted), align: Right}
+      }
+
+      air_meter {
+        Meter: {x: meter_x(room), y: row_y(room, AirLabel), w: meter_w(room), value: o / 100.0,
+          mark: 0.4, color: o < 40 ? CORAL : air_tint, dim: !aired}
+      }
+    }
+
+    if md.fuel_cap > 0 {
+      const tank = eng.fuel * md.fuel_cap / max(1, fuel_capacity())
+      const low = tank < md.fuel_cap * FUEL_LOW
+      const tint = low ? CORAL : BUSES[Bus.Fuel].tint
+
+      fuel_label {
+        Label: {text: "FUEL", x: cl, y: row_y(room, AirLabel), size: 7, color: muted}
+      }
+
+      fuel_value {
+        Label: {text: "{tank:.0}", x: cr, y: row_y(room, AirLabel), size: 7.5,
+          color: low ? CORAL : muted, align: Right}
+      }
+
+      fuel_meter {
+        Meter: {x: meter_x(room), y: row_y(room, AirLabel), w: meter_w(room),
+          value: tank / md.fuel_cap, mark: FUEL_LOW, color: tint, dim: !lit}
+      }
+    }
+
+    if md.kind == Room.FoodProcessor {
+      food_label {
+        Label: {text: "FOOD", x: cl, y: row_y(room, FoodLabel), size: 7, color: muted}
+      }
+
+      food_value {
+        Label: {text: "{eng.food}%", x: cr, y: row_y(room, FoodLabel), size: 7.5,
+          color: eng.food < 25 ? CORAL : muted, align: Right}
+      }
+
+      food_meter {
+        Meter: {x: meter_x(room), y: row_y(room, FoodLabel), w: meter_w(room),
+          value: eng.food / 100.0, mark: 0.25, color: eng.food < 25 ? CORAL : PEACH, dim: !lit}
+      }
+    }
+  }
+}
+
+template PowerBadge {
+  clip {
+    Clip: {duration: BADGE_BLINK[BADGE_BLINK.count() - 1].time}
+
+    pulse {
+      Track: {component: Opacity, member: "value", curve: {keys: BADGE_BLINK}}
+    }
+  }
+
+  Circle: {radius: BADGE_R}
+  Rgb: NIGHT
+  Border: {width: 1.3, color: with_alpha(AMBER, 255)}
+  Animator: {clip: clip, speed: 1, mode: Loop}
+  PickThrough
+
+  glyph {
+    Position: {0, 0, 0.1}
+    Rect: {BADGE_R * 1.3, BADGE_R * 1.3}
+    Image: {texture: icons.power}
+    Rgb: AMBER
+    Emissive: {strength: 1.2, color: AMBER}
+    PickThrough
+  }
+}
+
+template BuildCard {
+  prop room: i32 = 0
+  prop tint: Rgb = PEARL
+
+  const md = ship.modules[room]
+
+  Position: {0, 0, 1}
+
+  art {
+    Path: {path: md.icon, width: 128, height: 128}
+  }
+
+  icon {
+    Position: {0, 9, 0.7}
+    Rect: {46, 46}
+    Image: {texture: art}
+    Rgb: tint
+    PickThrough
+  }
+
+  name {
+    Label: {text: md.name, y: -32, size: 9, color: tint, align: Center}
+  }
+}
+
+template ModuleButton : Hoverable {
+  prop room: i32 = 0
+  prop icon: entity = 0
+  prop w: f32 = 50
+  prop h: f32 = 50
+  prop tint: Rgb = PEARL
+  prop lit: bool = false
+  prop at: vec2 = {0, 0}
+
+  mut held = false
+
+  async {
+    while true {
+      const e = await on.press(this)
+      await e.stop_propagation()
+      held = true
+      await on.release(this)
+      held = false
+    }
+  }
+
+  const g = min(26, min(w, h) - 4)
+
+  Rect: {w, h}
+  Rgb: lit ? mix(NIGHT, tint, 0.35) : (hover ? FACE : NIGHT)
+  Scale: {held ? 0.96 : 1, held ? 0.96 : 1, 1}
+  Border: {width: hover ? 1.6 : 1, radius: 4, color: with_alpha(tint, hover || lit ? 255 : 150)}
+  Transition: [Rgb: {duration: 0.2, timing_function: EaseOut},
+    Border: {duration: 0.15, timing_function: EaseOut},
+    Scale: {duration: 0.1, timing_function: EaseOut}]
+
+  glyph {
+    Position: {at.x, at.y, 0.2}
+    Rect: {g, g}
+    Image: {texture: icon}
+    Rgb: lit || hover ? PEARL : tint
+    Transition: [Rgb: {duration: 0.2}]
+    PickThrough
+  }
+}
+
+template SwitchButton : ModuleButton {
+  async {
+    while true {
+      await on.click(this)
+      emit EngSwitch(room: room)
+    }
+  }
+}
+
+template VentButton : ModuleButton {
+  async {
+    while true {
+      await on.click(this)
+      emit EngVent(room: room)
+    }
+  }
+}
+
+
+fn controlling(m: i32) -> bool {
+  eng.focus_room == m && eng.focus_side == Side.Auto && !eng.draft.active && eng.lift < 0 &&
+    eng.layer != Build
+}
+
+template ModuleControls {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+  const mode = eng.mode[room]
+  const bw = (md.w - 2 * BUTTON_PAD - BUTTON_GAP) / 2
+  const bh = md.h - 2 * BUTTON_PAD
+
+  power {
+    Position: {-(bw + BUTTON_GAP) / 2, 0, 0}
+    SwitchButton: {room: room, icon: icons.power_switch, w: bw, h: bh, tint: MINT,
+      lit: mode == Online}
+  }
+
+  vent {
+    Position: {(bw + BUTTON_GAP) / 2, 0, 0}
+    VentButton: {room: room, icon: icons.vent, w: bw, h: bh, tint: CORAL, lit: mode == Venting}
+  }
+}
+
+template DeleteButton : Pressable {
+  prop room: i32 = 0
+
+  async {
+    while true {
+      await on.click(this)
+      emit EngRemove(room: room)
+    }
+  }
+
+  const ready = crew_in(room) == 0
+  const tint = ready ? CORAL : DUSK
+
+  Circle: {radius: 9}
+  Rgb: hover && ready ? mix(NIGHT, CORAL, 0.35) : NIGHT
+  Scale: {held ? 0.92 : 1, held ? 0.92 : 1, 1}
+  Border: {width: hover ? 1.6 : 1.2, color: with_alpha(tint, 255)}
+  Transition: [Rgb: {duration: 0.15, timing_function: EaseOut},
+    Scale: {duration: 0.1, timing_function: EaseOut}]
+
+  for (k, sx) in [-1, 1] {
+    "stroke_{k}" {
+      Seg: {x1: -3.6, y1: -3.6 * sx, x2: 3.6, y2: 3.6 * sx, width: 1.6,
+        color: hover && ready ? PEARL : tint, z: 0.1}
+    }
+  }
+}
+
+template Module : RoomHover {
+  async {
+    while true {
+      await on.press(this)
+
+      if eng.layer == Build {
+        const md = ship.modules[room]
+        const at: vec2 = {md.x, md.y}
+        eng.lift_at = at
+        eng.lift = room
+        await on.release(this)
+        const cell = cell_at(eng.lift_at, ship.layout.plan)
+        eng.lift = -1
+        emit EngMove(room: room, col: cell.col, row: cell.row)
+      }
+    }
+  }
+
+  async {
+    while true {
+      const e = await on.drag(this)
+
+      if eng.lift == room {
+        eng.lift_at = deck_point(e.screen_x, e.screen_y)
+      }
+    }
+  }
+
+  const md = ship.modules[room]
+  const active = in_view(room, eng.layer)
+  const build = eng.layer == Build
+  const lit = build || (active && is_lit(room))
+  const alarm = !build && active && in_alarm(room)
+  const hot = build || !active ? 0 : hotness(room)
+  const lifted = eng.lift == room
+  const controls = controlling(room)
+
+  Opacity: {active ? (lifted ? 0.3 : 1) : IDLE_DIM}
+  Transition: [Opacity: {duration: 0.3, timing_function: EaseInOut}]
+
+  if !active {
+    Ignore
+  }
+
+  reach {
+    HoverReach: {w: md.w, h: md.h}
+  }
+
+  interior {
+    Position: {0, 0, 0.01}
+    ModuleShape: {room: room}
+    Rgb: lit ? BAY : NIGHT
+    Transition: [Rgb: {duration: 0.6, timing_function: EaseInOut}]
+    ClipChildren
+
+    if !build {
+      fx {
+        Position: {0, 0, 0.5}
+        RoomFx: {room: room}
+      }
+    }
+  }
+
+  rim {
+    ModuleRim: {room: room, width: alarm ? 1.6 : 1, color: alarm ? CORAL : (hover ? PEARL : LILAC),
+      alpha: alarm ? 1 : (hover || controls ? 0.9 : (lit ? 0.47 : 0.27))}
+  }
+
+  readout {
+    Opacity: {build || controls || !active ? 0 : 1}
+    Transition: [Opacity: {duration: 0.2, timing_function: EaseOut}]
+    ModuleReadout: {room: room}
+  }
+
+  card {
+    Opacity: {build || !active ? 1 : 0}
+    Transition: [Opacity: {duration: 0.3, timing_function: EaseInOut}]
+    BuildCard: {room: room, tint: build ? PEARL : LILAC}
+  }
+
+  if build && eng.focus_room == room && eng.lift < 0 && eng.place < 0 {
+    remove {
+      Position: {md.w / 2 - 14 - md.cut_ne / 2, md.h / 2 - 14 - md.cut_ne / 2, 5}
+      DeleteButton: {room: room}
+    }
+  }
+
+  if !build {
+    controls {
+      Position: {0, 0, 4}
+      Opacity: {controls ? 1 : 0}
+      Transition: [Opacity: {duration: 0.2, timing_function: EaseOut}]
+
+      if !controls {
+        Ignore
+      }
+
+      ModuleControls: {room: room}
+    }
+  }
+
+  if active && !build && starved(room) {
+    power_badge {
+      Position: {text_right(room) - BADGE_R, row_y(room, Reading), 7}
+      PowerBadge
+    }
+  }
+
+  if hot > 0 {
+    haze {
+      Position: {0, 0, 6}
+      Quad: {md.w - 2, md.h - 2}
+      Rgb: PEARL
+      Distortion: {strength: 0.0005 + 0.0014 * hot, scale: 22, speed: 1.4}
+      PickThrough
+    }
+  }
+
+  for s in SIDES {
+    if has_side(room, s) {
+      for pin in layer_pins(room, eng.layer) {
+        "port_{pin}_{s}" {
+          const p = port_pos(room, pin, s)
+          Position: {p.x - md.x, p.y - md.y, 10}
+          Port: {room: room, pin: pin, side: s}
+        }
+      }
+    }
+  }
+}
+
+template WallMount : RoomHover {
+  const md = ship.modules[room]
+  const shown = eng.layer != Build
+  const active = in_view(room, eng.layer)
+  const side = inward(room)
+
+  Opacity: {shown ? (active ? 1 : IDLE_DIM) : 0}
+  Transition: [Opacity: {duration: 0.3, timing_function: EaseInOut}]
+
+  if !active {
+    Ignore
+  }
+
+  reach {
+    HoverReach: {w: md.w, h: md.h}
+  }
+
+  if active && starved(room) {
+    power_badge {
+      Position: {0, 0, 7}
+      PowerBadge
+    }
+  }
+
+  for pin in layer_pins(room, eng.layer) {
+    "port_{pin}" {
+      const p = port_pos(room, pin, side)
+      Position: {p.x - md.x, p.y - md.y, 10}
+      Port: {room: room, pin: pin, side: side}
+    }
+  }
+}

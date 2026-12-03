@@ -1,0 +1,429 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.picking
+using box.layout
+using box.transition
+
+export const PIER_RISE: f32 = 96
+export const PIER_LEAD: f32 = 170
+export const PIER_TAIL: f32 = 316
+export const PAX_SECTIONS: i32 = 3
+export const PAX_FROM: f32 = 26
+export const PAX_STEP: f32 = 21
+export const PAX_LEN: f32 = 26
+export const PAX_W: f32 = 36
+export const BOOM_W: f32 = 62
+export const BOOM_REACH: f32 = 82
+export const BOOM_STOW: f32 = 36
+export const BOOM_BAYS: i32 = 4
+export const DOCKED: Room[] = [Room.Bridge, Room.Cargo]
+
+template ClampSwitch : Toggle {
+  async {
+    while true {
+      await on.click(this)
+      emit Clamps
+    }
+  }
+}
+
+template PaxSwitch : Toggle {
+  async {
+    while true {
+      await on.click(this)
+      emit EngPax
+    }
+  }
+}
+
+template CargoSwitch : Toggle {
+  async {
+    while true {
+      await on.click(this)
+      emit EngCargo
+    }
+  }
+}
+
+template BoardButton : Button {
+  async {
+    while true {
+      await on.click(this)
+      emit EngBoard
+    }
+  }
+}
+
+template DockClamp {
+  prop clamped: bool = false
+  prop dir: f32 = 1
+
+  const top = ship.layout.hull.wall
+  const pier = top + PIER_RISE - 17
+  const head = clamped ? top + CLAMP_GRIP : top + CLAMP_STOW
+  const ram = (pier - head) / (pier - top - CLAMP_GRIP)
+  const travel = clamped ? 0 : CLAMP_OPEN_T
+  const swing = clamped ? CLAMP_TRAVEL_T - 0.05 : 0
+
+  housing {
+    Position: {0, dir * (pier + top + CLAMP_STOW - 4) / 2, -0.1}
+    Rect: {56, pier - top - CLAMP_STOW + 4}
+    Rgb: DEEP
+    Border: {width: 1, radius: 2, color: with_alpha(LILAC, 200)}
+    PickThrough
+
+    lamp {
+      Position: {0, 0, 0.1}
+      Circle: {radius: 3}
+      Rgb: clamped ? CORAL : DUSK
+      Emissive: {strength: clamped ? 1.6 : 0, color: CORAL}
+      Transition: [Rgb: {duration: 0.3, delay: clamped ? CLAMP_TRAVEL_T : 0},
+        Emissive: {duration: 0.3, delay: clamped ? CLAMP_TRAVEL_T : 0}]
+      PickThrough
+    }
+  }
+
+  seal {
+    Transition: [Position: {duration: CLAMP_TRAVEL_T, delay: travel, timing_function: EaseInOut},
+      Rgb: {duration: 0.4, delay: travel}]
+    Position: {0, dir * (head - 22), -0.05}
+    Rect: {40, 8}
+    Rgb: clamped ? mix(DEEP, MINT, 0.3) : DEEP
+    Border: {width: 1, radius: 2, color: with_alpha(LILAC, 230)}
+    PickThrough
+  }
+
+  for (j, sx) in [-1, 1] {
+    "sleeve_{j}" {
+      Position: {sx * CLAMP_X, dir * (pier - 9), -0.04}
+      Rect: {9, 18}
+      Rgb: FACE
+      Border: {width: 1, color: with_alpha(LILAC, 220)}
+      PickThrough
+    }
+
+    "ram_{j}" {
+      Transition: [Scale: {duration: CLAMP_TRAVEL_T, delay: travel, timing_function: EaseInOut}]
+      Position: {sx * CLAMP_X, dir * pier, -0.06}
+      Scale: {1, ram, 1}
+      PickThrough
+
+      rod {
+        Position: {0, -dir * (pier - top - CLAMP_GRIP) / 2, 0}
+        Rect: {3, pier - top - CLAMP_GRIP}
+        Rgb: LILAC
+        PickThrough
+      }
+    }
+
+    "gripper_{j}" {
+      Transition: [Position: {duration: CLAMP_TRAVEL_T, delay: travel, timing_function: EaseInOut}]
+      Position: {sx * CLAMP_X, dir * head, 0}
+      PickThrough
+
+      knuckle {
+        Position: {0, 0, 0.2}
+        Circle: {radius: 4.5}
+        Rgb: NIGHT
+        Border: {width: 1.2, color: with_alpha(clamped ? CORAL : LILAC, 255)}
+        Transition: [Border: {duration: 0.3, delay: swing}]
+        PickThrough
+      }
+
+      jaw {
+        Transition: [Rotation: {duration: CLAMP_SWING_T, delay: swing, timing_function: EaseInOut}]
+        Rotation: {0, 0, clamped ? 0 : sx * dir * CLAMP_SPREAD}
+        PickThrough
+
+        arm {
+          Position: {0, -dir * 14, 0}
+          Rect: {7, 28}
+          Rgb: clamped ? CORAL : FACE
+          Border: {width: 1, radius: 1, color: with_alpha(CORAL, 230)}
+          Transition: [Rgb: {duration: 0.3, delay: swing}]
+          PickThrough
+        }
+
+        hook {
+          Position: {-sx * 5, -dir * 26, 0.1}
+          Rect: {9, 5}
+          Rgb: clamped ? CORAL : FACE
+          Border: {width: 1, color: with_alpha(CORAL, 230)}
+          Transition: [Rgb: {duration: 0.3, delay: swing}]
+          PickThrough
+        }
+      }
+    }
+  }
+}
+
+template PaxBridge {
+  prop extended: bool = false
+  prop dir: f32 = 1
+
+  rotunda {
+    Position: {0, dir * 22, 0.05}
+    Rect: {48, 12}
+    Rgb: DEEP
+    Border: {width: 1, radius: 3, color: with_alpha(LILAC, 220)}
+    PickThrough
+  }
+
+  for i in 0..PAX_SECTIONS {
+    const reach = extended ? PAX_FROM + i * PAX_STEP : PAX_FROM + i * 3
+    const lag = (extended ? i : PAX_SECTIONS - 1 - i) * 0.12
+
+    "section_{i}" {
+      Transition: [Position: {duration: 0.6, delay: lag, timing_function: EaseInOut},
+        Rgb: {duration: 0.4, delay: lag}]
+      Position: {0, dir * (reach + PAX_LEN / 2), -0.01 * i}
+      Rect: {PAX_W - i * 3, PAX_LEN}
+      Rgb: extended ? mix(DEEP, MINT, 0.14) : DEEP
+      Border: {width: 1, radius: 3, color: with_alpha(LILAC, 200)}
+      PickThrough
+
+      for (k, wx) in [-1, 1] {
+        "pane_{k}" {
+          Position: {wx * (PAX_W - i * 3 - 8) / 2, 0, 0.05}
+          Rect: {2.4, PAX_LEN - 10}
+          Rgb: extended ? MINT : DUSK
+          Opacity: {extended ? 0.7 : 0.5}
+          Transition: [Rgb: {duration: 0.4, delay: lag + 0.3},
+            Opacity: {duration: 0.4, delay: lag + 0.3}]
+          PickThrough
+        }
+      }
+    }
+  }
+
+  collar {
+    const reach = extended ? PAX_FROM + (PAX_SECTIONS - 1) * PAX_STEP + PAX_LEN :
+      PAX_FROM + (PAX_SECTIONS - 1) * 3 + PAX_LEN
+
+    Transition: [Position: {duration: 0.6, delay: extended ? (PAX_SECTIONS - 1) * 0.12 : 0,
+      timing_function: EaseInOut}, Rgb: {duration: 0.4, delay: extended ? 0.8 : 0}]
+    Position: {0, dir * (reach + 1), 0.1}
+    Rect: {PAX_W + 4, 7}
+    Rgb: extended ? MINT : FACE
+    Border: {width: 1, radius: 3, color: with_alpha(extended ? MINT : LILAC, 255)}
+    PickThrough
+
+    for b in 0..4 {
+      "bellow_{b}" {
+        Seg: {x1: -PAX_W / 2 + 6 + b * (PAX_W - 12) / 3, y1: -2.5,
+          x2: -PAX_W / 2 + 6 + b * (PAX_W - 12) / 3, y2: 2.5, width: 1, color: DEEP, z: 0.05}
+      }
+    }
+  }
+}
+
+template CargoBoom {
+  prop extended: bool = false
+  prop dir: f32 = 1
+
+  const reach = extended ? BOOM_REACH : BOOM_STOW
+  const lag = extended ? 0 : 0.25
+
+  gantry {
+    Position: {0, dir * 21, 0.05}
+    Rect: {BOOM_W + 10, 9}
+    Rgb: DEEP
+    Border: {width: 1, radius: 2, color: with_alpha(LILAC, 220)}
+    PickThrough
+  }
+
+  lattice {
+    Transition: [Scale: {duration: 0.8, delay: lag, timing_function: EaseInOut},
+      Opacity: {duration: 0.5, delay: lag}]
+    Position: {0, dir * 25, -0.02}
+    Scale: {1, (reach - 25) / (BOOM_REACH - 25), 1}
+    Opacity: {extended ? 1 : 0.6}
+    PickThrough
+
+    for (r, rx) in [-1, 1] {
+      "rail_{r}" {
+        Seg: {x1: rx * BOOM_W / 2, y1: 0, x2: rx * BOOM_W / 2, y2: dir * (BOOM_REACH - 25),
+          width: 2, color: LILAC, z: 0.02}
+      }
+    }
+
+    for k in 0..BOOM_BAYS {
+      const y0 = dir * k * (BOOM_REACH - 25) / BOOM_BAYS
+      const y1 = dir * (k + 1) * (BOOM_REACH - 25) / BOOM_BAYS
+
+      "brace_{k}" {
+        Seg: {x1: -BOOM_W / 2, y1: y0, x2: BOOM_W / 2, y2: y1, width: 1.2, color: DUSK}
+      }
+
+      "cross_{k}" {
+        Seg: {x1: BOOM_W / 2, y1: y0, x2: -BOOM_W / 2, y2: y1, width: 1.2, color: DUSK}
+      }
+    }
+  }
+
+  spreader {
+    Transition: [Position: {duration: 0.8, delay: lag, timing_function: EaseInOut}]
+    Position: {0, dir * reach, 0.1}
+    Rect: {BOOM_W + 14, 10}
+    Rgb: NIGHT
+    Border: {width: 1, radius: 2, color: with_alpha(PEACH, 230)}
+    ClipChildren
+    PickThrough
+
+    for j in 0..floor((BOOM_W + 24) / 9) + 2 {
+      "stripe_{j}" {
+        Position: {0, 0, 0.01}
+        Line: {x1: -BOOM_W / 2 - 17 + j * 9, y1: -7, x2: -BOOM_W / 2 - 7 + j * 9, y2: 7, width: 3.4}
+        Rgb: PEACH
+        Opacity: {extended ? 0.7 : 0.3}
+        Transition: [Opacity: {duration: 0.4, delay: extended ? 0.8 : 0}]
+        PickThrough
+      }
+    }
+
+    for (j, sx) in [-1, 1] {
+      "lock_{j}" {
+        Position: {sx * (BOOM_W / 2 + 3), 0, 0.1}
+        Rect: {6, 6}
+        Rgb: extended ? PEACH : DUSK
+        Emissive: {strength: extended ? 1.4 : 0, color: PEACH}
+        Transition: [Rgb: {duration: 0.3, delay: extended ? 0.8 : 0},
+          Emissive: {duration: 0.3, delay: extended ? 0.8 : 0}]
+        PickThrough
+      }
+    }
+  }
+}
+
+fn docked_rooms() -> i32[] {
+  DOCKED.map((k) -> { room_of(k) }).filter((m) -> { m >= 0 })
+}
+
+fn docked_xs(dir: f32) -> f32[] {
+  mut xs = docked_rooms().filter((m) -> { outboard(m, dir) }).map((m) -> { ship.modules[m].x })
+
+  if pax_dir() == dir {
+    xs.push(ship.modules[pax_room()].x)
+  }
+
+  xs
+}
+
+fn faces(k: Room, dir: f32) -> bool {
+  const m = room_of(k)
+  m >= 0 && outboard(m, dir) && facing(m) == dir
+}
+
+template Platform {
+  prop dir: f32 = 1
+
+  const xs = docked_xs(dir)
+  const pax = pax_room()
+  const pier_y = dir * (ship.layout.hull.wall + PIER_RISE)
+  const pier_l = xs.min() - PIER_LEAD
+  const pier_r = xs.max() + PIER_TAIL
+  const pier_w = pier_r - pier_l
+  const pier_x = (pier_l + pier_r) / 2
+  const berth = faces(Room.Bridge, dir)
+
+  for i in 0..4 {
+    "pylon_{i}" {
+      Position: {pier_l + 70 + i * (pier_w - 140) / 3, pier_y + dir * 60, -0.1}
+      Rect: {10, 86}
+      Rgb: DEEP
+      Border: {width: 1, color: with_alpha(DUSK, 255)}
+      PickThrough
+    }
+  }
+
+  pier {
+    Position: {pier_x, pier_y, 0}
+    Rect: {pier_w, 34}
+    Rgb: FACE
+    Border: {width: 1, radius: 3, color: with_alpha(LILAC, 200)}
+    PickThrough
+
+    for i in 0..floor(pier_w / 50) {
+      "rivet_{i}" {
+        Position: {50 * i - pier_w / 2 + 20, -12, 0.1}
+        Circle: {radius: 1.4}
+        Rgb: DUSK
+        PickThrough
+      }
+    }
+
+    if berth {
+      name {
+        Label: {text: "BERTH  {ship.berth}", x: 20 - pier_w / 2, y: 2, size: 8.5, color: LILAC,
+          z: 0.2}
+      }
+    }
+  }
+
+  if berth {
+    const bridge = ship.modules[room_of(Room.Bridge)]
+
+    clamp {
+      Position: {bridge.x, 0, -0.1}
+      DockClamp: {clamped: ship.clamped, dir: dir}
+    }
+
+    clamps_switch {
+      Position: {bridge.x + 76, pier_y, 0.5}
+      ClampSwitch: {label: "CLAMPS", on: ship.clamped, tint: CORAL,
+        ready: ship.berth != "" && (ship.clamped || near_berth())}
+    }
+
+  }
+
+  if pax_dir() == dir {
+    const lock = ship.modules[pax]
+
+    tube {
+      Position: {lock.x, pier_y, -0.05}
+      PaxBridge: {extended: ship.pax, dir: -dir}
+    }
+
+    pax_switch {
+      Position: {lock.x + 62, pier_y, 0.5}
+      PaxSwitch: {label: "PASSENGER", on: ship.pax, tint: MINT, ready: ship.clamped}
+    }
+
+    if can_board() {
+      board {
+        Position: {lock.x + 186, pier_y, 0.5}
+        BoardButton: {label: "BOARD", w: 58, h: 20, tint: MINT, lit: true}
+      }
+    }
+  }
+
+  if faces(Room.Cargo, dir) {
+    const cargo = ship.modules[room_of(Room.Cargo)]
+
+    boom {
+      Position: {cargo.x, pier_y, -0.05}
+      CargoBoom: {extended: ship.cargo_link, dir: -dir}
+    }
+
+    cargo_switch {
+      Position: {cargo.x + 72, pier_y, 0.5}
+      CargoSwitch: {label: "CARGO", on: ship.cargo_link, tint: PEACH, ready: ship.clamped}
+    }
+  }
+}
+
+template Dock {
+  Opacity: {ship.berth != "" ? 1 : 0}
+  Transition: [Opacity: {duration: 0.5, timing_function: EaseOut}]
+
+  for (s, dir) in [1, -1] {
+    if docked_xs(dir).count() > 0 {
+      "platform_{s}" {
+        Platform: {dir: dir}
+      }
+    }
+  }
+}

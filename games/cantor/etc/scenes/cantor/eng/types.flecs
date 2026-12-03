@@ -1,0 +1,181 @@
+using box.types
+using box.material
+
+enum Room(
+  Bridge, Reactor, Thrusters, Cargo, Quarters, Filtration, Atmosphere, Heater, Shields,
+  FoodProcessor, Engines, RadiatorPort, RadiatorStbd, FuelStorage, Vacant
+)
+
+enum Bus(Power, Heat, Air, Water, Carbon, Co2, Fuel)
+
+enum Layer(Engineering, Habitat, Build, Nav)
+
+enum Role(Use, Make, Treat)
+
+enum Side(Auto, West, East, North, South)
+
+enum Mount(Bay, Wall, Unmounted)
+
+enum Fitting(Bare, Armour, CargoDoors, Intakes, Portholes, DockPort, Registry, Sponson)
+
+enum Mode(Online, Off, Venting)
+
+template BusSpec {
+  prop name: string = ""
+  prop tag: string = ""
+  prop tint: Rgb = {255, 255, 255}
+  prop width: f32 = 1.6
+  prop icon: string = ""
+  prop slot: f32 = 0
+  prop layer: Layer = Habitat
+  prop carrier: bool = false
+}
+
+template LayerSpec {
+  prop name: string = ""
+  prop tint: Rgb = {255, 255, 255}
+}
+
+template PortSpec {
+  prop bus: Bus = Power
+  prop role: Role = Use
+  prop needs: i32 = -1
+  prop passive: bool = false
+}
+
+template GridSpec {
+  prop cols: i32 = 1
+  prop rows: i32 = 1
+  prop cell_w: f32 = 150
+  prop cell_h: f32 = 104
+  prop gap: f32 = 64
+  prop bow_cut: f32 = 24
+}
+
+template ModuleSpec {
+  prop kind: Room = Bridge
+  prop name: string = ""
+  prop icon: string = ""
+  prop mount: Mount = Bay
+  prop wall: Side = Auto
+  prop col: i32 = 0
+  prop row: i32 = 0
+  prop w: f32 = 0
+  prop h: f32 = 0
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop cut_ne: f32 = 0
+  prop cut_nw: f32 = 0
+  prop cut_sw: f32 = 0
+  prop cut_se: f32 = 0
+  prop ports: PortSpec[] = []
+  prop fitting: Fitting = Bare
+  prop crew: bool = false
+  prop radiator: bool = false
+  prop heat_cap: f32 = 1
+  prop leak: f32 = 0.006
+  prop run_temp: f32 = 0
+  prop heat_out: f32 = 0
+  prop trip: f32 = 100
+  prop o2_use: f32 = 0.1
+  prop draw: f32 = 0
+  prop comfort_lo: f32 = 5
+  prop comfort_hi: f32 = 100
+  prop start_temp: f32 = 20
+  prop start_on: bool = true
+  prop fuel_cap: f32 = 0
+}
+
+template Wire {
+  prop id: i32 = 0
+  prop a: i32 = 0
+  prop pin_a: i32 = 0
+  prop side_a: Side = Auto
+  prop b: i32 = 0
+  prop pin_b: i32 = 0
+  prop side_b: Side = Auto
+  prop bus: Bus = Power
+}
+
+template ShipSpec {
+  prop grid: GridSpec = {}
+  prop modules: ModuleSpec[] = []
+}
+
+template GridPlan {
+  prop cols: i32 = 1
+  prop rows: i32 = 1
+  prop cell_w: f32 = 150
+  prop cell_h: f32 = 104
+  prop gap: f32 = 64
+  prop bow_cut: f32 = 24
+  prop col_x: f32[] = []
+  prop row_y: f32[] = []
+  prop lanes_h: f32[] = []
+  prop lanes_v: f32[] = []
+  prop top: f32 = 0
+  prop left: f32 = 0
+  prop right: f32 = 0
+}
+
+template RouteLines {
+  prop xs: f32[] = []
+  prop ys: f32[] = []
+  prop nx: i32 = 1
+  prop ny: i32 = 1
+  prop node_i: i32[] = []
+  prop node_j: i32[] = []
+  prop state_node: i32[] = []
+}
+
+template Cell {
+  prop col: i32 = 0
+  prop row: i32 = 0
+}
+
+template Route {
+  prop pts: vec2[] = []
+  prop len: f32 = 0
+}
+
+template Crossing {
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop gap_x: f32 = 0
+  prop gap_y: f32 = 0
+}
+
+template RouteGraph {
+  prop xs: f32[] = []
+  prop ys: f32[] = []
+  prop step: i32[] = []
+  prop step_len: f32[] = []
+}
+
+template Run {
+  prop wire: i32 = 0
+  prop line: i32 = 0
+  prop lo: f32 = 0
+  prop hi: f32 = 0
+  prop fixed: bool = false
+  prop at: f32 = 0
+}
+
+template Crew {
+  prop name: string = ""
+  prop room: i32 = -1
+  prop captain: bool = false
+  prop alive: bool = true
+  prop danger: bool = false
+}
+
+template NetState {
+  prop live: bool[] = []
+  prop fed: bool[][] = []
+  prop warm: bool[] = []
+  prop clean: bool[] = []
+  prop flows: map(i32, i32) = []
+  prop warm_wires: i32[] = []
+  prop loops: i32[] = []
+  prop fuel_reach: i32[] = []
+}

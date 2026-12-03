@@ -1,0 +1,428 @@
+using flecs.script.math
+using box.types
+using box.geometry
+
+export const PROW_D: f32 = 34
+export const SPONSON_H: f32 = 36
+export const BUMP: f32 = 8
+export const BELL_L: f32 = 74
+export const BELL_THROAT: f32 = 13
+export const BELL_EXIT: f32 = 36
+export const PROW_HI: f32 = 0.68
+export const PROW_LO: f32 = 0.38
+
+template Plate {
+  prop x0: f32 = 0
+  prop x1: f32 = 0
+  prop y: f32 = 0
+  prop inside: bool = false
+}
+
+template HullPlan {
+  prop outer: vec2[] = []
+  prop deck: vec2[] = []
+  prop prow: vec2[] = []
+  prop wall: f32 = 0
+  prop stern: f32 = 0
+  prop nose: f32 = 0
+  prop bands: f32[] = []
+  prop plates: Plate[] = []
+  prop seams: vec2[] = []
+  prop rcs_stern: vec2 = {0, 0}
+  prop rcs_bow: vec2 = {0, 0}
+  prop bow_facet: vec2[] = []
+}
+
+fn flip_y(p: vec2) -> vec2 {
+  const q: vec2 = {p.x, -p.y}
+  q
+}
+
+fn mirrored(pts: vec2[]) -> vec2[] {
+  pts.map((p) -> { flip_y(p) })
+}
+
+fn reversed(pts: vec2[]) -> vec2[] {
+  const n = pts.count()
+  pts.map((i, p) -> { pts[n - 1 - i] })
+}
+
+fn is_chamfered(md: ModuleSpec) -> bool {
+  md.cut_ne + md.cut_nw + md.cut_sw + md.cut_se > 0
+}
+
+fn module_outline(md: ModuleSpec) -> vec2[] {
+  const hw = md.w / 2
+  const hh = md.h / 2
+  mut pts: vec2[] = [{hw, hh - md.cut_ne}]
+
+  if md.cut_ne > 0 {
+    pts.push({hw - md.cut_ne, hh})
+  }
+
+  pts.push({-hw + md.cut_nw, hh})
+
+  if md.cut_nw > 0 {
+    pts.push({-hw, hh - md.cut_nw})
+  }
+
+  pts.push({-hw, -hh + md.cut_sw})
+
+  if md.cut_sw > 0 {
+    pts.push({-hw + md.cut_sw, -hh})
+  }
+
+  pts.push({hw - md.cut_se, -hh})
+
+  if md.cut_se > 0 {
+    pts.push({hw, -hh + md.cut_se})
+  }
+
+  pts
+}
+
+fn signed_area(poly: vec2[]) -> f32 {
+  const n = poly.count()
+  poly.sum((i, p) -> { p.x * poly[(i + 1) % n].y - poly[(i + 1) % n].x * p.y }) / 2
+}
+
+fn offset_polygon(poly: vec2[], d: f32) -> vec2[] {
+  const n = poly.count()
+  const sgn = signed_area(poly) > 0 ? 1 : -1
+  mut out: vec2[] = []
+
+  for i in 0..n {
+    const a = poly[(i + n - 1) % n]
+    const b = poly[i]
+    const c = poly[(i + 1) % n]
+    const u: vec2 = {b.x - a.x, b.y - a.y}
+    const v: vec2 = {c.x - b.x, c.y - b.y}
+    const lu = sqrt(u.x * u.x + u.y * u.y)
+    const lv = sqrt(v.x * v.x + v.y * v.y)
+    const p: vec2 = {a.x + sgn * u.y / lu * d, a.y - sgn * u.x / lu * d}
+    const q: vec2 = {b.x + sgn * v.y / lv * d, b.y - sgn * v.x / lv * d}
+    const den = u.x * v.y - u.y * v.x
+
+    if abs(den) < 0.000001 {
+      out.push(q)
+    } else {
+      const t = ((q.x - p.x) * v.y - (q.y - p.y) * v.x) / den
+      out.push({p.x + u.x * t, p.y + u.y * t})
+    }
+  }
+
+  out
+}
+
+fn reversed_bumps(bumps: vec2[][]) -> vec2[][] {
+  const n = bumps.count()
+  bumps.map((i, b) -> { bumps[n - 1 - i] })
+}
+
+fn with_bumps(poly: vec2[], wall: f32, top: vec2[][], bottom: vec2[][]) -> vec2[] {
+  const n = poly.count()
+  mut out: vec2[] = []
+
+  for (i, a) in poly {
+    const b = poly[(i + 1) % n]
+    out.push(a)
+
+    if abs(abs(a.y) - wall) < 0.01 && abs(b.y - a.y) < 0.01 {
+      const forward = b.x > a.x
+      const lo = min(a.x, b.x) - 0.5
+      const hi = max(a.x, b.x) + 0.5
+      const side = (a.y > 0 ? top : bottom).filter((bump) -> {
+        bump[0].x >= lo && bump[bump.count() - 1].x <= hi
+      })
+      const ordered = forward ? side : reversed_bumps(side)
+
+      for bump in ordered {
+        const pts = forward ? bump : reversed(bump)
+        out = out + (a.y > 0 ? pts : mirrored(pts))
+      }
+    }
+  }
+
+  out
+}
+
+fn column_span(plan: GridPlan, c: i32) -> vec2 {
+  const s: vec2 = {plan.col_x[c] - plan.cell_w / 2, plan.col_x[c] + plan.cell_w / 2}
+  s
+}
+
+fn column_spans(plan: GridPlan) -> vec2[] {
+  plan.col_x.map((c, x) -> { column_span(plan, c) })
+}
+
+fn column_edges(plan: GridPlan) -> f32[] {
+  mut edges: f32[] = []
+
+  for s in column_spans(plan) {
+    edges = edges + [s.x, s.y]
+  }
+
+  edges
+}
+
+fn profile(plan: GridPlan) -> vec2[] {
+  const e = plan.top
+  const cut = plan.bow_cut
+  const pts: vec2[] = [{plan.right, e - cut}, {plan.right - cut, e}, {plan.left, e}]
+  pts
+}
+
+fn core_polygon(plan: GridPlan) -> vec2[] {
+  profile(plan) + reversed(mirrored(profile(plan)))
+}
+
+fn band_point(x: f32, y: f32) -> vec2 {
+  const p: vec2 = {x, y + ARMOUR / 2}
+  p
+}
+
+fn band_xs(pts: vec2[], y: f32) -> f32[] {
+  pts.filter((p) -> { abs(p.y - y) < 0.01 }).map((p) -> { p.x })
+}
+
+fn band_seams(pts: vec2[], y: f32, cuts: f32[]) -> vec2[] {
+  const xs = band_xs(pts, y)
+  cuts.filter((c) -> { c > xs.min() && c < xs.max() }).map((c) -> { band_point(c, y) })
+}
+
+fn band_plates(pts: vec2[], y: f32, cuts: f32[], inside: vec2[]) -> Plate[] {
+  const on_band = band_xs(pts, y)
+  const x0 = on_band.min()
+  const x1 = on_band.max()
+  mut xs: f32[] = [x0]
+  xs = xs + cuts.filter((c) -> { c > x0 && c < x1 }) + [x1]
+  mut plates: Plate[] = []
+  const by = y + ARMOUR / 2
+
+  for i in 0..xs.count() - 1 {
+    const a = xs[i]
+    const b = xs[i + 1]
+    const mid = (a + b) / 2
+    const covered = inside.any((s) -> { mid >= s.x && mid <= s.y })
+
+    if b - a < 10 && plates.count() > 0 {
+      plates[plates.count() - 1].x1 = b
+    } else if b - a < 10 {
+      xs[i + 1] = a
+    } else {
+      plates.push({x0: a, x1: b, y: by, inside: covered})
+    }
+  }
+
+  plates
+}
+
+fn bumped(f: Fitting) -> bool {
+  f == Armour || f == CargoDoors || f == Sponson
+}
+
+fn on_wall(md: ModuleSpec, upper: bool, rows: i32) -> bool {
+  const row = upper ? 0 : rows - 1
+  md.mount == Wall ? (upper && md.wall == North) || (!upper && md.wall == South) : md.row == row
+}
+
+fn bump(md: ModuleSpec, wall: f32, lo: f32, hi: f32) -> vec2[] {
+  const x0 = md.x - md.w / 2
+  const x1 = md.x + md.w / 2
+  const a = max(x0, lo + 0.5)
+  const b = min(x1, hi - 0.5)
+  mut pts: vec2[] = [{a, wall}, {a + BUMP, wall + BUMP}, {b - BUMP, wall + BUMP}, {b, wall}]
+
+  if md.fitting == Sponson {
+    pts = [{x0 - SPONSON_H, wall}, {x0, wall + SPONSON_H}, {x1, wall + SPONSON_H},
+      {x1 + SPONSON_H, wall}]
+  }
+
+  pts
+}
+
+fn wall_bumps(outer: vec2[], wall: f32, upper: bool, mods: ModuleSpec[], rows: i32) -> vec2[][] {
+  const xs = band_xs(outer, upper ? wall : -wall)
+  const fitted = mods.filter((md) -> { on_wall(md, upper, rows) && bumped(md.fitting) })
+  fitted.sort((md) -> { md.x }).map((md) -> { bump(md, wall, xs.min(), xs.max()) })
+}
+
+fn hull_plan(plan: GridPlan) -> HullPlan {
+  const core = core_polygon(plan)
+  const deck = offset_polygon(core, HULL_GAP)
+  const outer = offset_polygon(core, HULL_GAP + ARMOUR)
+  const wall = plan.top + HULL_GAP + ARMOUR
+  const stern_x = plan.left - HULL_GAP
+  const bow_x = plan.right + HULL_GAP
+  const nose = bow_x + ARMOUR
+  const upper = deck.filter((p) -> { p.y > 0 })
+  const level = plan.top + HULL_GAP
+  const stern_top = upper.filter((p) -> { abs(p.x - stern_x) < 0.01 }).sort((p) -> { -p.y })[0]
+  const bow_last = upper.filter((p) -> { abs(p.y - level) < 0.01 }).sort((p) -> { -p.x })[0]
+  const bow_top = upper.filter((p) -> { abs(p.x - bow_x) < 0.01 }).sort((p) -> { -p.y })[0]
+
+  const out: HullPlan = {
+    outer: outer,
+    deck: deck,
+    prow: [{nose, plan.top * PROW_HI}, {nose + PROW_D, plan.top * PROW_LO},
+      {nose + PROW_D, -plan.top * PROW_LO}, {nose, -plan.top * PROW_HI}],
+    wall: wall,
+    stern: stern_x - ARMOUR,
+    nose: nose,
+    bands: plan.col_x.map((c, x) -> { plan.top + HULL_GAP + ARMOUR / 2 }),
+    plates: band_plates(upper, level, column_edges(plan), column_spans(plan)),
+    seams: band_seams(upper, level, column_edges(plan)),
+    rcs_stern: {stern_top.x - ARMOUR / 2, stern_top.y + ARMOUR / 2},
+    rcs_bow: {(bow_last.x + bow_top.x + ARMOUR) / 2, (bow_last.y + bow_top.y + ARMOUR) / 2},
+    bow_facet: [bow_last, bow_top]
+  }
+
+  out
+}
+
+export const FIT_H: f32 = 648
+
+fn ship_left(h: HullPlan) -> f32 {
+  h.stern - BELL_L - 8
+}
+
+fn ship_right(h: HullPlan) -> f32 {
+  h.nose + PROW_D + 22
+}
+
+fn fit_scale(h: HullPlan) -> f32 {
+  min(1, min((DESIGN_W - 2 * MARGIN) / (ship_right(h) - ship_left(h)), FIT_H / (2 * h.wall + 280)))
+}
+
+fn fit_origin(h: HullPlan, scale: f32) -> vec2 {
+  const o: vec2 = {-(ship_left(h) + ship_right(h)) / 2 * scale, 26}
+  o
+}
+
+fn cubic(t: f32, a: f32, b: f32, c: f32, d: f32) -> f32 {
+  const u = 1 - t
+  u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+}
+
+fn bell_curve(inset: f32) -> vec2[] {
+  [{0, BELL_THROAT - inset}, {-26, BELL_THROAT + 1 - inset}, {-52, BELL_EXIT - 12 - inset},
+    {-BELL_L + inset * 0.3, BELL_EXIT - inset}]
+}
+
+fn bell_point(t: f32) -> vec2 {
+  const c = bell_curve(0)
+  const p: vec2 = {cubic(t, c[0].x, c[1].x, c[2].x, c[3].x), cubic(t, c[0].y, c[1].y, c[2].y,
+    c[3].y)}
+  p
+}
+
+fn bell_path(inset: f32, closed: bool) -> Path2D {
+  const c = bell_curve(inset)
+  mut segments: PathSegment2D[] = [
+    {kind: CubicBezier, end: flip_y(c[3]), control1: flip_y(c[1]), control2: flip_y(c[2])},
+    {kind: Line, end: c[3]},
+    {kind: CubicBezier, end: c[0], control1: c[2], control2: c[1]}
+  ]
+
+  if !closed {
+    segments.push(line_to(flip_y(c[0])))
+  }
+
+  const p: Path2D = {start: flip_y(c[0]), closed: closed, segments: segments}
+  p
+}
+
+export const ARC_STEP: f32 = 0.2
+
+fn turn(o: vec2, a: vec2, b: vec2) -> f32 {
+  (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+}
+
+fn hull_chain(pts: vec2[]) -> vec2[] {
+  mut out: vec2[] = []
+
+  for p in pts {
+    mut popping = true
+
+    while popping {
+      const k = out.count()
+      popping = k >= 2
+
+      if popping {
+        popping = turn(out[k - 2], out[k - 1], p) <= 0
+
+        if popping {
+          out = out[0..k - 1]
+        }
+      }
+    }
+
+    out.push(p)
+  }
+
+  out
+}
+
+fn convex_hull(pts: vec2[]) -> vec2[] {
+  const sorted = pts.sort((p) -> { p.x * 10000 + p.y })
+  const lower = hull_chain(sorted)
+  const upper = hull_chain(reversed(sorted))
+  lower[0..lower.count() - 1] + upper[0..upper.count() - 1]
+}
+
+fn rounded_offset(poly: vec2[], d: f32) -> vec2[] {
+  const n = poly.count()
+  mut out: vec2[] = []
+
+  for i in 0..n {
+    const a = poly[(i + n - 1) % n]
+    const b = poly[i]
+    const c = poly[(i + 1) % n]
+    const a0 = atan2(a.x - b.x, b.y - a.y)
+    const raw = atan2(b.x - c.x, c.y - b.y)
+    const a1 = raw < a0 ? raw + 2 * PI : raw
+    const steps = max(1, ceil((a1 - a0) / ARC_STEP))
+
+    for k in 0..steps + 1 {
+      const t = a0 + (a1 - a0) * k / steps
+      out.push({b.x + d * cos(t), b.y + d * sin(t)})
+    }
+  }
+
+  out
+}
+
+fn loop_length(pts: vec2[]) -> f32 {
+  const n = pts.count()
+  mut len = 0.0
+
+  for (i, p) in pts {
+    const q = pts[(i + 1) % n]
+    len += sqrt((q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y))
+  }
+
+  len
+}
+
+fn loop_point(pts: vec2[], s: f32) -> vec2 {
+  const n = pts.count()
+  mut left = s
+  mut at = pts[0]
+  mut found = false
+
+  for i in 0..n {
+    const p = pts[i]
+    const q = pts[(i + 1) % n]
+    const len = sqrt((q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y))
+
+    if !found && left <= len && len > 0 {
+      const t = left / len
+      at = {p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t}
+      found = true
+    } else if !found {
+      left -= len
+    }
+  }
+
+  at
+}

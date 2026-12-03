@@ -1,0 +1,113 @@
+using box.material
+
+export const REACTOR_MW: f32 = 90
+export const SPACE_T: f32 = -70
+export const ENGINE_IDLE: f32 = 0.25
+export const BURN_DRAW: f32 = 2
+export const BURN_HEAT: f32 = 1.5
+export const FUEL_BURN: f32 = 2
+export const FUEL_RCS: f32 = 0.3
+export const FUEL_LOW: f32 = 0.2
+
+const ICONS = "etc/scenes/cantor/icons"
+const PORT_ICONS = "{ICONS}/ports"
+
+export const BUSES: BusSpec[] = [
+  {name: "POWER", tag: "P", tint: {255, 210, 84}, width: 1.6, icon: "{PORT_ICONS}/power.svg",
+    slot: -1, layer: Engineering},
+  {name: "HEAT", tag: "H", tint: {255, 78, 66}, width: 2.4, icon: "{PORT_ICONS}/heat.svg",
+    layer: Engineering},
+  {name: "AIR", tag: "A", tint: {104, 156, 255}, width: 1.8, icon: "{PORT_ICONS}/air.svg",
+    slot: -0.5, layer: Habitat, carrier: true},
+  {name: "WATER", tag: "W", tint: {84, 220, 230}, width: 1.8, icon: "{PORT_ICONS}/water.svg",
+    slot: -1.5, layer: Habitat},
+  {name: "CARBON", tag: "C", tint: {196, 190, 206}, width: 1.6, icon: "{PORT_ICONS}/carbon.svg",
+    slot: 1.5, layer: Habitat},
+  {name: "CO2", tag: "X", tint: {176, 200, 112}, width: 1.6, icon: "{PORT_ICONS}/co2.svg",
+    slot: 0.5, layer: Habitat, carrier: true},
+  {name: "FUEL", tag: "F", tint: {226, 150, 255}, width: 2, icon: "{PORT_ICONS}/fuel.svg",
+    slot: 1, layer: Engineering}
+]
+
+export const LAYERS: LayerSpec[] = [
+  {name: "ENGINEERING", tint: {255, 150, 76}},
+  {name: "LIFE SUPPORT", tint: BUSES[Bus.Air].tint},
+  {name: "BUILD", tint: {206, 190, 228}},
+  {name: "NAVIGATION", tint: {128, 240, 196}}
+]
+
+const CABIN: PortSpec[] = [{bus: Power}, {bus: Air}, {bus: Co2, role: Make, passive: true}]
+
+export const MODULES: ModuleSpec[] = [
+  {kind: Bridge, name: "BRIDGE", icon: "{ICONS}/bridge.svg", ports: CABIN, fitting: DockPort,
+    crew: true, heat_cap: 15, trip: 90, o2_use: 1.0, draw: 6, comfort_lo: 16, comfort_hi: 28,
+    start_temp: 18},
+  {kind: Reactor, name: "REACTOR", icon: "{ICONS}/reactor.svg",
+    ports: [{bus: Power, role: Make}, {bus: Heat, role: Make}],
+    fitting: Armour, heat_cap: 30, leak: 0.001, run_temp: 328, trip: 900, comfort_hi: 480,
+    start_temp: -20, start_on: false},
+  {kind: Thrusters, name: "THRUSTERS", icon: "{ICONS}/thrusters.svg",
+    ports: CABIN + [{bus: Fuel}], fitting: Registry, heat_cap: 10, trip: 160, draw: 2,
+    comfort_hi: 120, start_temp: 23, start_on: false},
+  {kind: Cargo, name: "CARGO BAY", icon: "{ICONS}/cargo.svg", ports: CABIN,
+    fitting: CargoDoors, heat_cap: 20, trip: 120, o2_use: 0.2, draw: 4, comfort_lo: 0,
+    comfort_hi: 40, start_temp: 20},
+  {kind: Quarters, name: "QUARTERS", icon: "{ICONS}/quarters.svg",
+    ports: CABIN + [{bus: Water, role: Make, passive: true}], fitting: Portholes,
+    crew: true, heat_cap: 15, trip: 90, o2_use: 1.4, draw: 6, comfort_lo: 16, comfort_hi: 28,
+    start_temp: 21},
+  {kind: Filtration, name: "WATER FILTRATION", icon: "{ICONS}/water.svg",
+    ports: CABIN + [{bus: Water, role: Treat}],
+    heat_cap: 12, trip: 110, o2_use: 0.2, draw: 8, comfort_lo: 8, comfort_hi: 40,
+    start_temp: 20},
+  {kind: Atmosphere, name: "ATMOSPHERE", icon: "{ICONS}/life.svg",
+    ports: [{bus: Power}, {bus: Air, role: Make, needs: 2}, {bus: Co2},
+      {bus: Carbon, role: Make, needs: 2}],
+    fitting: Intakes, heat_cap: 15, trip: 120, o2_use: 0.4, draw: 12, comfort_lo: 10,
+    comfort_hi: 35, start_temp: 22},
+  {kind: Heater, name: "HEATER", icon: "{ICONS}/heater.svg",
+    ports: [{bus: Power}, {bus: Heat}, {bus: Air, role: Treat, needs: 1}],
+    heat_cap: 10, trip: 220, o2_use: 0, draw: 4, comfort_lo: 10, comfort_hi: 150,
+    start_temp: 20},
+  {kind: Shields, name: "SHIELDS", icon: "{ICONS}/shields.svg", ports: CABIN, heat_cap: 10,
+    trip: 260, draw: 4, comfort_hi: 160, start_temp: 12, start_on: false},
+  {kind: FoodProcessor, name: "FOOD PROCESSOR", icon: "{ICONS}/food.svg",
+    ports: CABIN + [{bus: Water}, {bus: Carbon}],
+    heat_cap: 12, trip: 110, o2_use: 0.3, draw: 7, comfort_lo: 8, comfort_hi: 40,
+    start_temp: 19},
+  {kind: Engines, name: "ENGINES", icon: "{ICONS}/engines.svg", mount: Wall, wall: West,
+    ports: [{bus: Power}, {bus: Heat, role: Make}, {bus: Fuel}], heat_cap: 6, leak: 0.005,
+    run_temp: 160, heat_out: 24, trip: 600, o2_use: 0, draw: 8, comfort_lo: -70,
+    comfort_hi: 450, start_temp: 13},
+  {kind: RadiatorPort, name: "RADIATOR PORT", icon: "{ICONS}/radiator.svg", mount: Wall,
+    wall: North, ports: [{bus: Heat}], fitting: Sponson, radiator: true, leak: 0.5, trip: 400,
+    o2_use: 0, comfort_lo: -70, comfort_hi: 300, start_temp: 130},
+  {kind: RadiatorStbd, name: "RADIATOR STBD", icon: "{ICONS}/radiator.svg", mount: Wall,
+    wall: South, ports: [{bus: Heat}], fitting: Sponson, radiator: true, leak: 0.5, trip: 400,
+    o2_use: 0, comfort_lo: -70, comfort_hi: 300, start_temp: 130},
+  {kind: FuelStorage, name: "FUEL STORAGE", icon: "{ICONS}/fuel.svg",
+    ports: [{bus: Fuel, role: Make, passive: true}], heat_cap: 18, leak: 0, trip: 140,
+    o2_use: 0, comfort_lo: -40, comfort_hi: 60, start_temp: 16, fuel_cap: 300}
+]
+
+fn fitted(k: Room, c: i32, r: i32) -> ModuleSpec {
+  mut md: ModuleSpec = MODULES[k]
+  md.col = c
+  md.row = r
+  md
+}
+
+export const CANTOR: ShipSpec = {
+  grid: {cols: 4, rows: 2},
+  modules: [
+    fitted(Room.Bridge, 3, 0),
+    fitted(Room.Reactor, 0, 0),
+    fitted(Room.Thrusters, 0, 1),
+    fitted(Room.FuelStorage, 1, 1),
+    fitted(Room.Atmosphere, 2, 0),
+    fitted(Room.Heater, 1, 0),
+    fitted(Room.Engines, -1, 0),
+    fitted(Room.RadiatorPort, 1, -1),
+    fitted(Room.RadiatorStbd, 1, 2)
+  ]
+}

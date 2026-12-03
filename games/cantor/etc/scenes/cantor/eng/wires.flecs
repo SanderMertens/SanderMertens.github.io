@@ -1,0 +1,285 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.text
+using box.picking
+using box.transition
+
+export const CUT_HOLD: f32 = 0.7
+export const HOLD_BEADS: i32 = 12
+export const HEAT_GLOW: f32 = 2.4
+export const HEAT_FULL: f32 = 240
+
+template Bead {
+  prop route: Route = {}
+  prop speed: f32 = 0
+  prop offset: f32 = 0
+  prop heat: bool = false
+
+  const start = route_point(route, offset * route.len)
+
+  Position: {start.x, start.y, 1.6}
+  Circle: {radius: heat ? 1.3 : 2}
+  Rgb: heat ? CORAL : PEARL
+  PickThrough
+
+  async {
+    mut s = offset * route.len
+
+    while true {
+      const p = route_point(route, speed > 0 ? s : route.len - s)
+      this[Position] = {p.x, p.y, 1.6}
+      await next_frame()
+      s = (s + abs(speed) * frame_dt()) % route.len
+    }
+  }
+}
+
+template Knot : Hoverable {
+  prop wire: i32 = 0
+  prop label: string = ""
+  prop tint: Rgb = PEARL
+
+  mut holding = false
+  mut hold = 0
+
+  async {
+    while true {
+      await on.enter(this)
+      const root = net_root_id(eng.wires, wire)
+      eng.focus_net = root
+      await on.leave(this)
+
+      if eng.focus_net == root {
+        eng.focus_net = -1
+      }
+    }
+  }
+
+  async {
+    while true {
+      const e = await on.press(this)
+      await e.stop_propagation()
+      holding = true
+      mut t = 0.0
+
+      while holding && t < CUT_HOLD {
+        await next_frame()
+        t += frame_dt()
+        hold = min(HOLD_BEADS, floor(t / CUT_HOLD * HOLD_BEADS))
+      }
+
+      if t >= CUT_HOLD {
+        emit EngCut(wire: wire)
+      }
+
+      holding = false
+      hold = 0
+    }
+  }
+
+  async {
+    while true {
+      await on.release(this)
+      holding = false
+    }
+  }
+
+  Circle: {radius: hover || holding ? 6 : 4.2}
+  Rgb: tint
+  Border: {width: 1.5, color: with_alpha(tint, 255)}
+  Transition: [Rgb: {duration: 0.3, timing_function: EaseOut}]
+
+  if label != "" {
+    tag {
+      Label: {text: label, x: 8, y: 7, size: 8, color: tint, z: 1}
+    }
+  }
+
+  if holding {
+    for i in 0..HOLD_BEADS {
+      "bead_{i}" {
+        const a = PI / 2 - i * 2 * PI / HOLD_BEADS
+        Position: {12 * cos(a), 12 * sin(a), 1}
+        Circle: {radius: 1.7}
+        Rgb: i < hold ? CORAL : DUSK
+        Transition: [Rgb: {duration: 0.12}]
+        PickThrough
+      }
+    }
+  }
+}
+
+template WireView {
+  prop wire: Wire = {}
+  prop route: Route = {}
+  prop root: i32 = 0
+  prop number: i32 = 1
+
+  const warm = eng.warm_wires.any((id) -> { id == wire.id })
+  const tint = warm ? mix(BUSES[wire.bus].tint, PEACH, 0.75) : BUSES[wire.bus].tint
+  const flow = eng.flow.contains(wire.id) ? eng.flow[wire.id] : 0
+  const hot = wire.bus == Heat
+  const glow = hot ? HEAT_GLOW * min(1, eng.loop_heat[wire.a] / HEAT_FULL) : 0
+  const net_focus = eng.focus_net >= 0
+  const room_focus = eng.focus_room >= 0
+  const lit = (net_focus && root == eng.focus_net) || (room_focus && touches(wire, eng.focus_room))
+  const dimmed = (net_focus || room_focus) && !lit
+  const alpha = dimmed ? 0.12 : (flow != 0 || lit ? 1 : 0.6)
+  const width = wire_width(wire.bus) + (lit ? 0.9 : 0)
+  const z_flat = 0.8 + 0.1 * wire.bus
+  const pts = route.pts
+  const mid = route_point(route, route.len / 2)
+
+  for k in 1..pts.count() {
+    const a = pts[k - 1]
+    const b = pts[k]
+
+    if abs(b.x - a.x) + abs(b.y - a.y) > 0.5 {
+      "seg_{k}" {
+        Seg: {x1: a.x, y1: a.y, x2: b.x, y2: b.y, width: width, color: tint, alpha: alpha,
+          z: a.y == b.y ? z_flat : 0.1 * wire.bus}
+
+        if hot {
+          Emissive: {strength: dimmed ? 0 : glow, color: tint}
+          Transition: [Emissive: {duration: 0.8, timing_function: EaseInOut}]
+        }
+      }
+    }
+  }
+
+  for k in 1..pts.count() - 1 {
+    "elbow_{k}" {
+      Position: {pts[k].x, pts[k].y, z_flat + 0.1}
+      Circle: {radius: width / 2 + 0.5}
+      Rgb: tint
+      Opacity: {alpha}
+      PickThrough
+
+      if hot {
+        Emissive: {strength: dimmed ? 0 : glow, color: tint}
+        Transition: [Emissive: {duration: 0.8, timing_function: EaseInOut}]
+      }
+    }
+  }
+
+  if flow != 0 && !dimmed {
+    for k in 0..3 {
+      "bead_{k}" {
+        Bead: {route: route, speed: flow * FLOW_STEP, offset: k / 3.0, heat: hot}
+      }
+    }
+  }
+
+  knot {
+    Position: {mid.x, mid.y, 2.5}
+    Knot: {wire: wire.id, tint: tint,
+      label: root == wire.id || (lit && net_focus) ? net_name(wire.bus, number) : ""}
+  }
+}
+
+template DraftSnap {
+  prop draft: Draft = {}
+
+  const d = draft
+  const to = d.to
+  const target = ship.modules[to]
+  const tint = BUSES[d.bus].tint
+  const taken = wire_between(eng.wires, d.from, d.pin, to, d.to_pin) >= 0
+  const preview: Wire = {id: -1, a: d.from, pin_a: d.pin, side_a: d.side, b: to, pin_b: d.to_pin,
+    side_b: d.to_side, bus: d.bus}
+  const pts = draft_route(preview).pts
+  const tip = pts[pts.count() - 1]
+  const color = taken ? CORAL : tint
+  const word_y = target.y + facing(to) * (target.h / 2 + 16)
+  const word = taken ? "ALREADY CONNECTED" : "CONNECT {pin_name(to, d.to_pin)} TO {target.name}"
+
+  if !taken {
+    for k in 1..pts.count() {
+      "seg_{k}" {
+        Seg: {x1: pts[k - 1].x, y1: pts[k - 1].y, x2: pts[k].x, y2: pts[k].y, width: 1.8,
+          color: tint}
+      }
+    }
+  }
+
+  tip {
+    Position: {tip.x, tip.y, 1}
+    Circle: {radius: 5}
+    Rgb: color
+    PickThrough
+  }
+
+  outline {
+    Frame: {w: target.w + 12, h: target.h + 12, width: 1.5, color: color, radius: 6,
+      x: target.x, y: target.y}
+  }
+
+  word {
+    Label: {text: word, x: target.x, y: word_y, size: 8.5, color: color, align: Center, z: 2}
+  }
+}
+
+template DraftLoose {
+  prop from: i32 = 0
+  prop pin: i32 = 0
+  prop side: Side = Auto
+
+  const a = port_pos(from, pin, side)
+  const b = eng.draft_at
+  const tint = BUSES[pin_bus(from, pin)].tint
+
+  leg_0 {
+    Seg: {x1: a.x, y1: a.y, x2: b.x, y2: a.y, width: 1.6, color: tint}
+  }
+
+  leg_1 {
+    Seg: {x1: b.x, y1: a.y, x2: b.x, y2: b.y, width: 1.6, color: tint}
+  }
+
+  tip {
+    Position: {b.x, b.y, 1}
+    Circle: {radius: 3.5}
+    Rgb: tint
+    PickThrough
+  }
+}
+
+template WireLayer {
+  const ws = layer_wires(eng.wires, eng.layer)
+  const routes = wire_routes(ws)
+  const roots = net_roots(ws)
+
+  for (i, w) in ws {
+    "wire_{w.id}" {
+      WireView: {wire: w, route: routes[i], root: ws[roots[i]].id,
+        number: net_number(ws, roots, i)}
+    }
+  }
+
+  for (h, c) in crossings(ws, routes) {
+    "hop_{h}" {
+      Position: {c.x, c.y, 0.5}
+      Rect: {c.gap_x, c.gap_y}
+      Rgb: FACE
+      PickThrough
+    }
+  }
+}
+
+template DraftLayer {
+  const d = eng.draft
+
+  if d.active && d.to >= 0 {
+    snap {
+      DraftSnap: {draft: d}
+    }
+  } else if d.active {
+    loose {
+      DraftLoose: {from: d.from, pin: d.pin, side: d.side}
+    }
+  }
+}

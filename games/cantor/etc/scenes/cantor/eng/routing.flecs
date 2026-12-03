@@ -1,0 +1,623 @@
+using flecs.script.math
+using box.types
+
+export const PORT_STEP_SIDE: f32 = 24
+export const PORT_STEP_EDGE: f32 = 32
+export const SIDES: Side[] = [West, East, North, South]
+export const BEND: f32 = 90
+export const FAR: f32 = 1000000
+export const V_LINE: i32 = 100
+
+export const CORRIDOR_TRACKS: f32[] = [0, 6, -6, 12, -12, 18, -18, 24, -24]
+export const OUTER_TRACKS: f32[] = [0, -5, 5, -10, 10]
+export const GAP_TRACKS: f32[] = [0, -6, 6, -12, 12, -18, 18]
+export const CELL_TRACKS: f32[] = [0, 8, -8, 16, -16, 24, -24, 32, -32]
+export const STEP_I: i32[] = [1, -1, 0, 0]
+export const STEP_J: i32[] = [0, 0, 1, -1]
+
+template PortRef {
+  prop pin: i32 = -1
+  prop side: Side = Auto
+}
+
+fn kind_of(m: i32) -> Room {
+  ship.modules[m].kind
+}
+
+fn room_of(k: Room) -> i32 {
+  mut found = -1
+
+  for (m, md) in ship.modules {
+    if found < 0 && md.kind == k {
+      found = m
+    }
+  }
+
+  found
+}
+
+fn pax_room() -> i32 {
+  const quarters = room_of(Room.Quarters)
+  quarters >= 0 ? quarters : room_of(Room.Bridge)
+}
+
+fn facing(m: i32) -> f32 {
+  ship.modules[m].y >= 0 ? 1 : -1
+}
+
+fn outboard(m: i32, dir: f32) -> bool {
+  on_wall(ship.modules[m], dir > 0, ship.layout.plan.rows)
+}
+
+fn pax_dir() -> f32 {
+  const m = pax_room()
+  const quarters = m >= 0 && ship.modules[m].kind == Room.Quarters
+  m < 0 ? 0 : (quarters ? (outboard(m, facing(m)) ? facing(m) : 0) : -facing(m))
+}
+
+fn is_wall(m: i32) -> bool {
+  ship.modules[m].mount == Wall
+}
+
+fn has_port(m: i32, bus: Bus) -> bool {
+  ship.modules[m].ports.any((p) -> { p.bus == bus })
+}
+
+fn supplies(m: i32, bus: Bus) -> bool {
+  ship.modules[m].ports.any((p) -> { p.bus == bus && p.role == Make })
+}
+
+fn pin_bus(m: i32, pin: i32) -> Bus {
+  ship.modules[m].ports[pin].bus
+}
+
+fn pin_out(m: i32, pin: i32) -> bool {
+  ship.modules[m].ports[pin].role != Use
+}
+
+fn in_layer(bus: Bus, layer: Layer) -> bool {
+  BUSES[bus].layer == layer
+}
+
+fn in_nav(m: i32) -> bool {
+  const k = kind_of(m)
+  k == Room.Bridge || k == Room.Engines || k == Room.Thrusters || k == Room.FuelStorage
+}
+
+fn in_view(m: i32, layer: Layer) -> bool {
+  const md = ship.modules[m]
+  const ported = md.ports.any((p) -> { in_layer(p.bus, layer) })
+  layer == Build ? md.mount == Bay : (layer == Nav ? in_nav(m) : ported)
+}
+
+fn layer_pins(m: i32, layer: Layer) -> i32[] {
+  mut out: i32[] = []
+
+  for (k, p) in ship.modules[m].ports {
+    if in_layer(p.bus, layer) {
+      out.push(k)
+    }
+  }
+
+  out
+}
+
+fn find_pin(m: i32, bus: Bus) -> i32 {
+  mut found = -1
+
+  for (k, p) in ship.modules[m].ports {
+    if found < 0 && p.bus == bus {
+      found = k
+    }
+  }
+
+  found
+}
+
+fn layer_wires(ws: Wire[], layer: Layer) -> Wire[] {
+  ws.filter((w) -> { in_layer(w.bus, layer) })
+}
+
+fn pin_slot(m: i32, pin: i32) -> f32 {
+  BUSES[ship.modules[m].ports[pin].bus].slot
+}
+
+fn inward(m: i32) -> Side {
+  match ship.modules[m].wall {
+    North: South
+    South: North
+    _: East
+  }
+}
+
+fn has_side(m: i32, s: Side) -> bool {
+  is_wall(m) ? s == inward(m) : s != Auto
+}
+
+fn side_normal(s: Side) -> vec2 {
+  const n: vec2 = match s {
+    West: {-1, 0}
+    East: {1, 0}
+    North: {0, 1}
+    _: {0, -1}
+  }
+
+  n
+}
+
+fn side_dir(s: Side) -> i32 {
+  match s {
+    East: 0
+    West: 1
+    South: 2
+    _: 3
+  }
+}
+
+fn reverse_dir(d: i32) -> i32 {
+  d % 2 == 0 ? d + 1 : d - 1
+}
+
+fn port_pos(m: i32, pin: i32, s: Side) -> vec2 {
+  const md = ship.modules[m]
+  const k = pin_slot(m, pin)
+  const p: vec2 = match s {
+    West: {md.x - md.w / 2, md.y - k * PORT_STEP_SIDE}
+    East: {md.x + md.w / 2, md.y - k * PORT_STEP_SIDE}
+    North: {md.x + k * PORT_STEP_EDGE, md.y + md.h / 2}
+    _: {md.x + k * PORT_STEP_EDGE, md.y - md.h / 2}
+  }
+
+  p
+}
+
+fn nearest_port(m: i32, bus: Bus, at: vec2) -> PortRef {
+  mut best: PortRef = {}
+  mut best_d = 0.0
+
+  for (k, p) in ship.modules[m].ports {
+    if p.bus == bus {
+      for s in SIDES {
+        if has_side(m, s) {
+          const q = port_pos(m, k, s)
+          const d = (q.x - at.x) * (q.x - at.x) + (q.y - at.y) * (q.y - at.y)
+
+          if best.pin < 0 || d < best_d {
+            best = {pin: k, side: s}
+            best_d = d
+          }
+        }
+      }
+    }
+  }
+
+  best
+}
+
+fn blocked_cells() -> bool[] {
+  mut out: bool[] = []
+
+  for k in 0..ship.layout.plan.rows * ship.layout.plan.cols {
+    out.push(false)
+  }
+
+  for (m, md) in ship.modules {
+    if md.mount == Bay {
+      out[md.row * ship.layout.plan.cols + md.col] = true
+    }
+  }
+
+  out
+}
+
+fn node_open(blocked: bool[], i: i32, j: i32) -> bool {
+  i % 2 == 0 || j % 2 == 0 || !blocked[(j - 1) / 2 * ship.layout.plan.cols + (i - 1) / 2]
+}
+
+fn route_graph(blocked: bool[]) -> RouteGraph {
+  const ln = ship.layout.lines
+  mut step: i32[] = []
+  mut step_len: f32[] = []
+
+  for j in 0..ln.ny {
+    for i in 0..ln.nx {
+      const here = node_open(blocked, i, j)
+
+      for d in 0..4 {
+        const i2 = i + STEP_I[d]
+        const j2 = j + STEP_J[d]
+        const inside = i2 >= 0 && i2 < ln.nx && j2 >= 0 && j2 < ln.ny
+        const ok = here && inside && node_open(blocked, i2, j2)
+        step.push(ok ? j2 * ln.nx + i2 : -1)
+        step_len.push(ok ? abs(ln.xs[i2] - ln.xs[i]) + abs(ln.ys[j2] - ln.ys[j]) : 0)
+      }
+    }
+  }
+
+  const g: RouteGraph = {xs: ln.xs, ys: ln.ys, step: step, step_len: step_len}
+  g
+}
+
+fn nearest_line(lines: f32[], v: f32) -> i32 {
+  mut best = 0
+
+  for (k, at) in lines {
+    if abs(at - v) < abs(lines[best] - v) {
+      best = k
+    }
+  }
+
+  best
+}
+
+fn attach_node(m: i32, s: Side, at: vec2) -> i32 {
+  const md = ship.modules[m]
+
+  match s {
+    West: nearest_line(ship.layout.lines.ys, at.y) * ship.layout.lines.nx + 2 * md.col
+    East: nearest_line(ship.layout.lines.ys, at.y) * ship.layout.lines.nx + 2 * (md.col + 1)
+    North: 2 * md.row * ship.layout.lines.nx + nearest_line(ship.layout.lines.xs, at.x)
+    _: 2 * (md.row + 1) * ship.layout.lines.nx + nearest_line(ship.layout.lines.xs, at.x)
+  }
+}
+
+fn node_pt(n: i32) -> vec2 {
+  const ln = ship.layout.lines
+  const p: vec2 = {ln.xs[ln.node_i[n]], ln.ys[ln.node_j[n]]}
+  p
+}
+
+fn find_path(g: RouteGraph, start: i32, d0: i32, goal: i32, d1: i32) -> i32[] {
+  const n = ship.layout.lines.nx * ship.layout.lines.ny * 4
+  mut dist: f32[] = []
+  mut prev: i32[] = []
+  mut queued: bool[] = []
+
+  for s in 0..n {
+    dist.push(FAR)
+    prev.push(-1)
+    queued.push(false)
+  }
+
+  const s0 = start * 4 + d0
+  dist[s0] = 0
+  mut queue: i32[] = [s0]
+  mut head = 0
+
+  while head < queue.count() {
+    const s = queue[head]
+    head += 1
+    queued[s] = false
+    const node = ship.layout.lines.state_node[s]
+    const d = s % 4
+    const back = reverse_dir(d)
+
+    for nd in 0..4 {
+      const e = node * 4 + nd
+      const to = g.step[e]
+
+      if nd != back && to >= 0 {
+        const t = to * 4 + nd
+        const c = dist[s] + g.step_len[e] + (nd != d ? BEND : 0)
+
+        if c < dist[t] {
+          dist[t] = c
+          prev[t] = s
+
+          if !queued[t] {
+            queue.push(t)
+            queued[t] = true
+          }
+        }
+      }
+    }
+  }
+
+  mut best = -1
+  mut best_c = FAR
+
+  for d in 0..4 {
+    const s = goal * 4 + d
+    const c = dist[s] + (d != d1 ? BEND : 0)
+
+    if d != reverse_dir(d1) && c < best_c {
+      best = s
+      best_c = c
+    }
+  }
+
+  mut back: i32[] = []
+  mut s = best
+
+  while s >= 0 {
+    back.push(ship.layout.lines.state_node[s])
+    s = prev[s]
+  }
+
+  if back.count() == 0 {
+    back = [goal, start]
+  }
+
+  const k = back.count()
+  back.map((i, x) -> { back[k - 1 - i] })
+}
+
+fn line_base(line: i32) -> f32 {
+  line >= V_LINE ? ship.layout.lines.xs[line - V_LINE] : ship.layout.lines.ys[line]
+}
+
+fn line_tracks(line: i32) -> f32[] {
+  const v = line >= V_LINE
+  const k = v ? line - V_LINE : line
+  const last = v ? ship.layout.lines.nx - 1 : ship.layout.lines.ny - 1
+  k % 2 == 1 ? CELL_TRACKS : (k == 0 || k == last ? OUTER_TRACKS : (v ? GAP_TRACKS :
+    CORRIDOR_TRACKS))
+}
+
+fn run_line(path: i32[], v: i32, horiz: bool) -> i32 {
+  const node = path[v - 1]
+  horiz ? ship.layout.lines.node_j[node] : V_LINE + ship.layout.lines.node_i[node]
+}
+
+fn path_runs(path: i32[], a: vec2, b: vec2, d0: i32, d1: i32, wire: i32) -> Run[] {
+  const ln = ship.layout.lines
+  mut verts: vec2[] = [a]
+
+  for n in path {
+    verts.push(node_pt(n))
+  }
+
+  verts.push(b)
+  const segs = verts.count() - 1
+  mut flat: bool[] = []
+
+  for k in 0..segs {
+    flat.push(k == 0 ? d0 < 2 :
+      (k == segs - 1 ? d1 < 2 : ln.node_j[path[k - 1]] == ln.node_j[path[k]]))
+  }
+
+  mut runs: Run[] = []
+  mut start = 0
+
+  for k in 1..segs + 1 {
+    if k == segs || flat[k] != flat[start] {
+      const horiz = flat[start]
+      const v = start == 0 ? 1 : start
+      mut lo = FAR
+      mut hi = -FAR
+
+      for q in start..k + 1 {
+        const c = horiz ? verts[q].x : verts[q].y
+        lo = min(lo, c)
+        hi = max(hi, c)
+      }
+
+      const first = start == 0
+      const last = k == segs
+      const at_a = horiz ? a.y : a.x
+      const at_b = horiz ? b.y : b.x
+      const line = run_line(path, v, horiz)
+
+      if first && last && abs(at_a - at_b) > 0.5 {
+        mut jog = 1
+
+        for q in 1..segs {
+          const node = path[q - 1]
+
+          if jog == 1 && (horiz ? ln.node_i[node] % 2 == 0 : ln.node_j[node] % 2 == 0) {
+            jog = q
+          }
+        }
+
+        const turn = horiz ? verts[jog].x : verts[jog].y
+        const cross = horiz ? V_LINE + ln.node_i[path[jog - 1]] : ln.node_j[path[jog - 1]]
+        runs.push({wire: wire, line: line, lo: min(horiz ? a.x : a.y, turn),
+          hi: max(horiz ? a.x : a.y, turn), fixed: true, at: at_a})
+        runs.push({wire: wire, line: cross, lo: min(at_a, at_b), hi: max(at_a, at_b)})
+        runs.push({wire: wire, line: line, lo: min(horiz ? b.x : b.y, turn),
+          hi: max(horiz ? b.x : b.y, turn), fixed: true, at: at_b})
+      } else {
+        runs.push({wire: wire, line: line, lo: lo, hi: hi, fixed: first || last,
+          at: first ? at_a : (last ? at_b : line_base(line))})
+      }
+
+      start = k
+    }
+  }
+
+  runs
+}
+
+fn wire_runs(g: RouteGraph, w: Wire) -> Run[] {
+  const a = port_pos(w.a, w.pin_a, w.side_a)
+  const b = port_pos(w.b, w.pin_b, w.side_b)
+  const d0 = side_dir(w.side_a)
+  const d1 = reverse_dir(side_dir(w.side_b))
+  const path = find_path(g, attach_node(w.a, w.side_a, a), d0, attach_node(w.b, w.side_b, b), d1)
+  path_runs(path, a, b, d0, d1, w.id)
+}
+
+fn run_key(r: Run) -> f32 {
+  r.line * 10000 + (r.fixed ? 0 : 5000) + r.lo + 2000
+}
+
+fn assign_runs(runs: Run[]) -> Run[] {
+  mut out: Run[] = runs
+  mut order: i32[] = []
+
+  for k in 0..runs.count() {
+    order.push(k)
+  }
+
+  order = order.sort((k) -> { run_key(runs[k]) })
+  mut line = -1
+  mut lo: f32[] = []
+  mut hi: f32[] = []
+  mut at: f32[] = []
+
+  for k in order {
+    const r = runs[k]
+
+    if r.line != line {
+      line = r.line
+      lo = []
+      hi = []
+      at = []
+    }
+
+    mut pick = r.at
+
+    if !r.fixed {
+      const base = line_base(r.line)
+      const tracks = line_tracks(r.line)
+      mut found = false
+
+      for t in tracks {
+        if !found {
+          const c = base + t
+          mut free = true
+
+          for (q, x) in at {
+            if abs(x - c) < 4 && lo[q] <= r.hi + 8 && r.lo <= hi[q] + 8 {
+              free = false
+            }
+          }
+
+          if free {
+            pick = c
+            found = true
+          }
+        }
+      }
+    }
+
+    out[k].at = pick
+    lo.push(r.lo)
+    hi.push(r.hi)
+    at.push(pick)
+  }
+
+  out
+}
+
+fn route_len(pts: vec2[]) -> f32 {
+  mut len = 0.0
+
+  for k in 1..pts.count() {
+    len += abs(pts[k].x - pts[k - 1].x) + abs(pts[k].y - pts[k - 1].y)
+  }
+
+  len
+}
+
+fn runs_route(w: Wire, runs: Run[]) -> Route {
+  mut pts: vec2[] = [port_pos(w.a, w.pin_a, w.side_a)]
+
+  for k in 1..runs.count() {
+    const p = runs[k - 1]
+    const q = runs[k]
+    const flat = p.line < V_LINE
+    const c: vec2 = {flat ? q.at : p.at, flat ? p.at : q.at}
+    pts.push(c)
+  }
+
+  pts.push(port_pos(w.b, w.pin_b, w.side_b))
+  const r: Route = {pts: pts, len: route_len(pts)}
+  r
+}
+
+fn wire_routes(ws: Wire[]) -> Route[] {
+  const g = route_graph(blocked_cells())
+  mut runs: Run[] = []
+  mut counts: i32[] = []
+
+  for w in ws {
+    const rs = wire_runs(g, w)
+    runs = runs + rs
+    counts.push(rs.count())
+  }
+
+  const placed = assign_runs(runs)
+  mut routes: Route[] = []
+  mut at = 0
+
+  for (i, w) in ws {
+    routes.push(runs_route(w, placed[at..at + counts[i]]))
+    at += counts[i]
+  }
+
+  routes
+}
+
+fn draft_route(w: Wire) -> Route {
+  const g = route_graph(blocked_cells())
+  runs_route(w, assign_runs(wire_runs(g, w)))
+}
+
+fn route_point(r: Route, s: f32) -> vec2 {
+  mut left = s
+  mut at = r.pts[r.pts.count() - 1]
+  mut found = false
+
+  for k in 1..r.pts.count() {
+    const p0 = r.pts[k - 1]
+    const p1 = r.pts[k]
+    const len = abs(p1.x - p0.x) + abs(p1.y - p0.y)
+
+    if !found && left <= len && len > 0 {
+      const t = left / len
+      at = {p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t}
+      found = true
+    } else if !found {
+      left -= len
+    }
+  }
+
+  at
+}
+
+fn wire_width(bus: Bus) -> f32 {
+  BUSES[bus].width
+}
+
+fn crossings(ws: Wire[], routes: Route[]) -> Crossing[] {
+  mut hs: vec2[] = []
+  mut hy: f32[] = []
+  mut hw: i32[] = []
+  mut vs: vec2[] = []
+  mut vx: f32[] = []
+  mut vw: i32[] = []
+
+  for (i, r) in routes {
+    for k in 1..r.pts.count() {
+      const p = r.pts[k - 1]
+      const q = r.pts[k]
+
+      if p.y == q.y && abs(q.x - p.x) > 1 {
+        hs.push({min(p.x, q.x), max(p.x, q.x)})
+        hy.push(p.y)
+        hw.push(i)
+      } else if p.x == q.x && abs(q.y - p.y) > 1 {
+        vs.push({min(p.y, q.y), max(p.y, q.y)})
+        vx.push(p.x)
+        vw.push(i)
+      }
+    }
+  }
+
+  mut out: Crossing[] = []
+
+  for (h, span) in hs {
+    for (v, rise) in vs {
+      const x = vx[v]
+      const y = hy[h]
+
+      if hw[h] != vw[v] && x > span.x + 2 && x < span.y - 2 && y > rise.x + 2 && y < rise.y - 2 {
+        out.push({x: x, y: y, gap_x: wire_width(ws[vw[v]].bus) + 3,
+          gap_y: wire_width(ws[hw[h]].bus) + 5})
+      }
+    }
+  }
+
+  out
+}

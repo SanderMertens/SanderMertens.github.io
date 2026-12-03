@@ -1,0 +1,394 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using box.picking
+using box.transition
+
+export const MIN_COLS: i32 = 2
+export const MIN_ROWS: i32 = 1
+export const MAX_COLS: i32 = 7
+export const MAX_ROWS: i32 = 4
+export const BUILD_W: f32 = 440
+export const BUILD_H: f32 = 236
+export const CARD_W: f32 = 62
+export const CARD_H: f32 = 56
+export const CARD_GAP: f32 = 6
+export const CARD_COLS: i32 = 6
+
+fn regrid(g: GridSpec, mods: ModuleSpec[]) {
+  const layout = layout_for(g)
+  const moved = placed_modules(mods, layout.plan)
+
+  if g.cols < ship.layout.plan.cols || g.rows < ship.layout.plan.rows {
+    ship.modules = moved
+    ship.layout = layout
+  } else {
+    ship.layout = layout
+    ship.modules = moved
+  }
+}
+
+fn sternward(md: ModuleSpec, dc: i32) -> ModuleSpec {
+  mut out: ModuleSpec = md
+
+  if md.mount == Bay || md.wall != West {
+    out.col = md.col + dc
+  }
+
+  out
+}
+
+fn stern_clear() -> bool {
+  !ship.modules.any((md) -> {
+    md.col == 0 && (md.mount == Mount.Bay || (md.mount == Mount.Wall && md.wall != West))
+  })
+}
+
+fn bottom_clear() -> bool {
+  const last = ship.layout.plan.rows - 1
+  !ship.modules.any((md) -> { md.mount == Mount.Bay && md.row == last })
+}
+
+fn resizable(dc: i32, dr: i32) -> bool {
+  const cols = ship.layout.plan.cols + dc
+  const rows = ship.layout.plan.rows + dr
+  cols >= MIN_COLS && cols <= MAX_COLS && rows >= MIN_ROWS && rows <= MAX_ROWS &&
+    (dc >= 0 || stern_clear()) && (dr >= 0 || bottom_clear())
+}
+
+fn buildable(k: Room) -> bool {
+  MODULES[k].mount == Bay && (k != Room.Bridge || room_of(Room.Bridge) < 0)
+}
+
+fn vacated(md: ModuleSpec) -> ModuleSpec {
+  mut out: ModuleSpec = md
+  out.kind = Room.Vacant
+  out.mount = Mount.Unmounted
+  out.ports = []
+  out.fitting = Fitting.Bare
+  out.crew = false
+  out.radiator = false
+  out.draw = 0
+  out.heat_out = 0
+  out.fuel_cap = 0
+  out.start_on = false
+  out
+}
+
+fn vacant_slot() -> i32 {
+  mut found = -1
+
+  for (m, md) in ship.modules {
+    if found < 0 && md.mount == Unmounted {
+      found = m
+    }
+  }
+
+  found
+}
+
+async {
+  while true {
+    const e = await EngGrow
+    const p = ship.layout.plan
+    const cols = p.cols + e.cols
+    const rows = p.rows + e.rows
+
+    if ship.clamped && resizable(e.cols, e.rows) {
+      const g: GridSpec = {cols: cols, rows: rows, cell_w: p.cell_w, cell_h: p.cell_h,
+        gap: p.gap, bow_cut: p.bow_cut}
+      eng.draft = {}
+      eng.lift = -1
+      regrid(g, ship.modules.map((md) -> { sternward(md, e.cols) }))
+      const word = e.cols + e.rows > 0 ? "EXTENDED" : "REDUCED"
+      notify("HULL {word}  {cols} X {rows}")
+    }
+  }
+}
+
+async {
+  while true {
+    const e = await EngBuild
+    const md = placed(fitted(e.kind, e.col, e.row), ship.layout.plan)
+    const free = e.col >= 0 && bay_room(ship.modules, e.col, e.row) < 0
+
+    if ship.clamped && free && buildable(e.kind) {
+      const slot = vacant_slot()
+      const air = md.ports.any((p) -> { p.bus == Bus.Air }) ? 100 : 0
+
+      if slot >= 0 {
+        eng.mode[slot] = md.start_on ? Mode.Online : Mode.Off
+        eng.live[slot] = false
+        eng.fed[slot] = md.ports.map((p) -> { false })
+        eng.warm[slot] = false
+        eng.temp[slot] = round(md.start_temp)
+        eng.air[slot] = air
+        eng.heat[slot] = 0
+        eng.loop_heat[slot] = 0
+        ship.modules[slot] = md
+      } else {
+        eng.mode.push(md.start_on ? Mode.Online : Mode.Off)
+        eng.live.push(false)
+        eng.fed.push(md.ports.map((p) -> { false }))
+        eng.warm.push(false)
+        eng.temp.push(round(md.start_temp))
+        eng.air.push(air)
+        eng.heat.push(0)
+        eng.loop_heat.push(0)
+        ship.modules.push(md)
+      }
+
+      eng.refit += 1
+      notify("{md.name} INSTALLED")
+    }
+  }
+}
+
+async {
+  while true {
+    const e = await EngRemove
+    const m = e.room
+
+    if ship.clamped && m >= 0 && m < ship.modules.count() && ship.modules[m].mount == Bay {
+      const md = ship.modules[m]
+
+      if crew_in(m) > 0 {
+        notify("{md.name} HAS CREW ABOARD")
+      } else {
+        eng.focus_room = -1
+        eng.focus_side = Side.Auto
+        eng.focus_net = -1
+        eng.lift = -1
+        eng.draft = {}
+        eng.wires = without_room(eng.wires, m)
+        eng.mode[m] = Mode.Off
+        ship.modules[m] = vacated(md)
+        eng.live[m] = false
+        eng.fed[m] = []
+        eng.warm[m] = false
+        eng.air[m] = 0
+        eng.heat[m] = 0
+        eng.loop_heat[m] = 0
+        eng.fuel = min(eng.fuel, round(fuel_capacity()))
+        eng.refit += 1
+        notify("{md.name} REMOVED")
+      }
+    }
+  }
+}
+
+template Resize {
+  prop label: string = ""
+  prop cols: i32 = 0
+  prop rows: i32 = 0
+}
+
+export const RESIZE_W: f32 = 56
+export const RESIZE: Resize[] = [
+  {label: "+ ROW", rows: 1},
+  {label: "- ROW", rows: -1},
+  {label: "+ COL", cols: 1},
+  {label: "- COL", cols: -1}
+]
+
+template GrowButton : Button {
+  prop cols: i32 = 0
+  prop rows: i32 = 0
+
+  async {
+    while true {
+      await on.click(this)
+
+      if ready {
+        emit EngGrow(cols: cols, rows: rows)
+      }
+    }
+  }
+}
+
+template PaletteCard : Pressable {
+  prop kind: Room = Bridge
+
+  async {
+    while true {
+      await on.press(this)
+
+      if buildable(kind) {
+        const far: vec2 = {FAR, FAR}
+        eng.place_at = far
+        eng.place = kind
+        await on.release(this)
+        const cell = cell_at(eng.place_at, ship.layout.plan)
+        eng.place = -1
+
+        if cell.col >= 0 {
+          emit EngBuild(kind: kind, col: cell.col, row: cell.row)
+        }
+      }
+    }
+  }
+
+  async {
+    while true {
+      const e = await on.drag(this)
+
+      if eng.place == kind {
+        eng.place_at = deck_point(e.screen_x, e.screen_y)
+      }
+    }
+  }
+
+  const md = MODULES[kind]
+  const ready = buildable(kind)
+  const lifted = eng.place == kind
+  const ink = ready ? (hover || lifted ? PEARL : LILAC) : DUSK
+
+  art {
+    Path: {path: md.icon, width: 64, height: 64}
+  }
+
+  Rect: {CARD_W, CARD_H}
+  Rgb: lifted ? mix(NIGHT, MINT, 0.25) : (hover && ready ? FACE : NIGHT)
+  Border: {width: hover && ready ? 1.4 : 1, radius: 3,
+    color: with_alpha(ready ? (hover || lifted ? MINT : LILAC) : DUSK, ready ? 220 : 110)}
+  Transition: [Rgb: {duration: 0.15, timing_function: EaseOut},
+    Border: {duration: 0.15, timing_function: EaseOut}]
+
+  icon {
+    Position: {0, 7, 0.2}
+    Rect: {24, 24}
+    Image: {texture: art}
+    Rgb: ink
+    Transition: [Rgb: {duration: 0.15}]
+    PickThrough
+  }
+
+  name {
+    Label: {text: md.name, y: -19, size: 5.5, color: ink, align: Center}
+  }
+}
+
+fn build_points() -> vec2[] {
+  const hw = BUILD_W / 2
+  const hh = BUILD_H / 2
+  const pts: vec2[] = [{-hw, -hh}, {-hw, hh}, {hw - PANEL_CUT, hh}, {hw, hh - PANEL_CUT},
+    {hw, -hh}]
+  pts
+}
+
+template BuildPanel {
+  const hw = BUILD_W / 2
+  const top = BUILD_H / 2
+  const l = 15 - hw
+  const rr = hw - 19
+  const cols = ship.layout.plan.cols
+  const rows = ship.layout.plan.rows
+  const kinds = MODULES.map((k, md) -> { k }).filter((k) -> { MODULES[k].mount == Bay })
+  const span = CARD_COLS * (CARD_W + CARD_GAP) - CARD_GAP
+
+  body {
+    Path2D: fill_path(build_points())
+  }
+
+  edge {
+    Path2D: stroke_path(build_points())
+  }
+
+  Polygon2D: {path: body}
+  Rgb: BAY
+  Interactive
+
+  rim {
+    Position: {0, 0, 0.05}
+    Polygon2D: {path: edge, width: 1}
+    Rgb: LILAC
+    Opacity: {0.6}
+    PickThrough
+  }
+
+  title {
+    Label: {text: "SHIPYARD", x: l, y: top - 13, size: 9, color: PEARL}
+  }
+
+  berth {
+    Label: {text: ship.berth, x: rr, y: top - 13, size: 7.5, color: MINT, align: Right}
+  }
+
+  divider {
+    Seg: {x1: l - 6, y1: top - 24, x2: rr + 4, y2: top - 24, width: 1, color: DUSK, z: 0.1}
+  }
+
+  hull_label {
+    Label: {text: "HULL", x: l, y: top - 44, size: 7, color: LILAC}
+  }
+
+  hull_size {
+    Label: {text: "{cols} X {rows} BAYS", x: l + 34, y: top - 44, size: 9, color: PEARL}
+  }
+
+  for (k, step) in RESIZE {
+    "resize_{k}" {
+      Position: {rr - 28 - k * (RESIZE_W + 6) - (k >= 2 ? 10 : 0), top - 44, 0.3}
+      GrowButton: {label: step.label, w: RESIZE_W, h: 20, size: 7,
+        tint: step.cols + step.rows > 0 ? MINT : PEACH, ready: resizable(step.cols, step.rows),
+        cols: step.cols, rows: step.rows}
+    }
+  }
+
+  rule {
+    Seg: {x1: l - 6, y1: top - 62, x2: rr + 4, y2: top - 62, width: 1, color: DUSK, alpha: 0.45,
+      z: 0.1}
+  }
+
+  hint {
+    Label: {text: "DRAG A MODULE ONTO AN EMPTY BAY", x: l, y: top - 78, size: 7, color: LILAC}
+  }
+
+  for (i, k) in kinds {
+    "card_{k}" {
+      const c = i % CARD_COLS
+      const r: i32 = floor(i / CARD_COLS)
+      Position: {-span / 2 + CARD_W / 2 + c * (CARD_W + CARD_GAP),
+        top - 96 - CARD_H / 2 - r * (CARD_H + CARD_GAP), 0.3}
+      PaletteCard: {kind: k}
+    }
+  }
+}
+
+template PlaceGhost {
+  const md = MODULES[eng.place]
+  const at = eng.place_at
+  const plan = ship.layout.plan
+  const cell = cell_at(at, plan)
+  const valid = cell.col >= 0
+  const free = valid && bay_room(ship.modules, cell.col, cell.row) < 0
+  const tint = free ? MINT : CORAL
+  const word = valid ? (free ? "INSTALL HERE" : "BAY TAKEN") : "NO BAY"
+
+  if valid {
+    target {
+      Frame: {w: plan.cell_w + 12, h: plan.cell_h + 12, width: 1.5, color: tint, radius: 6,
+        x: plan.col_x[cell.col], y: plan.row_y[cell.row]}
+    }
+  }
+
+  plate {
+    Position: {at.x, at.y, 1.5}
+    Rect: {plan.cell_w, plan.cell_h}
+    Rgb: NIGHT
+    Border: {width: 1.5, radius: 4, color: with_alpha(tint, 255)}
+    PickThrough
+  }
+
+  name {
+    Label: {text: md.name, x: at.x, y: at.y + 7, size: 9, color: PEARL, align: Center, z: 3}
+  }
+
+  hint {
+    Label: {text: word, x: at.x, y: at.y - 9, size: 7, color: tint, align: Center, z: 3}
+  }
+}

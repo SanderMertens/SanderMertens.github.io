@@ -1,7 +1,7 @@
 (function () {
-  var VERSION = 'fb178964f72f';
+  var VERSION = 'b6cca0e2ee8c';
   var ENGINE = 'boxweb';
-  var WASM_SIZE = 11320731;
+  var WASM_SIZE = 12843544;
   var script = document.currentScript;
   var base = script.src.substring(0, script.src.lastIndexOf('/') + 1);
   var game = window.BOX_GAME;
@@ -97,7 +97,10 @@
       var features = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];
       return adapter.requestDevice({
         requiredFeatures: features,
-        requiredLimits: { maxTextureArrayLayers: adapter.limits.maxTextureArrayLayers }
+        requiredLimits: {
+          maxTextureArrayLayers: adapter.limits.maxTextureArrayLayers,
+          maxSampledTexturesPerShaderStage: adapter.limits.maxSampledTexturesPerShaderStage
+        }
       });
     });
 

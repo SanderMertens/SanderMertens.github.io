@@ -1,0 +1,964 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.text
+using box.picking
+using box.layout
+using box.transition
+using box.animation
+using box.curve
+using box.particle
+
+export const HOOP_T: f32[] = [0.25, 0.45, 0.65, 0.85]
+export const BRIDGE_WINDOWS: f32[] = [-60, -38, 48, 70]
+export const PORTHOLES: i32 = 4
+export const HULL_PLATE: Rgb[] = [{36, 17, 46}, {43, 21, 55}]
+export const DECK_FLOOR: Rgb = {30, 14, 39}
+export const CARGO_DOOR: Rgb = {40, 20, 51}
+export const PLUME_Z: f32 = 30
+export const DOCK_LIGHTS: i32 = 5
+export const CLAMP_X: f32 = 40
+export const CLAMP_GRIP: f32 = 30
+export const CLAMP_STOW: f32 = 60
+export const CLAMP_SPREAD: f32 = 0.6
+export const CLAMP_TRAVEL_T: f32 = 0.6
+export const CLAMP_SWING_T: f32 = 0.3
+export const CLAMP_OPEN_T: f32 = 0.25
+export const SHIELD_PAD: f32 = 26
+export const SHIELD_FALLOFF: f32[] = [3, 8, 14]
+export const SHIELD_TRAIL: i32 = 3
+export const SHIELD_SWEEP: f32 = 140
+
+fn hull_outline(mods: ModuleSpec[]) -> vec2[] {
+  const h = ship.layout.hull
+  with_bumps(h.outer, h.wall, wall_bumps(h.outer, h.wall, true, mods, ship.layout.plan.rows),
+    wall_bumps(h.outer, h.wall, false, mods, ship.layout.plan.rows))
+}
+
+fn bell_ys() -> f32[] {
+  const step = (ship.layout.plan.cell_h + ship.layout.plan.gap) / 2
+  mut ys: f32[] = []
+
+  for i in 0..2 * ship.layout.plan.rows - 1 {
+    ys.push(ship.layout.plan.row_y[0] - i * step)
+  }
+
+  ys
+}
+
+fn wall_module(c: i32, dir: f32) -> i32 {
+  mut found = -1
+
+  for (m, md) in ship.modules {
+    if md.mount == Bay && md.col == c && on_wall(md, dir > 0, ship.layout.plan.rows) {
+      found = m
+    }
+  }
+
+  found
+}
+
+fn wall_fitting(f: Fitting, dir: f32) -> i32 {
+  mut found = -1
+
+  for (m, md) in ship.modules {
+    if found < 0 && md.fitting == f && on_wall(md, dir > 0, ship.layout.plan.rows) {
+      found = m
+    }
+  }
+
+  found
+}
+
+fn world_drift() -> vec3 {
+  const k = pow(ship.layout.scale, 1 / 3.0)
+  const v = to_ship(ship.vel)
+  const d: vec3 = {-v.x * k, -v.y * k, 0}
+  d
+}
+
+fn engine_heat() -> f32 {
+  const m = room_of(Room.Engines)
+  m >= 0 ? eng.heat[m] / 40.0 : 0
+}
+
+fn glow_color(heat: f32) -> Rgb {
+  const hot = clamp01(heat * 1.15)
+  mix(mix(DEEP, CORAL, min(0.6, hot * 0.9)), PEACH, max(0, hot - 0.8))
+}
+
+template HazardStrip {
+  prop w: f32 = 60
+  prop h: f32 = 12
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop alpha: f32 = 0.55
+
+  Position: {x, y, 0.05}
+  Rect: {w, h}
+  Rgb: NIGHT
+  ClipChildren
+  PickThrough
+
+  for j in 0..floor((w + h) / 9) + 2 {
+    "stripe_{j}" {
+      Position: {0, 0, 0.01}
+      Line: {x1: -w / 2 - h + j * 9, y1: -h / 2 - 2, x2: -w / 2 + j * 9, y2: h / 2 + 2, width: 3.4}
+      Rgb: CORAL
+      Opacity: {alpha}
+      PickThrough
+    }
+  }
+}
+
+template RcsPod {
+  prop flip: f32 = 1
+  prop out: f32 = 1
+
+  const lit = running(Room.Thrusters)
+
+  PickThrough
+
+  body {
+    Rotation: {0, 0, flip * out * PI / 4}
+    Rect: {16, 7}
+    Rgb: DEEP
+    Border: {width: 1, color: with_alpha(LILAC, 220)}
+    PickThrough
+
+    for n in 0..2 {
+      "nozzle_{n}" {
+        Position: {-4 + n * 8, 6, 0.1}
+        Triangle: {5, 4}
+        Rgb: lit ? PEARL : DUSK
+        Transition: [Rgb: {duration: 0.6, timing_function: EaseInOut}]
+        PickThrough
+      }
+    }
+  }
+}
+
+export const NAV_BLINK: Key[] = [{0, 0.18}, {0.05, 1}, {0.2, 1}, {0.35, 0.18}, {1.8, 0.18}]
+export const STROBE_BLINK: Key[] = [
+  {0, 0}, {0.03, 1}, {0.08, 0}, {0.16, 0}, {0.19, 1}, {0.24, 0}, {1.2, 0}
+]
+
+template Blinker {
+  prop color: Rgb = PEARL
+  prop radius: f32 = 2.6
+  prop phase: f32 = 0
+  prop keys: Key[] = NAV_BLINK
+
+  clip {
+    Clip: {duration: keys[keys.count() - 1].time}
+
+    pulse {
+      Track: {component: Opacity, member: "value", curve: {keys: keys}}
+    }
+  }
+
+  Circle: {radius: radius}
+  Rgb: color
+  Animator: {clip: clip, time: phase, speed: 1, mode: Loop}
+  PickThrough
+}
+
+template Bell {
+  const heat = engine_heat()
+
+  shape_fill {
+    Path2D: bell_path(0, true)
+  }
+
+  shape_glow {
+    Path2D: bell_path(4, true)
+  }
+
+  shape_rim {
+    Path2D: bell_path(0, false)
+  }
+
+  Polygon2D: {path: shape_fill}
+  Rgb: NIGHT
+  PickThrough
+
+  glow {
+    Position: {0, 0, 0.02}
+    Polygon2D: {path: shape_glow}
+    Rgb: glow_color(heat)
+    Transition: [Rgb: {duration: 1.4, timing_function: EaseInOut}]
+    PickThrough
+  }
+
+  for (h, t) in HOOP_T {
+    const p = bell_point(t)
+
+    "hoop_{h}" {
+      Seg: {x1: p.x, y1: p.y - 1, x2: p.x, y2: 1 - p.y, width: h == HOOP_T.count() - 1 ? 2 : 1.2,
+        color: DUSK, z: 0.05}
+    }
+  }
+
+  rim {
+    Position: {0, 0, 0.08}
+    Polygon2D: {path: shape_rim, width: 1.3}
+    Rgb: LILAC
+    PickThrough
+  }
+
+  lip {
+    Position: {-BELL_L, 0, 0.09}
+    Rect: {2.5, BELL_EXIT * 2}
+    Rgb: LILAC
+    PickThrough
+  }
+
+  gimbal {
+    Position: {-2, 0, 0.1}
+    Circle: {radius: 7}
+    Rgb: NIGHT
+    Border: {width: 1.2, color: with_alpha(LILAC, 255)}
+    PickThrough
+  }
+}
+
+template Chamber {
+  const heat = engine_heat()
+
+  Rect: {36, 24}
+  Rgb: NIGHT
+  Border: {width: 1, radius: 6, color: with_alpha(LILAC, 220)}
+  PickThrough
+
+  core {
+    Position: {0, 0, 0.05}
+    Rect: {26, 12}
+    Border: {width: 0, radius: 4}
+    Rgb: mix(DEEP, PEACH, min(1, heat * 1.3))
+    Transition: [Rgb: {duration: 1.4, timing_function: EaseInOut}]
+    PickThrough
+  }
+
+  for b in 0..3 {
+    "band_{b}" {
+      Seg: {x1: -9 + b * 9, y1: -12, x2: -9 + b * 9, y2: 12, width: 1, color: DUSK, z: 0.1}
+    }
+  }
+}
+
+template Vent {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+  const dir = facing(room)
+  const wall = ship.layout.hull.wall
+  const edge = md.fitting == Armour || md.fitting == CargoDoors ? wall + 8 : wall
+
+  const flow = 0.3 + 0.7 * eng.air[room] / 100
+
+  Position: {md.x, dir * edge, 4}
+  Rotation: {0, 0, dir > 0 ? 0 : PI}
+
+  plume {
+    Position: {0, 2, PLUME_Z}
+    Emitter: {max: 500, rate: 30 + 120 * flow, shape: EmitterBox, extents: {14, 1, 0},
+      direction: {0, 1, 0}, spread: 30, speed: {40 + 60 * flow, 80 + 110 * flow},
+      lifetime: {0.9, 1.5}, size: {3, 6}, opacity: {0.45, 0.8}, color: {205, 222, 255},
+      color_variance: {40, 25, 0}, seed: 70 + room, linger: true, inherit_velocity: 1}
+    Forces: {gravity: {0, 0, 0}, drag: 1.4, turbulence: 60, turbulence_scale: 0.04,
+      drift: world_drift()}
+    Curves: {size: {keys: [{0, 0.6}, {1, 3.2}]},
+      opacity: {keys: [{0, 0}, {0.06, 1}, {0.5, 0.5}, {1, 0}]},
+      color: {keys: [{0, {255, 255, 255}}, {1, {150, 176, 255}}]}}
+    Appearance: {overlay: true}
+  }
+
+  gash {
+    Position: {0, 0, 0.1}
+    Rect: {34, 4}
+    Rgb: NIGHT
+    Border: {width: 1.5, color: with_alpha(CORAL, 255)}
+    PickThrough
+  }
+}
+
+template Exhaust {
+  prop index: i32 = 0
+
+  Emitter: {max: 1200, rate: 320 * helm.burn, shape: EmitterBox,
+    extents: {2, BELL_EXIT * 0.55, 0}, direction: {-1, 0, 0}, spread: 5, speed: {150, 210},
+    lifetime: {0.3, 0.55}, size: {10, 18}, opacity: {0.5, 0.8}, color: {255, 200, 150},
+    seed: 90 + index, linger: true, inherit_velocity: 1}
+  Forces: {gravity: {0, 0, 0}, drift: world_drift()}
+  Curves: {size: {keys: [{0, 0.6}, {1, 1.8}]}, opacity: {keys: [{0, 0}, {0.1, 1}, {1, 0}]},
+    color: {keys: [{0, {255, 240, 220}}, {0.3, {255, 170, 110}}, {0.7, {255, 110, 90}},
+      {1, {120, 50, 70}}]}}
+  Appearance: {blend: Additive, overlay: true}
+}
+
+template RcsJet {
+  prop dir: vec3 = {0, 1, 0}
+  prop power: f32 = 0
+  prop seed: i32 = 0
+
+  Emitter: {max: 200, rate: 160 * power, direction: dir, spread: 12, speed: {70, 110},
+    lifetime: {0.2, 0.4}, size: {3, 6}, opacity: {0.6, 0.9}, color: {230, 236, 255},
+    seed: seed, linger: true, inherit_velocity: 1}
+  Forces: {gravity: {0, 0, 0}, drag: 2, drift: world_drift()}
+  Curves: {size: {keys: [{0, 0.5}, {1, 2.5}]}, opacity: {keys: [{0, 1}, {1, 0}]}}
+  Appearance: {overlay: true}
+}
+
+template RadiatorFins {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+  const dir = facing(room)
+  const wall = ship.layout.hull.wall
+  const glow = clamp01((eng.temp[room] - SPACE_T) / 300)
+  const tint = mix(DUSK, CORAL, glow)
+  const alpha = eng.live[room] ? 0.95 : 0.3
+
+  frame {
+    Frame: {w: md.w - 8, h: SPONSON_H - 10, color: LILAC, alpha: 200, radius: 1, x: md.x,
+      y: dir * (wall + SPONSON_H / 2), z: 0}
+  }
+
+  for j in 0..floor((md.w - 12) / 6) {
+    "fin_{j}" {
+      const x = md.x - md.w / 2 + 9 + j * 6
+      Seg: {x1: x, y1: dir * (wall + 8), x2: x, y2: dir * (wall + SPONSON_H - 8), width: 1.4,
+        color: tint, alpha: alpha, z: 0.01}
+    }
+  }
+}
+
+template HullPlating {
+  prop dir: f32 = 1
+
+  const last = ship.layout.plan.cols - 1
+  const bow = wall_module(last, dir)
+
+  for (p, plate) in ship.layout.hull.plates {
+    "plate_{p}" {
+      Position: {(plate.x0 + plate.x1) / 2, dir * plate.y, 0}
+      Rect: {plate.x1 - plate.x0, 16}
+      Rgb: HULL_PLATE[plate.inside ? 1 : 0]
+      PickThrough
+    }
+  }
+
+  for (k, seam) in ship.layout.hull.seams {
+    "seam_{k}" {
+      Seg: {x1: seam.x, y1: dir * (seam.y - ARMOUR / 2), x2: seam.x, y2: dir * (seam.y + ARMOUR /
+        2), width: 1, color: DEEP, z: 0.03}
+    }
+
+    for (r, rx) in [-4, 4] {
+      "rivet_{k}_{r}" {
+        Position: {seam.x + rx, dir * seam.y, 0.04}
+        Circle: {radius: 0.9}
+        Rgb: DUSK
+        PickThrough
+      }
+    }
+  }
+
+  for (w, wx) in BRIDGE_WINDOWS {
+    "bridge_window_{w}" {
+      Position: {ship.layout.plan.col_x[last] + wx, dir * ship.layout.hull.bands[last], 0.1}
+      Rect: {14, 3.4}
+      Rgb: bow >= 0 && eng.live[bow] ? PEACH : DEEP
+      Transition: [Rgb: {duration: 0.9, delay: w * 0.08, timing_function: EaseInOut}]
+      Border: {width: 0.8, color: with_alpha(LILAC, 200)}
+      PickThrough
+    }
+  }
+}
+
+template HullFixtures {
+  prop dir: f32 = 1
+
+  const facet = ship.layout.hull.bow_facet
+  const wing = wall_fitting(Sponson, dir)
+
+  rcs_stern {
+    Position: {ship.layout.hull.rcs_stern.x, dir * ship.layout.hull.rcs_stern.y, 0}
+    RcsPod: {flip: dir, out: -1}
+  }
+
+  rcs_bow {
+    Position: {ship.layout.hull.rcs_bow.x, dir * ship.layout.hull.rcs_bow.y, 0}
+    RcsPod: {flip: dir, out: 1}
+  }
+
+  const lift = max(0, -dir * helm.fire.y)
+  const yaw_stern = max(0, dir * helm.turn)
+  const yaw_bow = max(0, -dir * helm.turn)
+  const seed = dir > 0 ? 0 : 4
+
+  stern_jet_x {
+    Position: {ship.layout.hull.rcs_stern.x - 8, dir * ship.layout.hull.rcs_stern.y, PLUME_Z}
+    RcsJet: {dir: {-1, 0, 0}, power: max(0, helm.fire.x), seed: 110 + seed}
+  }
+
+  stern_jet_y {
+    Position: {ship.layout.hull.rcs_stern.x, dir * (ship.layout.hull.rcs_stern.y + 6), PLUME_Z}
+    RcsJet: {dir: {0, dir, 0}, power: min(1, lift + yaw_stern), seed: 111 + seed}
+  }
+
+  bow_jet_x {
+    Position: {ship.layout.hull.rcs_bow.x + 8, dir * ship.layout.hull.rcs_bow.y, PLUME_Z}
+    RcsJet: {dir: {1, 0, 0}, power: max(0, -helm.fire.x), seed: 112 + seed}
+  }
+
+  bow_jet_y {
+    Position: {ship.layout.hull.rcs_bow.x, dir * (ship.layout.hull.rcs_bow.y + 6), PLUME_Z}
+    RcsJet: {dir: {0, dir, 0}, power: min(1, lift + yaw_bow), seed: 113 + seed}
+  }
+
+  nav_bow {
+    Position: {(facet[0].x + facet[1].x) / 2 + 12, dir * ((facet[0].y + facet[1].y) / 2 + 12), 0}
+    Blinker: {color: dir > 0 ? CORAL : MINT}
+  }
+
+  if wing >= 0 {
+    nav_wing {
+      Position: {ship.modules[wing].x + ship.modules[wing].w / 2,
+        dir * (ship.layout.hull.wall + SPONSON_H), 0}
+      Blinker: {color: dir > 0 ? CORAL : MINT, phase: 0.9}
+    }
+  }
+}
+
+template Airlock {
+  prop boarding: bool = false
+
+  door {
+    Rect: {34, 13}
+    Rgb: boarding ? mix(NIGHT, MINT, 0.4) : NIGHT
+    Emissive: {strength: boarding ? 0.5 : 0, color: MINT}
+    Border: {width: 1.2, radius: 3, color: with_alpha(boarding ? MINT : LILAC, 255)}
+    Transition: [Rgb: {duration: 0.6, delay: boarding ? 0.9 : 0},
+      Emissive: {duration: 0.6, delay: boarding ? 0.9 : 0},
+      Border: {duration: 0.4, delay: boarding ? 0.9 : 0}]
+    ClipChildren
+    PickThrough
+
+    for (d, sx) in [-1, 1] {
+      "hatch_{d}" {
+        Transition: [Position: {duration: 0.5, delay: boarding ? 0.9 : 0,
+          timing_function: EaseInOut}]
+        Position: {sx * (boarding ? 22 : 8), 0, 0.05}
+        Rect: {15, 10}
+        Rgb: FACE
+        Border: {width: 1, radius: 1, color: with_alpha(LILAC, 220)}
+        PickThrough
+
+        for r in 0..2 {
+          "rib_{r}" {
+            Seg: {x1: -sx * (2 + r * 4), y1: -3, x2: -sx * (2 + r * 4), y2: 3, width: 1,
+              color: DUSK, z: 0.05}
+          }
+        }
+      }
+    }
+  }
+
+  for (k, sx) in [-1, 1] {
+    "lamp_{k}" {
+      Position: {sx * 21, 0, 0.01}
+      Circle: {radius: 1.8}
+      Rgb: boarding ? MINT : DUSK
+      Emissive: {strength: boarding ? 1.5 : 0, color: MINT}
+      Transition: [Rgb: {duration: 0.3, delay: boarding ? 1.2 : 0},
+        Emissive: {duration: 0.3, delay: boarding ? 1.2 : 0}]
+      PickThrough
+    }
+  }
+}
+
+template HullFitting {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+  const dir = facing(room)
+  const lit = eng.live[room]
+  const band = dir * ship.layout.hull.bands[md.col]
+  const inner = dir * (ship.layout.hull.wall - 4)
+
+  if md.fitting == Armour {
+    armour {
+      Position: {md.x, inner, 0}
+      Rect: {md.w - 28, 15}
+      Rgb: NIGHT
+      Border: {width: 1, color: with_alpha(LILAC, 200)}
+      PickThrough
+
+      hazard {
+        HazardStrip: {w: md.w - 34, h: 9, alpha: lit ? 0.75 : 0.35}
+      }
+
+      tag {
+        Position: {0, 0, 0.1}
+        Rect: {76, 10}
+        Rgb: NIGHT
+        PickThrough
+
+        word {
+          Label: {text: "{md.name} ARMOUR", size: 6.5, color: PEACH, align: Center, z: 0.1}
+        }
+      }
+    }
+  } else if md.fitting == CargoDoors {
+    const linked = ship.cargo_link && md.kind == Room.Cargo
+
+    cargo_doors {
+      Position: {md.x, inner, 0}
+
+      bay {
+        Position: {0, 0, -0.01}
+        Rect: {118, 11}
+        Rgb: linked ? mix(NIGHT, PEACH, 0.45) : NIGHT
+        Emissive: {strength: linked ? 0.6 : 0, color: PEACH}
+        Transition: [Rgb: {duration: 0.6, delay: linked ? 0.5 : 0},
+          Emissive: {duration: 0.6, delay: linked ? 0.5 : 0}]
+        PickThrough
+      }
+
+      for (d, sx) in [-1, 1] {
+        "leaf_{d}" {
+          Transition: [Position: {duration: 0.7, delay: linked ? 0.3 : 0,
+            timing_function: EaseInOut}]
+          Position: {sx * (linked ? 45 : 31), 0, 0}
+          Rect: {58, 13}
+          Rgb: CARGO_DOOR
+          Border: {width: 1, color: with_alpha(LILAC, 220)}
+          PickThrough
+
+          for b in 0..5 {
+            "rib_{b}" {
+              Seg: {x1: -22 + b * 11, y1: -4, x2: -22 + b * 11, y2: 4, width: 1, color: DUSK,
+                z: 0.1}
+            }
+          }
+        }
+      }
+    }
+  } else if md.fitting == Intakes {
+    intakes {
+      Position: {md.x, band, 0.01}
+
+      for g in 0..26 {
+        "slat_{g}" {
+          Seg: {x1: -64 + g * 5, y1: -4, x2: -64 + g * 5, y2: 4, width: 1.4,
+            color: lit ? BUSES[Bus.Air].tint : DUSK, alpha: lit ? 0.6 : 0.5, z: 0.1}
+        }
+      }
+    }
+  } else if md.fitting == Portholes {
+    const boarding = ship.pax && room == pax_room()
+
+    airlock {
+      Position: {md.x, band, 0.04}
+      Airlock: {boarding: boarding}
+    }
+
+    for w in 0..PORTHOLES {
+      const slot = w < PORTHOLES / 2 ? w : w + 1
+
+      "porthole_{w}" {
+        Position: {md.x - md.w / 2 + md.w * (slot + 0.5) / (PORTHOLES + 1), band, 0.03}
+        Circle: {radius: 3.2}
+        Rgb: lit ? PEACH : DEEP
+        Transition: [Rgb: {duration: 0.9, delay: w * 0.1, timing_function: EaseInOut}]
+        Border: {width: 1, color: with_alpha(LILAC, 220)}
+        PickThrough
+      }
+    }
+  } else if md.fitting == Registry {
+    registry {
+      Label: {text: "CANTOR  NCV-07", x: md.x, y: band, size: 6.5, color: LILAC, align: Center,
+        z: 0.03}
+    }
+  } else if md.fitting == DockPort {
+    const locked = ship.clamped && ship.berth != "" && md.kind == Room.Bridge
+    const settle = locked ? CLAMP_TRAVEL_T + CLAMP_SWING_T : 0
+
+    dock_port {
+      Position: {md.x, band, 0.05}
+      Rect: {58, 12}
+      Rgb: NIGHT
+      Border: {width: 1.2, color: with_alpha(LILAC, 255)}
+      PickThrough
+
+      for d in 0..DOCK_LIGHTS {
+        "light_{d}" {
+          Position: {-20 + d * 40 / (DOCK_LIGHTS - 1), 0, 0.1}
+          Rect: {5, 4}
+          Rgb: locked ? CORAL : DEEP
+          Emissive: {strength: locked ? 1.2 : 0, color: CORAL}
+          Transition: [Rgb: {duration: 0.2, delay: settle + d * 0.08},
+            Emissive: {duration: 0.2, delay: settle + d * 0.08}]
+          PickThrough
+        }
+      }
+    }
+
+    for (k, sx) in [-1, 1] {
+      "socket_{k}" {
+        Position: {md.x + sx * CLAMP_X, band, 0.06}
+        Rect: {12, 10}
+        Rgb: locked ? mix(NIGHT, CORAL, 0.5) : NIGHT
+        Border: {width: 1.2, radius: 1, color: with_alpha(locked ? CORAL : DUSK, 255)}
+        Transition: [Rgb: {duration: 0.3, delay: settle}, Border: {duration: 0.3, delay: settle}]
+        PickThrough
+
+        notch {
+          Position: {-sx * 2, 0, 0.05}
+          Rect: {4, 4}
+          Rgb: locked ? CORAL : DEEP
+          Transition: [Rgb: {duration: 0.3, delay: settle}]
+          PickThrough
+        }
+      }
+    }
+  }
+}
+
+template HullFittings {
+  for (m, md) in ship.modules {
+    if md.mount == Bay && md.fitting != Bare {
+      "fitting_{m}" {
+        HullFitting: {room: m}
+      }
+    }
+  }
+
+  const pax = pax_room()
+
+  if pax >= 0 && ship.modules[pax].kind != Room.Quarters {
+    const lock = ship.modules[pax]
+    const dir = -facing(pax)
+
+    pax_lock {
+      Position: {lock.x, dir * ship.layout.hull.bands[lock.col], 0.04}
+      Airlock: {boarding: ship.pax}
+    }
+  }
+}
+
+template EmptyBay {
+  prop w: f32 = 150
+  prop h: f32 = 104
+  prop shown: bool = true
+
+  Opacity: {shown ? 1 : 0}
+  Transition: [Opacity: {duration: 0.3, timing_function: EaseInOut}]
+
+  frame {
+    Frame: {w: w, h: h, width: 1, color: DUSK, alpha: 110, radius: 3}
+  }
+
+  word {
+    Label: {text: "EMPTY BAY", size: 7, color: DUSK, align: Center, z: 0.1}
+  }
+}
+
+template BuildGhost {
+  const md = ship.modules[eng.lift]
+  const at = eng.lift_at
+  const plan = ship.layout.plan
+  const cell = cell_at(at, plan)
+  const valid = cell.col >= 0
+  const other = valid ? bay_room(ship.modules, cell.col, cell.row) : -1
+  const swap = other >= 0 && other != eng.lift
+  const tint = valid ? (swap ? PEACH : MINT) : CORAL
+  const word = valid ? (swap ? "SWAP WITH {ship.modules[other].name}" : "MOVE HERE") : "NO BAY"
+
+  if valid {
+    target {
+      Frame: {w: plan.cell_w + 12, h: plan.cell_h + 12, width: 1.5, color: tint, radius: 6,
+        x: plan.col_x[cell.col], y: plan.row_y[cell.row]}
+    }
+  }
+
+  plate {
+    Position: {at.x, at.y, 1.5}
+    Rect: {md.w, md.h}
+    Rgb: NIGHT
+    Border: {width: 1.5, radius: 4, color: with_alpha(tint, 255)}
+    PickThrough
+  }
+
+  name {
+    Label: {text: md.name, x: at.x, y: at.y + 7, size: 9, color: PEARL, align: Center, z: 3}
+  }
+
+  hint {
+    Label: {text: word, x: at.x, y: at.y - 9, size: 7, color: tint, align: Center, z: 3}
+  }
+}
+
+template BuildLayer {
+  if eng.lift >= 0 {
+    lifted {
+      BuildGhost
+    }
+  }
+}
+
+fn ship_silhouette(outline: vec2[]) -> vec2[] {
+  const tail = ship.layout.hull.stern - 6 - BELL_L
+  const tip = ship.layout.hull.nose + PROW_D + 18
+  mut pts: vec2[] = outline + ship.layout.hull.prow + [{tip, 16}, {tip, -16}]
+
+  for by in bell_ys() {
+    pts.push({tail, by + BELL_EXIT})
+    pts.push({tail, by - BELL_EXIT})
+  }
+
+  convex_hull(pts)
+}
+
+template ShieldGlint {
+  prop rim: vec2[] = []
+  prop index: i32 = 0
+
+  const length = loop_length(rim)
+  const lag = index % SHIELD_TRAIL
+  const lane = floor(index / SHIELD_TRAIL)
+  const start = loop_point(rim, 0)
+
+  Position: {start.x, start.y, 0.1}
+  Circle: {radius: 2.4 - lag * 0.5}
+  Rgb: PEARL
+  Emissive: {strength: 2.2, color: MINT}
+  Opacity: {1 - lag * 0.3}
+  PickThrough
+
+  async {
+    mut t = 0.0
+
+    while true {
+      await next_frame()
+      t += frame_dt()
+      const travel = lane % 2 == 0 ? t * SHIELD_SWEEP : length - t * SHIELD_SWEEP
+      const s = (travel + lane * length / 2 - lag * 7 + 4 * length) % length
+      const p = loop_point(rim, s)
+      this[Position] = {p.x, p.y, 0.1}
+    }
+  }
+}
+
+template ShieldBubble {
+  prop outline: vec2[] = []
+
+  const core = ship_silhouette(outline)
+  const rim = rounded_offset(core, SHIELD_PAD)
+  const charge = eng.shield / 100.0
+
+  field_path {
+    Path2D: fill_path(rim)
+  }
+
+  Opacity: {charge}
+  Transition: [Opacity: {duration: 0.4, timing_function: EaseOut}]
+  PickThrough
+
+  field {
+    Position: {0, 0, 0.45}
+    Polygon2D: {path: field_path}
+    Rgb: MINT
+    Opacity: {0.035}
+    PickThrough
+  }
+
+  for (k, inset) in SHIELD_FALLOFF {
+    "falloff_{k}" {
+      const band = rounded_offset(core, SHIELD_PAD - inset)
+
+      shape {
+        Path2D: stroke_path(band)
+      }
+
+      Position: {0, 0, 0.46}
+      Polygon2D: {path: shape, width: 2}
+      Rgb: MINT
+      Opacity: {0.12 / (k + 1)}
+      PickThrough
+    }
+  }
+
+  rim_path {
+    Path2D: stroke_path(rim)
+  }
+
+  edge {
+    Position: {0, 0, 0.59}
+    Polygon2D: {path: rim_path, width: 1.4}
+    Rgb: MINT
+    Emissive: {strength: 0.9, color: MINT}
+    PickThrough
+  }
+
+  if charge > 0 {
+    for g in 0..2 * SHIELD_TRAIL {
+      "glint_{g}" {
+        ShieldGlint: {rim: rim, index: g}
+      }
+    }
+  }
+}
+
+template Hull {
+  const antenna_x = ship.layout.hull.nose + PROW_D
+  const outline = hull_outline(ship.modules)
+
+  outline_fill {
+    Path2D: fill_path(outline)
+  }
+
+  outline_stroke {
+    Path2D: stroke_path(outline)
+  }
+
+  deck_fill {
+    Path2D: fill_path(ship.layout.hull.deck)
+  }
+
+  deck_stroke {
+    Path2D: stroke_path(ship.layout.hull.deck)
+  }
+
+  prow_fill {
+    Path2D: fill_path(ship.layout.hull.prow)
+  }
+
+  shell {
+    Position: {0, 0, 0.5}
+    Polygon2D: {path: outline_fill}
+    Rgb: FACE
+  }
+
+  floor {
+    Position: {0, 0, 0.51}
+    Polygon2D: {path: deck_fill}
+    Rgb: DECK_FLOOR
+  }
+
+  for (s, dir) in [1, -1] {
+    "plating_{s}" {
+      Position: {0, 0, 0.52}
+      HullPlating: {dir: dir}
+    }
+
+    "fixtures_{s}" {
+      Position: {0, 0, 0.7}
+      HullFixtures: {dir: dir}
+    }
+  }
+
+  fittings {
+    Position: {0, 0, 0.57}
+    HullFittings
+  }
+
+  prow {
+    Position: {0, 0, 0.53}
+    Polygon2D: {path: prow_fill}
+    Rgb: DEEP
+    Border: {width: 1.2, color: with_alpha(LILAC, 255)}
+  }
+
+  for (a, ay) in [-16, 0, 16] {
+    const reach = 18 - abs(ay) / 2
+
+    "antenna_{a}" {
+      Seg: {x1: antenna_x, y1: ay, x2: antenna_x + reach, y2: ay, width: 1.2, color: LILAC,
+        z: 0.6}
+    }
+
+    "antenna_tip_{a}" {
+      Position: {antenna_x + reach, ay, 0.6}
+      Circle: {radius: 1.8}
+      Rgb: LILAC
+      PickThrough
+    }
+  }
+
+  beacon {
+    Position: {antenna_x + 18, 0, 0.62}
+    Blinker: {color: PEARL, radius: 2.4, keys: STROBE_BLINK}
+  }
+
+  hull_line {
+    Position: {0, 0, 0.6}
+    Polygon2D: {path: outline_stroke, width: 1.6}
+    Rgb: LILAC
+  }
+
+  shield {
+    Position: {0, 0, 0}
+    ShieldBubble: {outline: outline}
+  }
+
+  bulkhead {
+    Position: {0, 0, 0.6}
+    Polygon2D: {path: deck_stroke, width: 1}
+    Rgb: DUSK
+  }
+
+  for (i, by) in bell_ys() {
+    "chamber_{i}" {
+      Position: {ship.layout.hull.stern + 22, by, 0.62}
+      Chamber
+    }
+
+    "pump_{i}" {
+      Position: {ship.layout.hull.stern + 46, by + 16, 0.63}
+      Circle: {radius: 5}
+      Rgb: NIGHT
+      Border: {width: 1, color: with_alpha(LILAC, 200)}
+      PickThrough
+    }
+
+    "mount_{i}" {
+      Position: {ship.layout.hull.stern - 2, by, 0.6}
+      Rect: {7, 34}
+      Rgb: DEEP
+      Border: {width: 1, color: with_alpha(LILAC, 220)}
+      PickThrough
+    }
+
+    "bell_{i}" {
+      Position: {ship.layout.hull.stern - 6, by, 0.42}
+      Bell
+    }
+
+    "exhaust_{i}" {
+      Position: {ship.layout.hull.stern - 6 - BELL_L, by, PLUME_Z}
+      Exhaust: {index: i}
+    }
+  }
+
+  for (m, md) in ship.modules {
+    if eng.mode[m] == Venting {
+      "vent_{m}" {
+        Vent: {room: m}
+      }
+    }
+  }
+
+  for (m, md) in ship.modules {
+    if md.fitting == Sponson {
+      "fins_{m}" {
+        Position: {0, 0, 0.6}
+        RadiatorFins: {room: m}
+      }
+    }
+  }
+}

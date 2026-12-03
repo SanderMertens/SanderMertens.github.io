@@ -1,0 +1,275 @@
+using flecs.script
+using flecs.script.math
+using box.types
+
+export const FOOD_START: i32 = 70
+
+template Draft {
+  prop active: bool = false
+  prop from: i32 = 0
+  prop pin: i32 = 0
+  prop side: Side = Auto
+  prop bus: Bus = Power
+  prop to: i32 = -1
+  prop to_pin: i32 = -1
+  prop to_side: Side = Auto
+}
+
+const START_WIRES: Wire[] = []
+
+fn fuel_capacity() -> f32 {
+  ship.modules.map((md) -> { md.fuel_cap }).sum()
+}
+
+eng {
+  export mut wires: Wire[] = START_WIRES
+  export mut next_wire: i32 = START_WIRES.count() + 1
+  export mut layer: Layer = Engineering
+  export mut mode: Mode[] = ship.modules.map((m) -> { m.start_on ? Mode.Online : Mode.Off })
+  export mut live: bool[] = ship.modules.map((m) -> { m.start_on })
+  export mut fed: bool[][] = ship.modules.map((m) -> { m.ports.map((p) -> { false }) })
+  export mut warm: bool[] = ship.modules.map((m) -> { false })
+  export mut warm_wires: i32[] = []
+  export mut temp: i32[] = ship.modules.map((m) -> { round(m.start_temp) })
+  export mut air: i32[] = ship.modules.map((m, md) -> { has_port(m, Air) ? 100 : 0 })
+  export mut flow: map(i32, i32) = []
+  export mut load: i32 = 0
+  export mut demand: i32 = 0
+  export mut supply: i32 = 100
+  export mut heat: i32[] = ship.modules.map((m) -> { 0 })
+  export mut loop_heat: i32[] = ship.modules.map((m) -> { 0 })
+  export mut food: i32 = FOOD_START
+  export mut fuel: i32 = round(fuel_capacity())
+  export mut shield: i32 = 0
+  export mut draft: Draft = {}
+  export mut draft_at: vec2 = {0, 0}
+  export mut notice: string = ""
+  export mut notice_id: i32 = 0
+  export mut focus_net: i32 = -1
+  export mut focus_room: i32 = -1
+  export mut focus_side: Side = Auto
+  export mut lift: i32 = -1
+  export mut lift_at: vec2 = {0, 0}
+  export mut place: i32 = -1
+  export mut place_at: vec2 = {0, 0}
+  export mut refit: i32 = 0
+  export mut crew: Crew[] = []
+  export mut over: string = ""
+}
+
+event EngSwitch(room: i32)
+event EngVent(room: i32)
+event EngCut(wire: i32)
+event EngUnplug(room: i32, pin: i32, side: Side)
+event EngConnect
+event EngMove(room: i32, col: i32, row: i32)
+event EngPax
+event EngCargo
+event EngBoard
+event EngBuild(kind: Room, col: i32, row: i32)
+event EngRemove(room: i32)
+event EngGrow(cols: i32, rows: i32)
+
+fn notify(text: string) {
+  eng.notice = text
+  eng.notice_id += 1
+}
+
+fn running(k: Room) -> bool {
+  const m = room_of(k)
+  m >= 0 && eng.live[m]
+}
+
+fn fueled(m: i32) -> bool {
+  const pin = find_pin(m, Fuel)
+  pin < 0 || eng.fed[m][pin]
+}
+
+fn drive_ready(k: Room) -> bool {
+  const m = room_of(k)
+  m >= 0 && eng.live[m] && fueled(m)
+}
+
+fn module_draw(m: i32) -> f32 {
+  const md = ship.modules[m]
+  const on = eng.live[m]
+
+  match md.kind {
+    Shields: on ? (eng.shield < 100 ? 30 : 16) : 0
+    Engines: on ? md.draw * (ENGINE_IDLE + BURN_DRAW * helm.burn) : 0
+    _: on ? md.draw : 0
+  }
+}
+
+fn pin_name(m: i32, pin: i32) -> string {
+  BUSES[ship.modules[m].ports[pin].bus].name
+}
+
+async {
+  while true {
+    const e = await EngSwitch
+    const md = ship.modules[e.room]
+    const mode = eng.mode[e.room]
+
+    if mode == Online {
+      eng.mode[e.room] = Off
+      notify("{md.name} SHUT DOWN")
+    } else if mode == Off && eng.temp[e.room] > md.trip * 0.6 {
+      notify("{md.name} TOO HOT  {md.trip * 0.6:.0} C")
+    } else if mode != Venting {
+      eng.mode[e.room] = Online
+      notify("{md.name} POWERED ON")
+    }
+  }
+}
+
+async {
+  while true {
+    const e = await EngVent
+    const md = ship.modules[e.room]
+
+    if eng.mode[e.room] == Venting {
+      eng.mode[e.room] = Off
+      notify("{md.name} SEALED")
+    } else if md.mount == Bay {
+      eng.mode[e.room] = Venting
+      notify("{md.name} VENTING TO SPACE")
+    }
+  }
+}
+
+async {
+  while true {
+    const e = await EngCut
+    const i = wire_index(eng.wires, e.wire)
+
+    if i >= 0 {
+      const w = eng.wires[i]
+      eng.wires = without_wire(eng.wires, e.wire)
+      notify("{BUSES[w.bus].name} CUT  {ship.modules[w.a].name} TO {ship.modules[w.b].name}")
+    }
+  }
+}
+
+async {
+  while true {
+    const e = await EngUnplug
+
+    if port_wires(eng.wires, e.room, e.pin, e.side) > 0 {
+      eng.wires = without_port(eng.wires, e.room, e.pin, e.side)
+      notify("{pin_name(e.room, e.pin)} DISCONNECTED  {ship.modules[e.room].name}")
+    }
+  }
+}
+
+async {
+  while true {
+    await EngConnect
+    const d = eng.draft
+    const over = module_at(eng.draft_at, eng.layer)
+    eng.draft = {}
+
+    if d.to < 0 && over != d.from && port_wires(eng.wires, d.from, d.pin, d.side) > 0 {
+      eng.wires = without_port(eng.wires, d.from, d.pin, d.side)
+      notify("{pin_name(d.from, d.pin)} DISCONNECTED  {ship.modules[d.from].name}")
+    } else if d.to >= 0 && wire_between(eng.wires, d.from, d.pin, d.to, d.to_pin) >= 0 {
+      const pair = "{ship.modules[d.from].name} AND {ship.modules[d.to].name}"
+      notify("{pair} ALREADY SHARE {BUSES[d.bus].name}")
+    } else if d.to >= 0 {
+      eng.wires = with_wire(eng.wires, {id: eng.next_wire, a: d.from, pin_a: d.pin,
+        side_a: d.side, b: d.to, pin_b: d.to_pin, side_b: d.to_side, bus: d.bus})
+      eng.next_wire += 1
+      const ends = "{ship.modules[d.from].name} TO {ship.modules[d.to].name}"
+      notify("{BUSES[d.bus].name} LAID  {ends}")
+    }
+  }
+}
+
+fn moved_to(md: ModuleSpec, c: i32, r: i32) -> ModuleSpec {
+  mut out: ModuleSpec = md
+  out.col = c
+  out.row = r
+  placed(out, ship.layout.plan)
+}
+
+async {
+  while true {
+    const e = await EngMove
+    const md = ship.modules[e.room]
+    const other = bay_room(ship.modules, e.col, e.row)
+
+    if e.col >= 0 && other != e.room {
+      mut mods: ModuleSpec[] = ship.modules
+
+      if other >= 0 {
+        mods[other] = moved_to(mods[other], md.col, md.row)
+      }
+
+      mods[e.room] = moved_to(md, e.col, e.row)
+      ship.modules = mods
+      notify(other >= 0 ? "{md.name} SWAPPED WITH {mods[other].name}" : "{md.name} MOVED")
+    }
+  }
+}
+
+async {
+  while true {
+    await EngPax
+
+    if ship.clamped && pax_dir() != 0 {
+      ship.pax = !ship.pax
+      notify(ship.pax ? "PASSENGER BRIDGE CONNECTED" : "PASSENGER BRIDGE RETRACTED")
+    }
+  }
+}
+
+async {
+  while true {
+    await EngCargo
+
+    if ship.clamped && room_of(Room.Cargo) >= 0 {
+      ship.cargo_link = !ship.cargo_link
+      notify(ship.cargo_link ? "CARGO BOOM CONNECTED" : "CARGO BOOM RETRACTED")
+    }
+  }
+}
+
+fn release_clamps() {
+  const torn = ship.pax || ship.cargo_link
+
+  const pax = pax_room()
+  const cargo = room_of(Room.Cargo)
+
+  if ship.pax && pax >= 0 {
+    eng.mode[pax] = Venting
+  }
+
+  if ship.cargo_link && cargo >= 0 {
+    eng.mode[cargo] = Venting
+  }
+
+  ship.clamped = false
+  ship.pax = false
+  ship.cargo_link = false
+  notify(torn ? "CLAMPS RELEASED  DOCK LINKS TORN OFF" : "CLAMPS RELEASED")
+}
+
+async {
+  while true {
+    await Clamps
+
+    if ship.clamped {
+      release_clamps()
+    } else if near_berth() {
+      ship.clamped = true
+      ship.pos = {0, 0}
+      ship.vel = {0, 0}
+      ship.heading = 0
+      ship.spin = 0
+      helm.hold = false
+      notify("CLAMPED  {ship.berth}")
+    } else {
+      notify("TOO FAR FROM {ship.berth} TO CLAMP")
+    }
+  }
+}

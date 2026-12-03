@@ -1,0 +1,175 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.picking
+using box.transition
+using box.texture
+
+export const NOTICE_HOLD: f32 = 4
+export const GAUGE_W: f32 = 220
+
+icons {
+  fuel_tank { Path: {path: "etc/scenes/cantor/icons/fuel.svg", width: 64, height: 64} }
+}
+
+template Notice {
+  prop text: string = ""
+  prop serial: i32 = 0
+
+  mut shown = false
+
+  Opacity: {shown ? 1 : 0}
+  Transition: [Opacity: {duration: 0.6, timing_function: EaseOut}]
+
+  async {
+    shown = serial > 0
+    await delay(NOTICE_HOLD)
+    shown = false
+  }
+
+  line {
+    Label: {text: text, size: 12, color: CORAL, align: Center}
+  }
+}
+
+export const TAB_W: f32 = 132
+export const TAB_H: f32 = 28
+export const TAB_CUT: f32 = 7
+export const TAB_GAP: f32 = 3
+export const TAB_TAIL: f32 = 48
+
+fn tab_points() -> vec2[] {
+  const hw = TAB_W / 2
+  const hh = TAB_H / 2
+  const pts: vec2[] = [{-hw, -hh}, {-hw, hh - TAB_CUT}, {-hw + TAB_CUT, hh}, {hw - TAB_CUT, hh},
+    {hw, hh - TAB_CUT}, {hw, -hh}]
+  pts
+}
+
+fn tab_edge() -> Path2D {
+  const pts = tab_points()
+  const p: Path2D = {start: pts[0], segments: pts[1..pts.count()].map((q) -> { line_to(q) })}
+  p
+}
+
+template LayerTab : Pressable {
+  prop layer: Layer = Engineering
+
+  async {
+    while true {
+      await on.click(this)
+      eng.layer = layer
+    }
+  }
+
+  const spec = LAYERS[layer]
+  const on = eng.layer == layer
+
+  body_path {
+    Path2D: fill_path(tab_points())
+  }
+
+  edge_path {
+    Path2D: tab_edge()
+  }
+
+  Polygon2D: {path: body_path}
+  Rgb: on ? GROUND : (hover ? FACE : DEEP)
+  Transition: [Rgb: {duration: 0.2, timing_function: EaseOut}]
+
+  edge {
+    Position: {0, 0, 0.2}
+    Polygon2D: {path: edge_path, width: 1}
+    Rgb: on ? spec.tint : (hover ? LILAC : DUSK)
+    Transition: [Rgb: {duration: 0.2, timing_function: EaseOut}]
+    PickThrough
+  }
+
+  seam {
+    Position: {0, 1 - TAB_H / 2, 0.3}
+    Rect: {TAB_W - 2, 4}
+    Rgb: GROUND
+    Opacity: {on ? 1 : 0}
+    PickThrough
+  }
+
+  accent {
+    Position: {0, TAB_H / 2 - 2.5, 0.3}
+    Rect: {TAB_W - 2 * TAB_CUT - 6, 2}
+    Rgb: spec.tint
+    Opacity: {on ? 1 : 0}
+    Transition: [Opacity: {duration: 0.2, timing_function: EaseOut}]
+    PickThrough
+  }
+
+  swatch {
+    Position: {16 - TAB_W / 2, -1, 0.4}
+    Circle: {radius: 3.5}
+    Rgb: on ? spec.tint : DUSK
+    Transition: [Rgb: {duration: 0.2}]
+    PickThrough
+  }
+
+  word {
+    Label: {text: spec.name, x: 28 - TAB_W / 2, y: -1, size: 9,
+      color: on ? PEARL : (hover ? PEARL : LILAC)}
+  }
+}
+
+template FuelGauge {
+  const cap = fuel_capacity()
+  const left = eng.fuel
+  const frac = cap > 0 ? left / cap : 0
+  const low = frac < FUEL_LOW
+  const ink = low ? CORAL : PEARL
+
+  glyph {
+    Position: {6, 0, 0.3}
+    Rect: {13, 13}
+    Image: {texture: icons.fuel_tank}
+    Rgb: ink
+    Transition: [Rgb: {duration: 0.3, timing_function: EaseOut}]
+    PickThrough
+  }
+
+  title {
+    Label: {text: "FUEL", x: 18, y: 0, size: 9, color: ink}
+  }
+
+  amount {
+    Label: {text: "{left} / {cap:.0}", x: GAUGE_W, y: 0, size: 8, color: ink, align: Right}
+  }
+
+  meter {
+    Meter: {x: 0, y: -15, w: GAUGE_W, value: frac, mark: FUEL_LOW,
+      color: low ? CORAL : BUSES[Bus.Fuel].tint}
+  }
+}
+
+fn layer_shown(k: Layer) -> bool {
+  match k {
+    Build: ship.clamped
+    Nav: helm_ready()
+    _: true
+  }
+}
+
+template LayerTabs {
+  const tabs = LAYERS.map((k, spec) -> { k }).filter((k) -> { layer_shown(k) })
+  const span = tabs.count() * (TAB_W + TAB_GAP) - TAB_GAP
+
+  baseline {
+    Seg: {x1: 0, y1: -TAB_H / 2, x2: span + TAB_TAIL, y2: -TAB_H / 2, width: 1, color: DUSK,
+      z: 0.1}
+  }
+
+  for (i, k) in tabs {
+    "tab_{k}" {
+      Position: {TAB_W / 2 + i * (TAB_W + TAB_GAP), 0, 0.2}
+      LayerTab: {layer: k}
+    }
+  }
+}

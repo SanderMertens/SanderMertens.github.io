@@ -1,0 +1,55 @@
+using box.texture
+
+template FrostTex {
+  prop w: f32 = 150
+  prop h: f32 = 104
+  prop reach0: f32 = 6
+  prop reach1: f32 = 30
+  prop seed: i32 = 1
+
+  uv { nodes.Coords: {} }
+  auv { nodes.Multiply: {a: uv, b_value: {1, h / w, 1, 1}} }
+  wn { nodes.Noise: {coords: auv, frequency: 5, octaves: 3, seed: seed, channels: 3} }
+  wuv { nodes.Warp: {coords: uv, offset: wn, amount_value: 0.06} }
+  u { nodes.Split: {input: wuv, channel: ChannelR} }
+  v { nodes.Split: {input: wuv, channel: ChannelG} }
+  iu { nodes.Subtract: {a_value: {1, 0, 0, 0}, b: u} }
+  iv { nodes.Subtract: {a_value: {1, 0, 0, 0}, b: v} }
+  mu { nodes.Min: {a: u, b: iu} }
+  mv { nodes.Min: {a: v, b: iv} }
+  du { nodes.Multiply: {a: mu, b_value: {w, 0, 0, 0}} }
+  dv { nodes.Multiply: {a: mv, b_value: {h, 0, 0, 0}} }
+  d { nodes.Min: {a: du, b: dv} }
+  rn { nodes.Noise: {coords: auv, frequency: 7, octaves: 4, seed: seed + 11} }
+
+  reach {
+    nodes.Remap: {input: rn, from_min: 0.25, from_max: 0.75, to_min: reach0, to_max: reach1,
+      clamp: true}
+  }
+
+  t { nodes.Divide: {a: d, b: reach} }
+  m0 { nodes.Remap: {input: t, from_min: 0, from_max: 1, to_min: 1, to_max: 0, clamp: true} }
+  mask { nodes.Power: {a: m0, b_value: {1.5, 0, 0, 0}} }
+  fw { nodes.Noise: {coords: auv, frequency: 9, octaves: 2, seed: seed + 7, channels: 3} }
+  fuv { nodes.Warp: {coords: auv, offset: fw, amount_value: 0.12} }
+
+  fib {
+    nodes.Noise: {coords: fuv, frequency: 30, octaves: 5, seed: seed + 5, fractal: NoiseRidged,
+      gain: 0.6}
+  }
+
+  cel { nodes.Cells: {coords: auv, distance: CellsEdge, count: 260, edge: 0.05, seed: seed + 3} }
+  celr { nodes.Split: {input: cel, channel: ChannelR} }
+  line { nodes.Remap: {input: celr, from_min: 0, from_max: 1, to_min: 0.8, to_max: 0, clamp: true} }
+  det0 { nodes.Max: {a: fib, b: line} }
+  det { nodes.Power: {a: det0, b_value: {2.8, 0, 0, 0}} }
+  dm { nodes.Multiply: {a: det, b: mask} }
+  haze { nodes.Power: {a: mask, b_value: {3, 0, 0, 0}} }
+  hz { nodes.Multiply: {a: haze, b_value: {0.2, 0, 0, 0}} }
+  al { nodes.Add: {a: dm, b: hz} }
+  alpha { nodes.Clamp: {input: al, min_value: {0, 0, 0, 0}, max_value: {1, 1, 1, 1}} }
+  cr { nodes.Remap: {input: det, from_min: 0, from_max: 1, to_min: 0.66, to_max: 0.96} }
+  cg { nodes.Remap: {input: det, from_min: 0, from_max: 1, to_min: 0.8, to_max: 1} }
+  out { nodes.Combine: {r: cr, g: cg, b_value: 1, a: alpha} }
+  Graph: {output: out, width: w * 2, height: h * 2}
+}

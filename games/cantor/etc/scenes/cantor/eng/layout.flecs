@@ -1,0 +1,26 @@
+using flecs.script.math
+using box.types
+
+template ShipLayout {
+  prop plan: GridPlan = {}
+  prop lines: RouteLines = {}
+  prop hull: HullPlan = {}
+  prop scale: f32 = 1
+  prop origin: vec2 = {0, 0}
+}
+
+fn layout_for(g: GridSpec) -> ShipLayout {
+  const plan = grid_plan(g)
+  const hull = hull_plan(plan)
+  const scale = fit_scale(hull)
+  const out: ShipLayout = {plan: plan, lines: route_lines(plan), hull: hull, scale: scale,
+    origin: fit_origin(hull, scale)}
+  out
+}
+
+export const START_LAYOUT = layout_for(CANTOR.grid)
+
+ship {
+  export mut layout: ShipLayout = START_LAYOUT
+  export mut modules: ModuleSpec[] = placed_modules(CANTOR.modules, START_LAYOUT.plan)
+}

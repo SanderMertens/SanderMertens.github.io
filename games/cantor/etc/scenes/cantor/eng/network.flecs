@@ -1,0 +1,311 @@
+using flecs.script.math
+using box.types
+
+export const PIN_MAX: i32 = 8
+export const FIELD_BASE: i32 = 1000
+
+fn touches(w: Wire, m: i32) -> bool {
+  w.a == m || w.b == m
+}
+
+fn pin_at(w: Wire, m: i32) -> i32 {
+  w.a == m ? w.pin_a : w.pin_b
+}
+
+fn side_at(w: Wire, m: i32) -> Side {
+  w.a == m ? w.side_a : w.side_b
+}
+
+fn joined_at(wi: Wire, wj: Wire, m: i32) -> bool {
+  touches(wi, m) && touches(wj, m) && pin_at(wi, m) == pin_at(wj, m)
+}
+
+fn linked(wi: Wire, wj: Wire) -> bool {
+  wi.bus == wj.bus && (joined_at(wi, wj, wi.a) || joined_at(wi, wj, wi.b))
+}
+
+fn net_roots(ws: Wire[]) -> i32[] {
+  mut roots: i32[] = []
+
+  for i in 0..ws.count() {
+    roots.push(i)
+  }
+
+  mut changed = true
+
+  while changed {
+    changed = false
+
+    for (i, wi) in ws {
+      for (j, wj) in ws {
+        if roots[j] < roots[i] && linked(wi, wj) {
+          roots[i] = roots[j]
+          changed = true
+        }
+      }
+    }
+  }
+
+  roots
+}
+
+fn net_number(ws: Wire[], roots: i32[], i: i32) -> i32 {
+  mut n = 1
+
+  for (j, w) in ws {
+    if roots[j] == j && j < roots[i] && w.bus == ws[i].bus {
+      n += 1
+    }
+  }
+
+  n
+}
+
+fn net_name(bus: Bus, number: i32) -> string {
+  "{BUSES[bus].tag}{number}"
+}
+
+fn wire_index(ws: Wire[], id: i32) -> i32 {
+  mut found = -1
+
+  for (i, w) in ws {
+    if w.id == id {
+      found = i
+    }
+  }
+
+  found
+}
+
+fn net_root_id(ws: Wire[], id: i32) -> i32 {
+  const i = wire_index(ws, id)
+  i < 0 ? -1 : ws[net_roots(ws)[i]].id
+}
+
+fn wire_between(ws: Wire[], a: i32, pa: i32, b: i32, pb: i32) -> i32 {
+  mut found = -1
+
+  for (i, w) in ws {
+    const ab = w.a == a && w.pin_a == pa && w.b == b && w.pin_b == pb
+    const ba = w.a == b && w.pin_a == pb && w.b == a && w.pin_b == pa
+
+    if ab || ba {
+      found = i
+    }
+  }
+
+  found
+}
+
+fn joins_port(w: Wire, m: i32, pin: i32, s: Side) -> bool {
+  (w.a == m && w.pin_a == pin && w.side_a == s) || (w.b == m && w.pin_b == pin && w.side_b == s)
+}
+
+fn port_wires(ws: Wire[], m: i32, pin: i32, s: Side) -> i32 {
+  ws.count((w) -> { joins_port(w, m, pin, s) })
+}
+
+fn with_wire(ws: Wire[], w: Wire) -> Wire[] {
+  mut out: Wire[] = ws
+  out.push(w)
+  out
+}
+
+fn without_wire(ws: Wire[], id: i32) -> Wire[] {
+  ws.filter((w) -> { w.id != id })
+}
+
+fn without_port(ws: Wire[], m: i32, pin: i32, s: Side) -> Wire[] {
+  ws.filter((w) -> { !joins_port(w, m, pin, s) })
+}
+
+fn without_room(ws: Wire[], m: i32) -> Wire[] {
+  ws.filter((w) -> { !touches(w, m) })
+}
+
+fn junction(m: i32, pin: i32) -> i32 {
+  m * PIN_MAX + pin
+}
+
+fn junction_room(j: i32) -> i32 {
+  const r: i32 = floor(j / PIN_MAX)
+  r
+}
+
+fn pin_reach(ws: Wire[], bus: Bus, seeds: i32[], relay: bool[]) -> i32[] {
+  mut dist: i32[] = []
+
+  for k in 0..ship.modules.count() * PIN_MAX {
+    dist.push(-1)
+  }
+
+  mut queue: i32[] = []
+  mut head = 0
+
+  for s in seeds {
+    if dist[s] < 0 {
+      dist[s] = 0
+      queue.push(s)
+    }
+  }
+
+  while head < queue.count() {
+    const u = queue[head]
+    head += 1
+
+    if dist[u] == 0 || relay[junction_room(u)] {
+      for w in ws {
+        if w.bus == bus {
+          const ja = junction(w.a, w.pin_a)
+          const jb = junction(w.b, w.pin_b)
+
+          if ja == u && dist[jb] < 0 {
+            dist[jb] = dist[u] + 1
+            queue.push(jb)
+          }
+
+          if jb == u && dist[ja] < 0 {
+            dist[ja] = dist[u] + 1
+            queue.push(ja)
+          }
+        }
+      }
+    }
+  }
+
+  dist
+}
+
+fn downstream(ws: Wire[], bus: Bus, seeds: i32[], dist: i32[], relay: bool[]) -> i32[] {
+  mut mark: i32[] = dist.map((d) -> { -1 })
+  mut queue: i32[] = []
+  mut head = 0
+
+  for s in seeds {
+    if mark[s] < 0 {
+      mark[s] = 0
+      queue.push(s)
+    }
+  }
+
+  while head < queue.count() {
+    const u = queue[head]
+    head += 1
+
+    if mark[u] == 0 || relay[junction_room(u)] {
+      for w in ws {
+        if w.bus == bus {
+          const ja = junction(w.a, w.pin_a)
+          const jb = junction(w.b, w.pin_b)
+          const v = ja == u ? jb : (jb == u ? ja : -1)
+
+          if v >= 0 && mark[v] < 0 && dist[v] >= dist[u] {
+            mark[v] = mark[u] + 1
+            queue.push(v)
+          }
+        }
+      }
+    }
+  }
+
+  mark
+}
+
+fn climb(ws: Wire[], bus: Bus, field: i32[], seeds: i32[], relay: bool[], up: bool) -> bool[] {
+  mut seen: bool[] = field.map((f) -> { false })
+  mut queue: i32[] = []
+  mut head = 0
+
+  for s in seeds {
+    if field[s] >= 0 && !seen[s] {
+      seen[s] = true
+      queue.push(s)
+    }
+  }
+
+  while head < queue.count() {
+    const u = queue[head]
+    head += 1
+
+    if relay[junction_room(u)] {
+      for w in ws {
+        if w.bus == bus {
+          const ja = junction(w.a, w.pin_a)
+          const jb = junction(w.b, w.pin_b)
+          const v = ja == u ? jb : (jb == u ? ja : -1)
+          const rises = v >= 0 && (up ? field[v] > field[u] : field[v] < field[u])
+
+          if rises && !seen[v] && field[v] >= 0 {
+            seen[v] = true
+            queue.push(v)
+          }
+        }
+      }
+    }
+  }
+
+  seen
+}
+
+fn flow_field(ws: Wire[], bus: Bus, from: i32[], to: i32[], relay: bool[]) -> i32[] {
+  const field = from.map((j, d) -> { d >= 0 && to[j] >= 0 ? FIELD_BASE + d - to[j] : -1 })
+  mut sources: i32[] = []
+  mut sinks: i32[] = []
+
+  for (j, d) in from {
+    if d == 0 {
+      sources.push(j)
+    }
+
+    if to[j] == 0 {
+      sinks.push(j)
+    }
+  }
+
+  const fwd = climb(ws, bus, field, sources, relay, true)
+  const back = climb(ws, bus, field, sinks, relay, false)
+  field.map((j, f) -> { fwd[j] && back[j] ? f : -1 })
+}
+
+fn bus_groups(ws: Wire[], bus: Bus) -> i32[] {
+  mut group: i32[] = ship.modules.map((m) -> { -1 })
+
+  for w in ws {
+    if w.bus == bus {
+      group[w.a] = w.a
+      group[w.b] = w.b
+    }
+  }
+
+  mut changed = true
+
+  while changed {
+    changed = false
+
+    for w in ws {
+      const lo = min(group[w.a], group[w.b])
+
+      if w.bus == bus && (group[w.a] != lo || group[w.b] != lo) {
+        group[w.a] = lo
+        group[w.b] = lo
+        changed = true
+      }
+    }
+  }
+
+  group
+}
+
+fn module_at(p: vec2, layer: Layer) -> i32 {
+  mut hit = -1
+
+  for (m, md) in ship.modules {
+    const pad = md.mount == Wall ? 14 : 4
+
+    if in_view(m, layer) && abs(p.x - md.x) <= md.w / 2 + pad && abs(p.y - md.y) <= md.h / 2 + pad {
+      hit = m
+    }
+  }
+
+  hit
+}

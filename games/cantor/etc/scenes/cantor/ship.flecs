@@ -1,0 +1,39 @@
+using flecs.script.math
+using box.types
+
+ship {
+  export mut clamped: bool = true
+  export mut pax: bool = false
+  export mut cargo_link: bool = false
+  export mut berth: string = "VESPER HIGH"
+  export mut pos: vec2 = {0, 0}
+  export mut vel: vec2 = {0, 0}
+  export mut heading: f32 = 0
+  export mut spin: f32 = 0
+}
+
+helm {
+  export mut throttle: f32 = 0
+  export mut pad: vec2 = {0, 0}
+  export mut pad_turn: f32 = 0
+  export mut fire: vec2 = {0, 0}
+  export mut turn: f32 = 0
+  export mut burn: f32 = 0
+  export mut hold: bool = false
+}
+
+export const BERTH_RANGE: f32 = 14
+export const BERTH_SPEED: f32 = 6
+export const BERTH_ANGLE: f32 = 0.08
+export const BERTH_SPIN: f32 = 0.05
+
+fn span_of(v: vec2) -> f32 {
+  sqrt(v.x * v.x + v.y * v.y)
+}
+
+fn near_berth() -> bool {
+  span_of(ship.pos) < BERTH_RANGE && span_of(ship.vel) < BERTH_SPEED &&
+    abs(ship.heading) < BERTH_ANGLE && abs(ship.spin) < BERTH_SPIN
+}
+
+event Clamps

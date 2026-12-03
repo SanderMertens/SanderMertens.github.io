@@ -1,0 +1,137 @@
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.text
+using box.layout
+using box.picking
+
+export const GROUND: Rgb = {26, 11, 34}
+export const FACE: Rgb = {36, 17, 46}
+export const DEEP: Rgb = {19, 8, 25}
+export const NIGHT: Rgb = {15, 7, 20}
+export const BAY: Rgb = {44, 22, 57}
+export const PEARL: Rgb = {236, 226, 246}
+export const LILAC: Rgb = {150, 126, 178}
+export const DUSK: Rgb = {88, 66, 112}
+export const CORAL: Rgb = {255, 118, 96}
+export const MINT: Rgb = {128, 240, 196}
+export const VIOLET: Rgb = {176, 150, 255}
+export const PEACH: Rgb = {255, 196, 150}
+export const AMBER: Rgb = {255, 214, 84}
+export const FROST: Rgb = {150, 176, 255}
+export const ICE: Rgb = {205, 222, 255}
+export const WHITE: Rgb = {255, 255, 255}
+export const BLACK: Rgb = {0, 0, 0}
+
+fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+  const c: Rgb = {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t}
+  c
+}
+
+fn with_alpha(c: Rgb, a: u8) -> rgba {
+  const v: rgba = {c.r, c.g, c.b, a}
+  v
+}
+
+fn clamp01(v: f32) -> f32 {
+  max(0, min(1, v))
+}
+
+fn line_to(p: vec2) -> PathSegment2D {
+  const s: PathSegment2D = {kind: Line, end: p}
+  s
+}
+
+fn fill_path(pts: vec2[]) -> Path2D {
+  const p: Path2D = {start: pts[0], closed: true,
+    segments: pts[1..pts.count()].map((q) -> { line_to(q) })}
+  p
+}
+
+fn stroke_path(pts: vec2[]) -> Path2D {
+  const p: Path2D = {start: pts[0],
+    segments: (pts[1..pts.count()] + [pts[0]]).map((q) -> { line_to(q) })}
+  p
+}
+
+template Label {
+  prop text: string = ""
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop size: f32 = 10
+  prop color: Rgb = PEARL
+  prop align: Align = Left
+  prop z: f32 = 3
+
+  const half = 300
+  const shift = match align {
+    Left: half
+    Right: -half
+    _: 0
+  }
+
+  Position: {x + shift, y, z}
+  Layout: {}
+  Item: {width: {mode: Fixed, value: 2 * half}, height: {mode: Fixed, value: size * 2}}
+
+  line {
+    Item: {h: align, v: Middle}
+    Text: {value: text, size: size}
+    Rgb: color
+    PickThrough
+  }
+}
+
+template Frame {
+  prop w: f32 = 10
+  prop h: f32 = 10
+  prop width: f32 = 1
+  prop color: Rgb = LILAC
+  prop alpha: u8 = 255
+  prop radius: f32 = 0
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop z: f32 = 1
+
+  Position: {x, y, z}
+  Rect: {w, h}
+  Rgb: BLACK
+  BlendMode: Screen
+  Border: {width: width, radius: radius, color: with_alpha(color, alpha)}
+  PickThrough
+}
+
+template Ring {
+  prop radius: f32 = 10
+  prop width: f32 = 1
+  prop color: Rgb = LILAC
+  prop alpha: u8 = 255
+  prop x: f32 = 0
+  prop y: f32 = 0
+  prop z: f32 = 1
+
+  Position: {x, y, z}
+  Circle: {radius: radius}
+  Rgb: BLACK
+  BlendMode: Screen
+  Border: {width: width, color: with_alpha(color, alpha)}
+}
+
+template Seg {
+  prop x1: f32 = 0
+  prop y1: f32 = 0
+  prop x2: f32 = 0
+  prop y2: f32 = 0
+  prop width: f32 = 1
+  prop color: Rgb = LILAC
+  prop alpha: f32 = 1
+  prop z: f32 = 0
+
+  Position: {0, 0, z}
+  Line: {x1: x1, y1: y1, x2: x2, y2: y2, width: width}
+  Rgb: color
+  Opacity: {alpha}
+  PickThrough
+}

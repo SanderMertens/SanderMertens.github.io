@@ -1,0 +1,83 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.picking
+
+export const POI_PAD: f32 = 46
+export const POI_TOP: f32 = TOP_Y - 84
+export const POI_LABEL: f32 = 38
+
+template Poi {
+  prop name: string = ""
+  prop pos: vec2 = {0, 0}
+}
+
+export const SYSTEM: Poi[] = [
+  {name: "VESPER HIGH", pos: {0, 0}}
+]
+
+fn screen_of(p: vec2) -> vec2 {
+  const lay = ship.layout
+  const rel: vec2 = {p.x - ship.pos.x, p.y - ship.pos.y}
+  const d = to_ship(rel)
+  const s: vec2 = {lay.origin.x + d.x * lay.scale, lay.origin.y + d.y * lay.scale}
+  s
+}
+
+fn on_screen(s: vec2) -> bool {
+  s.x > POI_PAD - DESIGN_W / 2 && s.x < DESIGN_W / 2 - POI_PAD &&
+    s.y > POI_PAD - DESIGN_H / 2 && s.y < POI_TOP
+}
+
+fn edge_t(c: f32, d: f32, lo: f32, hi: f32) -> f32 {
+  d > 0 ? (hi - c) / d : (d < 0 ? (lo - c) / d : FAR)
+}
+
+template PoiArrow {
+  prop name: string = ""
+  prop pos: vec2 = {0, 0}
+
+  const s = screen_of(pos)
+  const c = ship.layout.origin
+  const dx = s.x - c.x
+  const dy = s.y - c.y
+  const t = min(edge_t(c.x, dx, POI_PAD - DESIGN_W / 2, DESIGN_W / 2 - POI_PAD),
+    edge_t(c.y, dy, POI_PAD - DESIGN_H / 2, POI_TOP))
+  const bearing = atan2(dy, dx)
+  const rel: vec2 = {pos.x - ship.pos.x, pos.y - ship.pos.y}
+  const lx = -cos(bearing) * POI_LABEL
+  const ly = -sin(bearing) * POI_LABEL
+
+  Position: {c.x + dx * t, c.y + dy * t, 0}
+  PickThrough
+
+  arrow {
+    Position: {0, 0, 0.2}
+    Rotation: {0, 0, bearing - PI / 2}
+    Triangle: {10, 18}
+    Rgb: MINT
+    Emissive: {strength: 0.8, color: MINT}
+    PickThrough
+  }
+
+  title {
+    Label: {text: name, x: lx, y: ly + 5, size: 8, color: PEARL, align: Center}
+  }
+
+  range {
+    Label: {text: "{span_of(rel):.0} M", x: lx, y: ly - 7, size: 7, color: MINT, align: Center}
+  }
+}
+
+template PoiArrows {
+  for (k, poi) in SYSTEM {
+    if !on_screen(screen_of(poi.pos)) {
+      "poi_{k}" {
+        PoiArrow: {name: poi.name, pos: poi.pos}
+      }
+    }
+  }
+}

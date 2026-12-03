@@ -1,0 +1,156 @@
+using flecs.script
+using flecs.script.math
+using box.types
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using box.picking
+using box.transition
+using box.animation
+using box.curve
+
+export const BREATH_MIN: f32 = 40
+export const O2_LETHAL: f32 = 10
+export const COLD_LETHAL: f32 = 0
+export const EXPOSURE_FATAL: f32 = 6
+export const CREW_PAD: f32 = 5
+export const CREW_BLINK: Key[] = [{0, 1}, {0.3, 1}, {0.45, 0.25}, {0.75, 0.25}, {0.9, 1}]
+
+icons {
+  crew { Path: {path: "etc/scenes/cantor/icons/crew.svg", width: 48, height: 48} }
+}
+
+fn crew_in(m: i32) -> i32 {
+  eng.crew.filter((c) -> { c.alive && c.room == m }).count()
+}
+
+fn crewed(m: i32) -> bool {
+  eng.crew.any((c) -> { c.alive && c.room == m })
+}
+
+fn crew_danger(m: i32) -> bool {
+  eng.crew.any((c) -> { c.alive && c.room == m && c.danger })
+}
+
+fn helm_ready() -> bool {
+  const bridge = room_of(Room.Bridge)
+  bridge >= 0 && crewed(bridge) && eng.over == ""
+}
+
+fn habitable(m: i32) -> bool {
+  const md = ship.modules[m]
+  eng.mode[m] != Venting && eng.air[m] >= BREATH_MIN && eng.temp[m] >= md.comfort_lo
+}
+
+fn can_board() -> bool {
+  const bridge = room_of(Room.Bridge)
+  ship.pax && bridge >= 0 && habitable(bridge) && eng.crew.count() == 0 && eng.over == ""
+}
+
+fn crew_lost(c: Crew, why: string) -> Crew {
+  mut out: Crew = c
+  out.alive = false
+  out.danger = false
+  notify("{c.name} {why}  {ship.modules[c.room].name}")
+
+  if c.captain {
+    eng.over = "THE CAPTAIN {why} ON THE {ship.modules[c.room].name}"
+  }
+
+  out
+}
+
+fn crew_warned(c: Crew, danger: bool, cold: bool) -> Crew {
+  mut out: Crew = c
+  out.danger = danger
+
+  if danger {
+    const why = cold ? "FREEZING" : "OUT OF OXYGEN"
+    notify("{c.name} {why}  {ship.modules[c.room].name}")
+  }
+
+  out
+}
+
+async {
+  while true {
+    await EngBoard
+
+    if can_board() {
+      const bridge = room_of(Room.Bridge)
+      eng.crew = [{name: "CAPTAIN", room: bridge, captain: true}]
+      notify("CAPTAIN ABOARD  {ship.modules[bridge].name}")
+    }
+  }
+}
+
+async {
+  while true {
+    await next_frame()
+
+    if (eng.layer == Nav && !helm_ready()) || (eng.layer == Build && !ship.clamped) {
+      eng.layer = Engineering
+    }
+  }
+}
+
+template CrewGlyph {
+  prop danger: bool = false
+
+  Rect: {1, 1}
+  Image: {texture: icons.crew}
+  Rgb: danger ? CORAL : MINT
+  Transition: [Rgb: {duration: 0.3, timing_function: EaseOut}]
+  PickThrough
+
+  if danger {
+    clip {
+      Clip: {duration: CREW_BLINK[CREW_BLINK.count() - 1].time}
+
+      pulse {
+        Track: {component: Opacity, member: "value", curve: {keys: CREW_BLINK}}
+      }
+    }
+
+    Opacity: {1}
+    Animator: {clip: clip, speed: 1, mode: Loop}
+  }
+}
+
+template CrewHalo {
+  prop room: i32 = 0
+
+  const md = ship.modules[room]
+  const tint = crew_danger(room) ? CORAL : MINT
+
+  PickThrough
+
+  if is_chamfered(md) {
+    outline {
+      Path2D: stroke_path(offset_polygon(module_outline(md), CREW_PAD))
+    }
+
+    Polygon2D: {path: outline, width: 1.6}
+    Rgb: tint
+    Emissive: {strength: 0.6, color: tint}
+    Transition: [Rgb: {duration: 0.3}]
+  } else {
+    Rect: {md.w + 2 * CREW_PAD, md.h + 2 * CREW_PAD}
+    Rgb: BLACK
+    BlendMode: Screen
+    Border: {width: 1.6, radius: 3 + CREW_PAD, color: with_alpha(tint, 255)}
+    Transition: [Border: {duration: 0.3}]
+  }
+}
+
+template CrewLayer {
+  for (m, md) in ship.modules {
+    if crewed(m) {
+      "halo_{m}" {
+        Position: {md.x, md.y, 0}
+        CrewHalo: {room: m}
+      }
+    }
+  }
+}
