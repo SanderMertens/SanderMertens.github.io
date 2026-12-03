@@ -57,7 +57,8 @@ assets {
     const afford = gold >= cost_gold(t, 1) && stone >= cost_stone(t, 1)
     const unique_ok = (t != K_KEEP || keep_cell < 0) && (t != K_SMITH || smith_cell < 0)
     const big = t == K_FARM && place
-    const ok = place && afford && unique_ok && (t != K_FARM || fits4[idx]) && (t != K_QUARRY || deposit[idx])
+    const ok = place && afford && unique_ok && (t != K_FARM || fits4[idx]) &&
+      (t != K_QUARRY || deposit[idx])
     const face = build_face(t, build_rot, kn, ke, ks, kw)
     const razes = t == T_DEMOLISH && k != K_EMPTY
     const picks = t != T_DEMOLISH && k != K_EMPTY
@@ -184,6 +185,118 @@ assets {
     }
   }
 
+  template Turf {
+    prop k: i32 = 0
+    prop safe: bool = false
+    prop rocky: bool = false
+    prop shade: f64 = 0
+
+    Position: {0, -0.05, 0}
+    Box: {1.98, 0.1, 1.98}
+    PbrMaterial: {roughness: 1}
+    texture.Mapping: {mode: MappingWorld, size: 4}
+
+    if k == K_PATH {
+      Rgb: {176 + shade, 148 + shade, 108 + shade}
+      PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
+    } else if k == K_FARM {
+      Rgb: {150 + shade, 116 + shade, 80 + shade}
+      PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
+    } else if k == K_QUARRY || rocky {
+      Rgb: {170 + shade, 160 + shade, 144 + shade}
+      PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
+    } else if safe {
+      Rgb: {112 + shade, 86 + shade, 60 + shade}
+      PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
+    } else {
+      Rgb: {116 + shade, 156 + shade, 70 + shade}
+      PbrTextures: {albedo: castle_tex_grass, normal: castle_tex_grass_n}
+    }
+
+    Transition: [Rgb: {duration: 0.6}]
+  }
+
+  template TilePiece {
+    prop sunk: bool = false
+    prop anchor: bool = false
+    prop seed: f64 = 0
+    prop crops: i32 = 0
+    prop face: i32 = 0
+    prop k: i32 = 0
+    prop lvl: i32 = 1
+    prop ruined: bool = false
+    prop forging: bool = false
+    prop n: bool = false
+    prop e: bool = false
+    prop s: bool = false
+    prop w: bool = false
+    prop hn: f32 = 0
+    prop he: f32 = 0
+    prop hs: f32 = 0
+    prop hw: f32 = 0
+    prop tn: bool = false
+    prop te: bool = false
+    prop ts: bool = false
+    prop tw: bool = false
+
+    Transition: [Position: {duration: sunk ? 0 : 0.7, timing_function: EaseOut}]
+    Position: {0, sunk ? -5 : 0, 0}
+
+    if anchor {
+      FarmPiece farm(seed: seed, research: crops) {
+        Position: {3, 0, 3}
+        Rotation: {0, face * HALF_PI, 0}
+      }
+    } else {
+      PieceView view(
+        k: k,
+        lvl: lvl,
+        seed: seed,
+        face: face,
+        ruined: ruined,
+        working: forging,
+        n: n,
+        e: e,
+        s: s,
+        w: w,
+        hn: hn,
+        he: he,
+        hs: hs,
+        hw: hw,
+        tn: tn,
+        te: te,
+        ts: ts,
+        tw: tw
+      )
+    }
+  }
+
+  template SelectFrame {
+    prop k: i32 = 0
+
+    const glow: Rgb = {255, 206, 90}
+    const fy = k == K_MOAT ? -0.27 : 0.07
+    const span = k == K_FARM ? 8.08 : 2.08
+    const mid = k == K_FARM ? 3 : 0
+    CursorEdge edge_n(len: span, color: glow, glow: 3) {
+      Position: {mid, fy, mid - span / 2 + 0.04}
+    }
+
+    CursorEdge edge_s(len: span, color: glow, glow: 3) {
+      Position: {mid, fy, mid + span / 2 - 0.04}
+    }
+
+    CursorEdge edge_e(len: span, color: glow, glow: 3) {
+      Position: {mid + span / 2 - 0.04, fy, mid}
+      Rotation: {0, HALF_PI, 0}
+    }
+
+    CursorEdge edge_w(len: span, color: glow, glow: 3) {
+      Position: {mid - span / 2 + 0.04, fy, mid}
+      Rotation: {0, HALF_PI, 0}
+    }
+  }
+
   template Tile {
     prop idx: i32 = 0
 
@@ -206,11 +319,11 @@ assets {
     const rocky = deposit[idx]
 
     const kn = idx >= GRID ? kind[idx - GRID] : 0
-    const ks = idx < CELLS - GRID ? kind[idx + GRID] : 0
+    const ks = idx < kind.count() - GRID ? kind[idx + GRID] : 0
     const ke = col < GRID - 1 ? kind[idx + 1] : 0
     const kw = col > 0 ? kind[idx - 1] : 0
     const ln = idx >= GRID ? level[idx - GRID] : 0
-    const ls = idx < CELLS - GRID ? level[idx + GRID] : 0
+    const ls = idx < kind.count() - GRID ? level[idx + GRID] : 0
     const le = col < GRID - 1 ? level[idx + 1] : 0
     const lw = col > 0 ? level[idx - 1] : 0
 
@@ -256,31 +369,7 @@ assets {
         Cylinder: {length: 0.01, radius: 0.12, segments: 8}
       }
     } else {
-      turf {
-        Position: {0, -0.05, 0}
-        Box: {1.98, 0.1, 1.98}
-        PbrMaterial: {roughness: 1}
-        texture.Mapping: {mode: MappingWorld, size: 4}
-
-        if k == K_PATH {
-          Rgb: {176 + shade, 148 + shade, 108 + shade}
-          PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
-        } else if k == K_FARM {
-          Rgb: {150 + shade, 116 + shade, 80 + shade}
-          PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
-        } else if k == K_QUARRY || rocky {
-          Rgb: {170 + shade, 160 + shade, 144 + shade}
-          PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
-        } else if safe {
-          Rgb: {112 + shade, 86 + shade, 60 + shade}
-          PbrTextures: {albedo: castle_tex_earth, normal: castle_tex_earth_n}
-        } else {
-          Rgb: {116 + shade, 156 + shade, 70 + shade}
-          PbrTextures: {albedo: castle_tex_grass, normal: castle_tex_grass_n}
-        }
-
-        Transition: [Rgb: {duration: 0.6}]
-      }
+      Turf turf(k: k, safe: safe, rocky: rocky, shade: shade)
     }
 
     if safe && k == K_EMPTY && hash(idx + 211) < 0.4 {
@@ -321,38 +410,11 @@ assets {
       MeadowProps props(seed: hash(idx + 73))
     }
 
-    piece {
-      Transition: [Position: {duration: sunk ? 0 : 0.7, timing_function: EaseOut}]
-      Position: {0, sunk ? -5 : 0, 0}
-
-      if anchor {
-        FarmPiece farm(seed: seed, research: crops) {
-          Position: {3, 0, 3}
-          Rotation: {0, face * HALF_PI, 0}
-        }
-      } else {
-        PieceView view(
-          k: k,
-          lvl: lvl,
-          seed: seed,
-          face: face,
-          ruined: ruined,
-          working: forging,
-          n: n,
-          e: e,
-          s: s,
-          w: w,
-          hn: hn,
-          he: he,
-          hs: hs,
-          hw: hw,
-          tn: tn,
-          te: te,
-          ts: ts,
-          tw: tw
-        )
-      }
-    }
+    TilePiece piece(
+      sunk: sunk, anchor: anchor, seed: seed, crops: crops, face: face, k: k, lvl: lvl,
+      ruined: ruined, forging: forging, n: n, e: e, s: s, w: w, hn: hn, he: he, hs: hs, hw: hw,
+      tn: tn, te: te, ts: ts, tw: tw
+    )
 
     if raid_cell == idx {
       BanditRaid raid(seed: seed)
@@ -367,29 +429,7 @@ assets {
     }
 
     if picked {
-      select_frame {
-        const glow: Rgb = {255, 206, 90}
-        const fy = k == K_MOAT ? -0.27 : 0.07
-        const span = k == K_FARM ? 8.08 : 2.08
-        const mid = k == K_FARM ? 3 : 0
-        CursorEdge edge_n(len: span, color: glow, glow: 3) {
-          Position: {mid, fy, mid - span / 2 + 0.04}
-        }
-
-        CursorEdge edge_s(len: span, color: glow, glow: 3) {
-          Position: {mid, fy, mid + span / 2 - 0.04}
-        }
-
-        CursorEdge edge_e(len: span, color: glow, glow: 3) {
-          Position: {mid + span / 2 - 0.04, fy, mid}
-          Rotation: {0, HALF_PI, 0}
-        }
-
-        CursorEdge edge_w(len: span, color: glow, glow: 3) {
-          Position: {mid - span / 2 + 0.04, fy, mid}
-          Rotation: {0, HALF_PI, 0}
-        }
-      }
+      SelectFrame select_frame(k: k)
     }
 
     if dragging && drag_tool(tool) {
@@ -398,26 +438,8 @@ assets {
 
     if hover && !dragging {
       TileCursor cursor(
-        idx: idx,
-        k: k,
-        lvl: lvl,
-        seed: seed,
-        n: n,
-        e: e,
-        s: s,
-        w: w,
-        hn: hn,
-        he: he,
-        hs: hs,
-        hw: hw,
-        kn: kn,
-        ke: ke,
-        ks: ks,
-        kw: kw,
-        tn: tn,
-        te: te,
-        ts: ts,
-        tw: tw
+        idx: idx, k: k, lvl: lvl, seed: seed, n: n, e: e, s: s, w: w, hn: hn, he: he, hs: hs,
+        hw: hw, kn: kn, ke: ke, ks: ks, kw: kw, tn: tn, te: te, ts: ts, tw: tw
       )
     }
 
@@ -750,6 +772,213 @@ assets {
     }
   }
 
+  template Countryside {
+    const bz = river_z(road_x(70))
+    const bx = road_x(bz)
+    bridge {
+      Position: {bx, -1, bz}
+      Rotation: {0, atan2(road_x(bz + 4) - road_x(bz - 4), 8), 0}
+      deck : CastleOldWood {
+        Position: {0, 0.32, 0}
+        Box: {3, 0.14, 8}
+        texture.Transform: {scale_x: 1, scale_y: 4}
+      }
+
+      ramp_a : CastleOldWood {
+        Position: {0, 0.15, 4.6}
+        Rotation: {0.2, 0, 0}
+        Box: {3, 0.12, 1.6}
+        texture.Transform: {scale_x: 1, scale_y: 1}
+      }
+
+      ramp_b : CastleOldWood {
+        Position: {0, 0.15, -4.6}
+        Rotation: {-0.2, 0, 0}
+        Box: {3, 0.12, 1.6}
+        texture.Transform: {scale_x: 1, scale_y: 1}
+      }
+
+      for p in 0..2 {
+        const px = match p { 0: -1.45; _: 1.45 }
+        "rail_{p}" : CastleTimber { Position: {px, 1.0, 0}; Box: {0.1, 0.1, 8} }
+
+        for q in 0..5 {
+          "post_{p}_{q}" : CastleTimber {
+            Position: {px, 0.65, -4 + q * 2}
+            Box: {0.14, 0.75, 0.14}
+          }
+        }
+      }
+
+      for q in 0..3 {
+        "pile_{q}" : CastleTimber { Position: {0, 0, -2 + q * 2}; Box: {2.8, 0.5, 0.25} }
+      }
+    }
+
+    for gx in 0..15 {
+      for gz in 0..15 {
+        const i = gx * 15 + gz
+        const cx = (gx - 7) * 16 + (hash(i + 4000) - 0.5) * 2
+        const cz = (gz - 7) * 16 + (hash(i + 4100) - 0.5) * 2
+        const plot = abs(cx) < HALF + 13 && abs(cz) < HALF + 13
+        const road = cz > 20 && abs(cx - road_x(cz)) < 11
+        const river = abs(cz - river_z(cx)) < 12
+        const forest = cz < -56
+        const hamlet = cz > HALF && cz < HALF + 34 && abs(cx - road_x(cz)) < 22
+        const mill = abs(cx - 62) < 14 && abs(cz + 38) < 14
+
+        if !plot && !road && !river && !forest && !hamlet && !mill && hash(i + 4200) > 0.12 {
+          Field "field_{i}"(
+            t: floor(hash(i + 4300) * 5),
+            seed: hash(i + 4400),
+            size: 13.5 + hash(i + 4500)
+          ) {
+            Position: {cx, 0, cz}
+          }
+
+          if hash(i + 4600) > 0.35 {
+            "hedge_{i}" : CastleLeafDark {
+              Position: {cx, -0.75, cz - 7.7}
+              Box: {15, 0.55, 0.6}
+              texture.Transform: {scale_x: 6, scale_y: 0.4}
+            }
+          }
+
+          if hash(i + 4700) > 0.45 {
+            "hedge_e_{i}" : CastleLeafDark {
+              Position: {cx + 7.7, -0.75, cz}
+              Box: {0.6, 0.55, 15}
+              texture.Transform: {scale_x: 6, scale_y: 0.4}
+            }
+          }
+
+          if hash(i + 4800) > 0.55 {
+            "copse_{i}" {
+              Position: {cx + 7.7, -1, cz - 7.7}
+              Scale: {1.8, 1.8, 1.8}
+              WildTree tree(seed: hash(i + 4900))
+            }
+          }
+        }
+      }
+    }
+
+    for i in 0..240 {
+      const tx = -150 + hash(i * 3 + 5001) * 300
+      const tz = -58 - hash(i * 7 + 5002) * 100 - hash(i + 5003) * 6
+      "forest_{i}" {
+        Position: {tx, -1, tz}
+        Scale: {1.7 + hash(i + 5004) * 0.8, 1.7 + hash(i + 5004) * 0.8, 1.7 + hash(i + 5004) * 0.8}
+        WildTree tree(seed: hash(i * 13 + 5005) * 0.6)
+      }
+    }
+
+    for i in 0..90 {
+      const a = hash(i * 7 + 3) * 6.283
+      const r = HALF + 5 + hash(i * 5 + 11) * 46
+      const tx = sin(a) * r
+      const tz = cos(a) * r
+      const clear = abs(tx) > HALF + 3 || abs(tz) > HALF + 3
+      const off_road = tz < HALF - 2 || abs(tx - road_x(tz)) > 4
+      const off_river = abs(tz - river_z(tx)) > 5
+
+      if clear && off_road && off_river && hash(i + 6000) < 0.5 {
+        "tree_{i}" {
+          Position: {tx, -1, tz}
+          Scale: {1.5, 1.5, 1.5}
+          WildTree tree(seed: hash(i * 13 + 1))
+        }
+      }
+    }
+
+    for i in 0..16 {
+      const a = i * 0.39 + hash(i + 300) * 0.3
+      const r = 170 + hash(i + 400) * 50
+      "hill_{i}" : CastleFarHill {
+        Position: {sin(a) * r, -18, cos(a) * r}
+        Scale: {34 + hash(i + 500) * 30, 14 + hash(i + 600) * 18, 30 + hash(i + 700) * 20}
+        Sphere: {radius: 1, segments: 24, smooth: true}
+      }
+    }
+
+    for i in 0..10 {
+      const a = hash(i + 900) * 6.283
+      const r = HALF + 8 + hash(i + 950) * 30
+      const bxr = sin(a) * r
+      const bzr = cos(a) * r
+
+      if abs(bzr - river_z(bxr)) > 5 && (bzr < HALF - 2 || abs(bxr - road_x(bzr)) > 4) {
+        "boulder_{i}" : CastleRock {
+          Position: {bxr, -1, bzr}
+          Rotation: {hash(i + 990), hash(i + 991) * 6, 0}
+          IcoSphere: {radius: 0.5 + hash(i + 992) * 0.6, segments: 1}
+        }
+      }
+    }
+  }
+
+  template Village {
+    for h in 0..8 {
+      const hz = HALF + 7 + h * 3.6
+      const side = match h % 2 { 0: -1; _: 1 }
+      "cottage_{h}" {
+        Position: {road_x(hz) + side * 4.4, -1, hz}
+        Rotation: {0, match side { -1: HALF_PI; _: 0 - HALF_PI }, 0}
+        Scale: {1.5, 1.5, 1.5}
+        HousePiece house(level_: match h % 3 { 1: 2; _: 1 }, seed: hash(h + 7000) * 0.5)
+      }
+    }
+
+    well_ {
+      Position: {road_x(HALF + 18) + 4.4, -1, HALF + 18}
+      Scale: {1.5, 1.5, 1.5}
+      CourtProps props(seed: 0)
+    }
+
+    stall_ {
+      Position: {road_x(HALF + 28) - 4.2, -1, HALF + 28}
+      Rotation: {0, HALF_PI, 0}
+      Scale: {1.5, 1.5, 1.5}
+      CourtProps props(seed: 0.15)
+    }
+
+    fire_ {
+      Position: {road_x(HALF + 32) + 5, -1, HALF + 32}
+      Scale: {1.5, 1.5, 1.5}
+      CourtProps props(seed: 0.03)
+    }
+
+    Windmill mill { Position: {62, -1, -38}; Rotation: {0, -0.9, 0} }
+
+    Walker walker_0(x0: road_x(32), z0: 32, x1: road_x(40), z1: 40, period: 9, seed: 0.11)
+    Walker walker_1(
+      x0: road_x(44) + 0.6,
+      z0: 44,
+      x1: road_x(54) + 0.6,
+      z1: 54,
+      period: 11,
+      seed: 0.37
+    )
+    Walker walker_2(
+      x0: road_x(58) - 0.6,
+      z0: 58,
+      x1: road_x(50) - 0.6,
+      z1: 50,
+      period: 8,
+      seed: 0.58
+    )
+    Walker walker_3(x0: road_x(78), z0: 78, x1: road_x(90), z1: 90, period: 13, seed: 0.83)
+    Walker walker_4(
+      x0: road_x(34) - 0.5,
+      z0: 34,
+      x1: road_x(30) - 0.5,
+      z1: 30,
+      period: 5,
+      seed: 0.24
+    )
+    Walker walker_5(x0: 44, z0: -18, x1: 54, z1: -30, period: 14, seed: 0.66)
+  }
+
   template Landscape {
     meadow : CastleMeadowBlend { Position: {0, -1.6, 0}; Box: {500, 1.2, 500} }
 
@@ -909,214 +1138,14 @@ assets {
       }
     }
 
-    const bz = river_z(road_x(70))
-    const bx = road_x(bz)
-    bridge {
-      Position: {bx, -1, bz}
-      Rotation: {0, atan2(road_x(bz + 4) - road_x(bz - 4), 8), 0}
-      deck : CastleOldWood {
-        Position: {0, 0.32, 0}
-        Box: {3, 0.14, 8}
-        texture.Transform: {scale_x: 1, scale_y: 4}
-      }
-
-      ramp_a : CastleOldWood {
-        Position: {0, 0.15, 4.6}
-        Rotation: {0.2, 0, 0}
-        Box: {3, 0.12, 1.6}
-        texture.Transform: {scale_x: 1, scale_y: 1}
-      }
-
-      ramp_b : CastleOldWood {
-        Position: {0, 0.15, -4.6}
-        Rotation: {-0.2, 0, 0}
-        Box: {3, 0.12, 1.6}
-        texture.Transform: {scale_x: 1, scale_y: 1}
-      }
-
-      for p in 0..2 {
-        const px = match p { 0: -1.45; _: 1.45 }
-        "rail_{p}" : CastleTimber { Position: {px, 1.0, 0}; Box: {0.1, 0.1, 8} }
-
-        for q in 0..5 {
-          "post_{p}_{q}" : CastleTimber {
-            Position: {px, 0.65, -4 + q * 2}
-            Box: {0.14, 0.75, 0.14}
-          }
-        }
-      }
-
-      for q in 0..3 {
-        "pile_{q}" : CastleTimber { Position: {0, 0, -2 + q * 2}; Box: {2.8, 0.5, 0.25} }
-      }
-    }
-
-    for gx in 0..15 {
-      for gz in 0..15 {
-        const i = gx * 15 + gz
-        const cx = (gx - 7) * 16 + (hash(i + 4000) - 0.5) * 2
-        const cz = (gz - 7) * 16 + (hash(i + 4100) - 0.5) * 2
-        const plot = abs(cx) < HALF + 13 && abs(cz) < HALF + 13
-        const road = cz > 20 && abs(cx - road_x(cz)) < 11
-        const river = abs(cz - river_z(cx)) < 12
-        const forest = cz < -56
-        const hamlet = cz > HALF && cz < HALF + 34 && abs(cx - road_x(cz)) < 22
-        const mill = abs(cx - 62) < 14 && abs(cz + 38) < 14
-
-        if !plot && !road && !river && !forest && !hamlet && !mill && hash(i + 4200) > 0.12 {
-          Field "field_{i}"(
-            t: floor(hash(i + 4300) * 5),
-            seed: hash(i + 4400),
-            size: 13.5 + hash(i + 4500)
-          ) {
-            Position: {cx, 0, cz}
-          }
-
-          if hash(i + 4600) > 0.35 {
-            "hedge_{i}" : CastleLeafDark {
-              Position: {cx, -0.75, cz - 7.7}
-              Box: {15, 0.55, 0.6}
-              texture.Transform: {scale_x: 6, scale_y: 0.4}
-            }
-          }
-
-          if hash(i + 4700) > 0.45 {
-            "hedge_e_{i}" : CastleLeafDark {
-              Position: {cx + 7.7, -0.75, cz}
-              Box: {0.6, 0.55, 15}
-              texture.Transform: {scale_x: 6, scale_y: 0.4}
-            }
-          }
-
-          if hash(i + 4800) > 0.55 {
-            "copse_{i}" {
-              Position: {cx + 7.7, -1, cz - 7.7}
-              Scale: {1.8, 1.8, 1.8}
-              WildTree tree(seed: hash(i + 4900))
-            }
-          }
-        }
-      }
-    }
-
-    for i in 0..240 {
-      const tx = -150 + hash(i * 3 + 5001) * 300
-      const tz = -58 - hash(i * 7 + 5002) * 100 - hash(i + 5003) * 6
-      "forest_{i}" {
-        Position: {tx, -1, tz}
-        Scale: {1.7 + hash(i + 5004) * 0.8, 1.7 + hash(i + 5004) * 0.8, 1.7 + hash(i + 5004) * 0.8}
-        WildTree tree(seed: hash(i * 13 + 5005) * 0.6)
-      }
-    }
-
-    for i in 0..90 {
-      const a = hash(i * 7 + 3) * 6.283
-      const r = HALF + 5 + hash(i * 5 + 11) * 46
-      const tx = sin(a) * r
-      const tz = cos(a) * r
-      const clear = abs(tx) > HALF + 3 || abs(tz) > HALF + 3
-      const off_road = tz < HALF - 2 || abs(tx - road_x(tz)) > 4
-      const off_river = abs(tz - river_z(tx)) > 5
-
-      if clear && off_road && off_river && hash(i + 6000) < 0.5 {
-        "tree_{i}" {
-          Position: {tx, -1, tz}
-          Scale: {1.5, 1.5, 1.5}
-          WildTree tree(seed: hash(i * 13 + 1))
-        }
-      }
-    }
-
-    for h in 0..8 {
-      const hz = HALF + 7 + h * 3.6
-      const side = match h % 2 { 0: -1; _: 1 }
-      "cottage_{h}" {
-        Position: {road_x(hz) + side * 4.4, -1, hz}
-        Rotation: {0, match side { -1: HALF_PI; _: 0 - HALF_PI }, 0}
-        Scale: {1.5, 1.5, 1.5}
-        HousePiece house(level_: match h % 3 { 1: 2; _: 1 }, seed: hash(h + 7000) * 0.5)
-      }
-    }
-
-    well_ {
-      Position: {road_x(HALF + 18) + 4.4, -1, HALF + 18}
-      Scale: {1.5, 1.5, 1.5}
-      CourtProps props(seed: 0)
-    }
-
-    stall_ {
-      Position: {road_x(HALF + 28) - 4.2, -1, HALF + 28}
-      Rotation: {0, HALF_PI, 0}
-      Scale: {1.5, 1.5, 1.5}
-      CourtProps props(seed: 0.15)
-    }
-
-    fire_ {
-      Position: {road_x(HALF + 32) + 5, -1, HALF + 32}
-      Scale: {1.5, 1.5, 1.5}
-      CourtProps props(seed: 0.03)
-    }
-
-    Windmill mill { Position: {62, -1, -38}; Rotation: {0, -0.9, 0} }
-
-    Walker walker_0(x0: road_x(32), z0: 32, x1: road_x(40), z1: 40, period: 9, seed: 0.11)
-    Walker walker_1(
-      x0: road_x(44) + 0.6,
-      z0: 44,
-      x1: road_x(54) + 0.6,
-      z1: 54,
-      period: 11,
-      seed: 0.37
-    )
-    Walker walker_2(
-      x0: road_x(58) - 0.6,
-      z0: 58,
-      x1: road_x(50) - 0.6,
-      z1: 50,
-      period: 8,
-      seed: 0.58
-    )
-    Walker walker_3(x0: road_x(78), z0: 78, x1: road_x(90), z1: 90, period: 13, seed: 0.83)
-    Walker walker_4(
-      x0: road_x(34) - 0.5,
-      z0: 34,
-      x1: road_x(30) - 0.5,
-      z1: 30,
-      period: 5,
-      seed: 0.24
-    )
-    Walker walker_5(x0: 44, z0: -18, x1: 54, z1: -30, period: 14, seed: 0.66)
-
-    for i in 0..16 {
-      const a = i * 0.39 + hash(i + 300) * 0.3
-      const r = 170 + hash(i + 400) * 50
-      "hill_{i}" : CastleFarHill {
-        Position: {sin(a) * r, -18, cos(a) * r}
-        Scale: {34 + hash(i + 500) * 30, 14 + hash(i + 600) * 18, 30 + hash(i + 700) * 20}
-        Sphere: {radius: 1, segments: 24, smooth: true}
-      }
-    }
-
-    for i in 0..10 {
-      const a = hash(i + 900) * 6.283
-      const r = HALF + 8 + hash(i + 950) * 30
-      const bxr = sin(a) * r
-      const bzr = cos(a) * r
-
-      if abs(bzr - river_z(bxr)) > 5 && (bzr < HALF - 2 || abs(bxr - road_x(bzr)) > 4) {
-        "boulder_{i}" : CastleRock {
-          Position: {bxr, -1, bzr}
-          Rotation: {hash(i + 990), hash(i + 991) * 6, 0}
-          IcoSphere: {radius: 0.5 + hash(i + 992) * 0.6, segments: 1}
-        }
-      }
-    }
+    Countryside countryside()
+    Village village()
   }
 
   template Board {
     Landscape land()
 
-    for i in 0..CELLS {
+    for i in 0..GRID * GRID {
       Tile "cell_{i}"(idx: i)
     }
   }

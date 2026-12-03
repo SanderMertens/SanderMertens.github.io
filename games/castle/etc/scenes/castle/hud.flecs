@@ -1,8 +1,5 @@
-// The HUD, a screen space scene drawn over the world: the crest, name and rank of the realm at
-// the top left, the treasury at the top right, messages in the middle, the panel of the selected
-// piece on the right and the toolbar at the bottom. Panels are oak boards bound with iron brackets,
-// hints and messages are parchment, and the icons are drawings in castle/ui (castle/textures/
-// generate.py writes the wood and parchment).
+// The HUD, a screen space scene drawn over the world: the realm's crest, name and rank, the
+// treasury, messages, the panel of the selected piece and the toolbar.
 
 using flecs.script
 using flecs.script.math
@@ -365,7 +362,7 @@ assets {
   }
 
   template RealmCard {
-    const top_rank = rank >= RANKS - 1
+    const top_rank = rank >= ranks.count() - 1
     const lo = rank_need(rank)
     const hi = rank_need(rank + 1)
     const ratio = top_rank ? 1 : (prestige - lo) / (hi - lo)
@@ -430,7 +427,8 @@ assets {
   template TreasuryCard {
     Layout: {direction: Column}
 
-    const keep_next = keep_level >= 1 && keep_level < max_level(K_KEEP) ? keep_folk(keep_level + 1) : 0
+    const keep_open = keep_level >= 1 && keep_level < max_level(K_KEEP)
+    const keep_next = keep_open ? keep_folk(keep_level + 1) : 0
 
     WoodPanel panel(w: 618, h: 86, pad: 14, u: 0.4, v: 0.3) {
       row {
@@ -522,8 +520,15 @@ assets {
     const ts = cost_stone(ht, 1)
     const tf = food_need(ht, 1)
     const short: Rgb = {168, 44, 30}
+    const t_line = "{kind_name(tool)}: a line of {span:.0}, up to " +
+      "{span * cost_gold(tool, 1):.0} gold and {span * cost_stone(tool, 1):.0} stone. " +
+      "Let go to build it, Esc to cancel."
+    const t_quarry = "Quarry: dig it into a stone deposit, where grey rock breaks through the " +
+      "grass.{turn_}"
+    const t_drag = "{kind_name(tool)}: click, or drag a straight line across the plot. " +
+      "Esc puts the tool down."
     const text = match painting {
-      true: "{kind_name(tool)}: a line of {span:.0}, up to {span * cost_gold(tool, 1):.0} gold and {span * cost_stone(tool, 1):.0} stone. Let go to build it, Esc to cancel."
+      true: t_line
       _: match ht > 0 {
         true: kind_blurb(ht)
         _: match hk > 0 {
@@ -535,10 +540,10 @@ assets {
             }
           }
           _: match tool == K_QUARRY && !hd {
-            true: "Quarry: dig it into a stone deposit, where grey rock breaks through the grass.{turn_}"
+            true: t_quarry
             _: match tool > 0 {
               true: match drag_tool(tool) {
-                true: "{kind_name(tool)}: click, or drag a straight line across the plot. Esc puts the tool down."
+                true: t_drag
                 _: "{kind_name(tool)}: click the plot.{turn_} Esc puts the tool down."
               }
               _: match hd {
@@ -765,6 +770,265 @@ assets {
     Caption value_(text: value, size: 13, color: color)
   }
 
+  template InfoStats {
+    prop k: i32 = 0
+    prop lvl: i32 = 0
+    prop ruined: bool = false
+    prop safe: bool = false
+    prop top: bool = false
+    prop pts: f64 = 0
+    prop eats: f64 = 0
+    prop people: i32 = 0
+    prop coin: f64 = 0
+    prop r: i32 = 0
+    prop m: i32 = 0
+    prop smith: bool = false
+
+    const raid_text = "none, bandits steal up to {raid_loot(lvl):.0} gold"
+
+    Layout: {direction: Column, spacing: 2}
+    Item: {width: {mode: Grow}}
+    folk_slot {
+      Layout: {direction: Column}
+      Item: {width: {mode: Grow}}
+
+      if !ruined && people > 0 {
+        InfoLine line_(label: "Folk", value: "{people}")
+      }
+    }
+
+    eats_slot {
+      Layout: {direction: Column}
+      Item: {width: {mode: Grow}}
+
+      if !ruined && eats > 0 {
+        InfoLine line_(
+          label: "Eats",
+          value: "{eats:.0} food a second",
+          color: food_rate < 0 ? C_RED : C_TEXT
+        )
+      }
+    }
+
+    coin_slot {
+      Layout: {direction: Column}
+      Item: {width: {mode: Grow}}
+
+      if !ruined && coin > 0 {
+        InfoLine line_(label: "Taxes", value: "{coin:.0} gold a second")
+      }
+    }
+
+    extra_slot {
+      Layout: {direction: Column}
+      Item: {width: {mode: Grow}}
+
+      if k == K_FARM {
+        InfoLine line_(
+          label: "Grows",
+          value: "{farm_yield(research):.1} food a second",
+          color: {150, 210, 110}
+        )
+      } else if k == K_HOUSE && !ruined && !top {
+        InfoLine line_(
+          label: "Protection",
+          value: safe ? "{pts:.0} of {protect_need(lvl):.0}" : raid_text,
+          color: safe ? C_TEXT : C_RED
+        )
+      } else if k == K_KEEP && !ruined && !top {
+        InfoLine line_(
+          label: "Folk to rise",
+          value: "{folk} of {keep_folk(lvl + 1)}",
+          color: folk >= keep_folk(lvl + 1) ? C_TEXT : C_RED
+        )
+      } else if k == K_QUARRY && !ruined {
+        InfoLine line_(
+          label: "Cuts",
+          value: "{quarry_yield(mining):.1} stone a second",
+          color: {200, 200, 210}
+        )
+      } else if smith {
+        InfoLine line_(
+          label: "Farming",
+          value: match r { 0: "no research yet"; _: "{research_name(r - 1)}" }
+        )
+      }
+    }
+
+    mining_slot {
+      Layout: {direction: Column}
+      Item: {width: {mode: Grow}}
+
+      if smith {
+        InfoLine line_(
+          label: "Quarrying",
+          value: match m { 0: "no research yet"; _: "{mining_name(m - 1)}" }
+        )
+      }
+    }
+  }
+
+  template InfoActions {
+    prop i: i32 = -1
+    prop k: i32 = 0
+    prop lvl: i32 = 0
+    prop ruined: bool = false
+    prop top: bool = false
+    prop why: string = ""
+    prop g: i32 = 0
+    prop s: i32 = 0
+    prop afford: bool = false
+    prop eats: f64 = 0
+    prop r: i32 = 0
+    prop rg: i32 = 0
+    prop rs: i32 = 0
+    prop m: i32 = 0
+    prop mg: i32 = 0
+    prop ms: i32 = 0
+    prop busy: bool = false
+    prop smith: bool = false
+
+    const farm_next = "{rg}g {rs}s: farms grow {farm_yield(r + 1):.1} food"
+    const quarry_next = "{mg}g {ms}s: quarries cut {quarry_yield(m + 1):.1} stone"
+    const upgrade_eats = "{cost_text(k, lvl + 1)}, then eats {food_need(k, lvl + 1):.0} food   (U)"
+    const salvage = "Salvage {floor(spent_stone(k, lvl) / 4):.0} stone"
+    const refund = "Get back {refund_gold(k, lvl):.0}g {refund_stone(k, lvl):.0}s"
+
+    Layout: {direction: Column, spacing: 6}
+    Item: {width: {mode: Grow}}
+    primary_slot {
+      Layout: {direction: Column}
+      Item: {width: {mode: Grow}}
+
+      if smith {
+        if researching && !busy {
+          PanelButton button_(
+            label: "Researching {research_name(r)}",
+            detail: "{research_left:.0} seconds left",
+            enabled: false,
+            action: 1,
+            cell: i
+          )
+        } else if r >= farm_studies.count() {
+          PanelButton button_(
+            label: "All farming research done",
+            detail: "Your farms grow {farm_yield(r):.1} food each",
+            enabled: false,
+            action: 1,
+            cell: i
+          )
+        } else if researching {
+          PanelButton button_(
+            label: "Research {research_name(r)}",
+            detail: "The forge is busy",
+            enabled: false,
+            action: 1,
+            cell: i
+          )
+        } else if ruined {
+          PanelButton button_(
+            label: "Research {research_name(r)}",
+            detail: "The forge is cold",
+            enabled: false,
+            action: 1,
+            cell: i
+          )
+        } else if keep_level < r + 1 {
+          PanelButton button_(
+            label: "Research {research_name(r)}",
+            detail: "Needs a keep of level {r + 1}",
+            enabled: false,
+            action: 1,
+            cell: i
+          )
+        } else {
+          PanelButton button_(
+            label: "Research {research_name(r)}",
+            detail: gold >= rg && stone >= rs ? farm_next : "Needs {rg} gold and {rs} stone",
+            enabled: gold >= rg && stone >= rs, action: 1, cell: i)
+        }
+      } else if max_level(k) > 1 && !ruined {
+        if top {
+          PanelButton button_(label: "Fully upgraded", enabled: false, cell: i)
+        } else if why != "" {
+          PanelButton button_(
+            label: "Upgrade to {piece_name(k, lvl + 1)}",
+            detail: why,
+            enabled: false,
+            cell: i
+          )
+        } else {
+          PanelButton button_(
+            label: "Upgrade to {piece_name(k, lvl + 1)}",
+            detail: match afford {
+              true: food_need(k, lvl + 1) > eats ? upgrade_eats : "{cost_text(k, lvl + 1)}   (U)"
+              _: "Needs {g} gold and {s} stone"
+            },
+            enabled: afford, cell: i)
+        }
+      }
+    }
+
+    mining_slot {
+      Layout: {direction: Column}
+      Item: {width: {mode: Grow}}
+
+      if smith {
+        if busy {
+          PanelButton button_(
+            label: "Researching {mining_name(m)}",
+            detail: "{research_left:.0} seconds left",
+            enabled: false,
+            action: 3,
+            cell: i
+          )
+        } else if m >= mining_studies.count() {
+          PanelButton button_(
+            label: "All quarrying research done",
+            detail: "Your quarries cut {quarry_yield(m):.1} stone each",
+            enabled: false,
+            action: 3,
+            cell: i
+          )
+        } else if researching {
+          PanelButton button_(
+            label: "Research {mining_name(m)}",
+            detail: "The forge is busy",
+            enabled: false,
+            action: 3,
+            cell: i
+          )
+        } else if ruined {
+          PanelButton button_(
+            label: "Research {mining_name(m)}",
+            detail: "The forge is cold",
+            enabled: false,
+            action: 3,
+            cell: i
+          )
+        } else if keep_level < m + 1 {
+          PanelButton button_(
+            label: "Research {mining_name(m)}",
+            detail: "Needs a keep of level {m + 1}",
+            enabled: false,
+            action: 3,
+            cell: i
+          )
+        } else {
+          PanelButton button_(
+            label: "Research {mining_name(m)}",
+            detail: gold >= mg && stone >= ms ? quarry_next : "Needs {mg} gold and {ms} stone",
+            enabled: gold >= mg && stone >= ms, action: 3, cell: i)
+        }
+      }
+    }
+
+    PanelButton demolish_(
+      label: ruined ? "Demolish the ruin" : "Demolish",
+      detail: ruined ? salvage : refund,
+      danger: true, action: 2, cell: i)
+  }
+
   template InfoPanel {
     const i = selected
 
@@ -792,27 +1056,40 @@ assets {
       const ms = mining_stone(m)
       const busy = researching && research_track == R_MINING
       const smith = k == K_SMITH
+      const lvl_inside = "Level {lvl} of {max_level(k)}, inside the walls"
       const status = match ruined {
         true: "Abandoned"
         _: match max_level(k) > 1 {
-          true: safe ? "Level {lvl} of {max_level(k)}, inside the walls" : "Level {lvl} of {max_level(k)}"
+          true: safe ? lvl_inside : "Level {lvl} of {max_level(k)}"
           _: safe ? "Inside the walls" : "Outside the walls"
         }
       }
+      const ruin_blurb = "Hungry folk left this place. It eats nothing and pays nothing. " +
+        "Demolish it to clear the ground."
+      const cottage_blurb = "A cottage for 4 folk. Inside the walls it gathers protection and " +
+        "grows into a house; outside them bandits raid it for gold."
+      const house_blurb = "A timber house for 9 folk. Inside the walls it gathers protection and " +
+        "grows into a manor; outside them bandits raid it for gold."
+      const keep_blurb = "The seat of the lord. Its level caps the level of every other piece, " +
+        "it rises with the folk of the realm and the walls and gates rise with it."
+      const farm_blurb = "Grows {farm_yield(research):.1} food a second. The blacksmith can " +
+        "research better farming."
+      const quarry_blurb = "Cuts {quarry_yield(mining):.1} stone a second from a stone deposit. " +
+        "The blacksmith can research better quarrying."
       const blurb = match ruined {
-        true: "Hungry folk left this place. It eats nothing and pays nothing. Demolish it to clear the ground."
+        true: ruin_blurb
         _: match k == K_HOUSE {
           true: match lvl {
-            1: "A cottage for 4 folk. Inside the walls it gathers protection and grows into a house; outside them bandits raid it for gold."
-            2: "A timber house for 9 folk. Inside the walls it gathers protection and grows into a manor; outside them bandits raid it for gold."
+            1: cottage_blurb
+            2: house_blurb
             _: "A stone manor for 16 folk and their servants."
           }
           _: match k == K_KEEP {
-            true: "The seat of the lord. Its level caps the level of every other piece, it rises with the folk of the realm and the walls and gates rise with it."
+            true: keep_blurb
             _: match k == K_FARM {
-              true: "Grows {farm_yield(research):.1} food a second. The blacksmith can research better farming."
+              true: farm_blurb
               _: match k == K_QUARRY {
-                true: "Cuts {quarry_yield(mining):.1} stone a second from a stone deposit. The blacksmith can research better quarrying."
+                true: quarry_blurb
                 _: kind_blurb(k)
               }
             }
@@ -857,88 +1134,20 @@ assets {
             Rgb: C_TEXT
           }
 
-          stats {
-            Layout: {direction: Column, spacing: 2}
-            Item: {width: {mode: Grow}}
-            folk_slot {
-              Layout: {direction: Column}
-              Item: {width: {mode: Grow}}
-
-              if !ruined && people > 0 {
-                InfoLine line_(label: "Folk", value: "{people}")
-              }
-            }
-
-            eats_slot {
-              Layout: {direction: Column}
-              Item: {width: {mode: Grow}}
-
-              if !ruined && eats > 0 {
-                InfoLine line_(
-                  label: "Eats",
-                  value: "{eats:.0} food a second",
-                  color: food_rate < 0 ? C_RED : C_TEXT
-                )
-              }
-            }
-
-            coin_slot {
-              Layout: {direction: Column}
-              Item: {width: {mode: Grow}}
-
-              if !ruined && coin > 0 {
-                InfoLine line_(label: "Taxes", value: "{coin:.0} gold a second")
-              }
-            }
-
-            extra_slot {
-              Layout: {direction: Column}
-              Item: {width: {mode: Grow}}
-
-              if k == K_FARM {
-                InfoLine line_(
-                  label: "Grows",
-                  value: "{farm_yield(research):.1} food a second",
-                  color: {150, 210, 110}
-                )
-              } else if k == K_HOUSE && !ruined && !top {
-                InfoLine line_(
-                  label: "Protection",
-                  value: safe ? "{pts:.0} of {protect_need(lvl):.0}" : "none, bandits steal up to {raid_loot(lvl):.0} gold",
-                  color: safe ? C_TEXT : C_RED
-                )
-              } else if k == K_KEEP && !ruined && !top {
-                InfoLine line_(
-                  label: "Folk to rise",
-                  value: "{folk} of {keep_folk(lvl + 1)}",
-                  color: folk >= keep_folk(lvl + 1) ? C_TEXT : C_RED
-                )
-              } else if k == K_QUARRY && !ruined {
-                InfoLine line_(
-                  label: "Cuts",
-                  value: "{quarry_yield(mining):.1} stone a second",
-                  color: {200, 200, 210}
-                )
-              } else if smith {
-                InfoLine line_(
-                  label: "Farming",
-                  value: match r { 0: "no research yet"; _: "{research_name(r - 1)}" }
-                )
-              }
-            }
-
-            mining_slot {
-              Layout: {direction: Column}
-              Item: {width: {mode: Grow}}
-
-              if smith {
-                InfoLine line_(
-                  label: "Quarrying",
-                  value: match m { 0: "no research yet"; _: "{mining_name(m - 1)}" }
-                )
-              }
-            }
-          }
+          InfoStats stats(
+            k: k,
+            lvl: lvl,
+            ruined: ruined,
+            safe: safe,
+            top: top,
+            pts: pts,
+            eats: eats,
+            people: people,
+            coin: coin,
+            r: r,
+            m: m,
+            smith: smith
+          )
 
           bar_slot {
             Layout: {direction: Column}
@@ -955,141 +1164,26 @@ assets {
           }
 
           grow { Item: {height: {mode: Grow}} }
-          actions {
-            Layout: {direction: Column, spacing: 6}
-            Item: {width: {mode: Grow}}
-            primary_slot {
-              Layout: {direction: Column}
-              Item: {width: {mode: Grow}}
-
-              if smith {
-                if researching && !busy {
-                  PanelButton button_(
-                    label: "Researching {research_name(r)}",
-                    detail: "{research_left:.0} seconds left",
-                    enabled: false,
-                    action: 1,
-                    cell: i
-                  )
-                } else if r >= RESEARCH_MAX {
-                  PanelButton button_(
-                    label: "All farming research done",
-                    detail: "Your farms grow {farm_yield(r):.1} food each",
-                    enabled: false,
-                    action: 1,
-                    cell: i
-                  )
-                } else if researching {
-                  PanelButton button_(
-                    label: "Research {research_name(r)}",
-                    detail: "The forge is busy",
-                    enabled: false,
-                    action: 1,
-                    cell: i
-                  )
-                } else if ruined {
-                  PanelButton button_(
-                    label: "Research {research_name(r)}",
-                    detail: "The forge is cold",
-                    enabled: false,
-                    action: 1,
-                    cell: i
-                  )
-                } else if keep_level < r + 1 {
-                  PanelButton button_(
-                    label: "Research {research_name(r)}",
-                    detail: "Needs a keep of level {r + 1}",
-                    enabled: false,
-                    action: 1,
-                    cell: i
-                  )
-                } else {
-                  PanelButton button_(
-                    label: "Research {research_name(r)}",
-                    detail: gold >= rg && stone >= rs ? "{rg}g {rs}s: farms grow {farm_yield(r + 1):.1} food" : "Needs {rg} gold and {rs} stone",
-                    enabled: gold >= rg && stone >= rs, action: 1, cell: i)
-                }
-              } else if max_level(k) > 1 && !ruined {
-                if top {
-                  PanelButton button_(label: "Fully upgraded", enabled: false, cell: i)
-                } else if why != "" {
-                  PanelButton button_(
-                    label: "Upgrade to {piece_name(k, lvl + 1)}",
-                    detail: why,
-                    enabled: false,
-                    cell: i
-                  )
-                } else {
-                  PanelButton button_(
-                    label: "Upgrade to {piece_name(k, lvl + 1)}",
-                    detail: match afford {
-                      true: food_need(k, lvl + 1) > eats ? "{cost_text(k, lvl + 1)}, then eats {food_need(k, lvl + 1):.0} food   (U)" : "{cost_text(k, lvl + 1)}   (U)"
-                      _: "Needs {g} gold and {s} stone"
-                    },
-                    enabled: afford, cell: i)
-                }
-              }
-            }
-
-            mining_slot {
-              Layout: {direction: Column}
-              Item: {width: {mode: Grow}}
-
-              if smith {
-                if busy {
-                  PanelButton button_(
-                    label: "Researching {mining_name(m)}",
-                    detail: "{research_left:.0} seconds left",
-                    enabled: false,
-                    action: 3,
-                    cell: i
-                  )
-                } else if m >= MINING_MAX {
-                  PanelButton button_(
-                    label: "All quarrying research done",
-                    detail: "Your quarries cut {quarry_yield(m):.1} stone each",
-                    enabled: false,
-                    action: 3,
-                    cell: i
-                  )
-                } else if researching {
-                  PanelButton button_(
-                    label: "Research {mining_name(m)}",
-                    detail: "The forge is busy",
-                    enabled: false,
-                    action: 3,
-                    cell: i
-                  )
-                } else if ruined {
-                  PanelButton button_(
-                    label: "Research {mining_name(m)}",
-                    detail: "The forge is cold",
-                    enabled: false,
-                    action: 3,
-                    cell: i
-                  )
-                } else if keep_level < m + 1 {
-                  PanelButton button_(
-                    label: "Research {mining_name(m)}",
-                    detail: "Needs a keep of level {m + 1}",
-                    enabled: false,
-                    action: 3,
-                    cell: i
-                  )
-                } else {
-                  PanelButton button_(
-                    label: "Research {mining_name(m)}",
-                    detail: gold >= mg && stone >= ms ? "{mg}g {ms}s: quarries cut {quarry_yield(m + 1):.1} stone" : "Needs {mg} gold and {ms} stone",
-                    enabled: gold >= mg && stone >= ms, action: 3, cell: i)
-                }
-              }
-            }
-
-            PanelButton demolish_(
-              label: ruined ? "Demolish the ruin" : "Demolish",
-              detail: ruined ? "Salvage {floor(spent_stone(k, lvl) / 4):.0} stone" : "Get back {refund_gold(k, lvl):.0}g {refund_stone(k, lvl):.0}s",
-              danger: true, action: 2, cell: i)
-          }
+          InfoActions actions(
+            i: i,
+            k: k,
+            lvl: lvl,
+            ruined: ruined,
+            top: top,
+            why: why,
+            g: g,
+            s: s,
+            afford: afford,
+            eats: eats,
+            r: r,
+            rg: rg,
+            rs: rs,
+            m: m,
+            mg: mg,
+            ms: ms,
+            busy: busy,
+            smith: smith
+          )
         }
       }
     }

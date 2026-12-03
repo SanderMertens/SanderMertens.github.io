@@ -13,7 +13,6 @@ state {
   export const SHIP_DOCKED: i32 = 5
   export const SHIP_LIFTING: i32 = 6
   export const SHIP_LEAVING: i32 = 7
-  export const st_ship_count: i32 = 10
 
   fn st_ship_go(s: i32, state: i32, timer: i32) {
     st_ships[s].state = state
@@ -27,8 +26,8 @@ async {
   while true {
     await Tick
 
-    for s in 0..st_ship_count {
-      const cargo = s >= 5
+    for s in 0..st_fleet * 2 {
+      const cargo = s >= st_fleet
       const ship = st_ships[s]
       const state = ship.state
       const timer = ship.timer
@@ -42,7 +41,9 @@ async {
           st_next_cargo = st_beat + max(12, 34 - st_reputation / 8 - st_cargo_docks * 3)
           st_ship_go(s, SHIP_ARRIVING, 6)
         } else if !cargo && st_pax_docks > 0 && st_beat >= st_next_pax {
-          st_next_pax = st_beat + max(9, 30 - st_reputation / 6 - st_pax_docks * 3 - st_residents / 10)
+          st_next_pax = st_beat + max(
+            9, 30 - st_reputation / 6 - st_pax_docks * 3 - st_residents / 10
+          )
           st_ship_go(s, SHIP_ARRIVING, 6)
         }
       } else if state == SHIP_ARRIVING {
@@ -60,7 +61,7 @@ async {
         const pad_kind = cargo ? K_CARGO : K_PAX
         mut pad: i32 = -1
 
-        for i in 0..st_slots {
+        for i in 0..st_grid.count() {
           if st_grid[i] == pad_kind && !st_pad_busy[i] {
             pad = i
             break

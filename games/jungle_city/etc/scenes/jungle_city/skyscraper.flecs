@@ -141,7 +141,7 @@ assets {
     }
   }
 
-  template CanopySkyscraper {
+  template CanopySkyscraperStacked {
     prop floors: i32 = 20
     prop variant: i32 = 0
     prop floorplan: i32 = 0
@@ -152,7 +152,6 @@ assets {
     prop sx: f32 = 1
     prop sz: f32 = 1
     const height = floors * 3.2
-    const windows: math.Rng = {seed: variant + 314159}
     Scale: {sx, 1, sz}
 
     if floorplan == 0 {
@@ -265,7 +264,13 @@ assets {
         Position: {0, 1.475 + height, 1.2}
         Scale: {0.5, 0.65, 0.5}
       }
-    } else if floorplan == 3 {
+    }
+  }
+
+  template CanopySkyscraperTerraced : CanopySkyscraperStacked {
+    const height = floors * 3.2
+
+    if floorplan == 3 {
       const bays = math.max(1, math.round(math.PI * 2.3 * (sx + sz) / 3.2))
       CanopyPlinth(round: true, radius: 4.4, variant: variant) {}
       core : CanopyFacade {
@@ -351,7 +356,14 @@ assets {
           CanopyDownpipe(length: height * 0.9) { Position: {0.9, 0, 0.5} }
         }
       }
-    } else if floorplan == 4 {
+    }
+  }
+
+  template CanopySkyscraper : CanopySkyscraperTerraced {
+    const height = floors * 3.2
+    const windows: math.Rng = {seed: variant + 314159}
+
+    if floorplan == 4 {
       const levels: i32 = math.floor(floors * 0.72)
 
       for side in 0..2 {
@@ -402,7 +414,7 @@ assets {
           Box: {0.45, 7.5, 0.65}
         }
       }
-    } else {
+    } else if floorplan < 0 || floorplan > 4 {
       CanopyPlinth(round: true, radius: 4.8, variant: variant) { Position: {0, 0, 1.1} }
 
       for f in 0..floors {

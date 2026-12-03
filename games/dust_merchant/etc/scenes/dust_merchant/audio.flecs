@@ -1,18 +1,7 @@
-// The sound of the dust merchant: script only, on the components of box.audio (docs/audio.md).
+// The sound of the dust merchant, on the components of box.audio (docs/audio.md). The engine
+// drone sits on the starboard pod; its level follows the main bus and the reactor, not eng_rpm.
 //
-// - Buses: ui for the controls, world for the engine and cabin_verb, the reverb of the cabin,
-//   which world sends to; music for the track. All of them go into the master.
-// - The controls of widgets.flecs play the synth sounds below from their input handlers, the
-//   same async blocks that flip and turn them, each with a pitch variance so that no two clicks
-//   are the same.
-// - The engine is a looping synth drone at a fixed pitch, placed on the starboard engine pod
-//   behind the cabin, so it pans and changes level as the camera moves between the stations.
-//   Its level follows the main bus and the reactor; its pitch does not follow eng_rpm.
-// - The music is assets/dust_merchant_loop.ogg, a loop of 32 seconds that make_music.py renders
-//   with the synth of box from music_score.flecs.
-//
-// Included after state.flecs, whose muts the engine reads, and before widgets.flecs, whose
-// controls play the sounds.
+// Included after state.flecs, whose muts the engine reads, and before widgets.flecs.
 using flecs.script
 using box.transform
 using box.audio
@@ -33,7 +22,6 @@ assets {
   ui { Bus: {output: master, kind: ChannelSfx, volume: 0.55} }
   music { Bus: {output: master, volume: 0.45} }
 
-  // A toggle switch: a hard snap of noise over a falling tick and the knock of its body
   prefab SfxToggle {
     Output: {bus: ui}
     Sound: {seed: 21, pitch_variance: 0.08, level_variance: 0.12}
@@ -54,7 +42,7 @@ assets {
     }
   }
 
-  // The red guard of the main switch, a plastic lid that flops open or shut
+  // The red guard of the main switch
   prefab SfxGuard {
     Output: {bus: ui}
     Sound: {seed: 22, pitch_variance: 0.06, level_variance: 0.1}
@@ -66,7 +54,6 @@ assets {
     }
   }
 
-  // The detent of a knob or a lever, a tiny bright tick
   prefab SfxDetent {
     Output: {bus: ui}
     Sound: {seed: 23, pitch_variance: 0.12, level_variance: 0.2}
@@ -76,7 +63,6 @@ assets {
     ping { Oscillator: {wave: Sine, frequency: 3400, level: 0.3} }
   }
 
-  // A cap button going down or coming up, soft and short
   prefab SfxButton {
     Output: {bus: ui}
     Sound: {seed: 24, pitch_variance: 0.06, level_variance: 0.1}
@@ -86,7 +72,6 @@ assets {
     tone { Oscillator: {wave: Sine, frequency: 720, frequency_end: 480, sweep: 0.03, level: 0.45} }
   }
 
-  // A circuit breaker popping out or pushed back in: a clack
   prefab SfxBreaker {
     Output: {bus: ui}
     Sound: {seed: 25, pitch_variance: 0.07, level_variance: 0.1}
@@ -98,7 +83,6 @@ assets {
     }
   }
 
-  // A hand slapping the radio: a dull thump
   prefab SfxThump {
     Output: {bus: ui}
     Sound: {seed: 26, pitch_variance: 0.05, level_variance: 0.1}

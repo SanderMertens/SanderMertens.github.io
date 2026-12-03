@@ -69,7 +69,9 @@ state {
   fn hull_pt(s: f32, t: f32) -> P3 {
     const low = hull_sill(s)
     {
-      hull_half(s) * arc_x(t), low + (hull_crown(s) - low) * arc_y(t) + hull_ridge(s) * sqr(max(1 - abs(t), 0)), hull_z(s)
+      hull_half(s) * arc_x(t),
+      low + (hull_crown(s) - low) * arc_y(t) + hull_ridge(s) * sqr(max(1 - abs(t), 0)),
+      hull_z(s)
     }
   }
 
@@ -219,7 +221,9 @@ state {
   fn pod_top(t: f32, side: f32, across: f32, lift: f32) -> P3 {
     const q = abs(across)
     {
-      side * pod_x(t) + across * pod_w(t), pod_y(t) + pod_h(t) * (0.5 - q * q * 1.25) + lift, pod_z(t)
+      side * pod_x(t) + across * pod_w(t),
+      pod_y(t) + pod_h(t) * (0.5 - q * q * 1.25) + lift,
+      pod_z(t)
     }
   }
 
@@ -881,10 +885,105 @@ assets {
     }
   }
 
-  template Sponson {
+  template SponsonIntake {
     prop side: f32 = 1
 
     const eg = eng_rpm
+    const lip = pod_top(1, side, 0, 0)
+    Position: {side * pod_x(1), pod_y(1), pod_z(1) - 0.18}
+    Rotation: {PI / 2, 0, 0}
+    Ignore
+    cowl : Soot {
+      Position: {0, 0, 0}
+      Frustum: {radius_bottom: 0.33, radius_top: 0.46, length: 0.42, segments: 32, smooth: true}
+      NoShadow
+    }
+
+    lip_ring : BareSteel {
+      Position: {0, -0.22, 0}
+      Torus: {radius: 0.46, tube: 0.034, segments: 36, rings: 10, smooth: true}
+      Rgb: {132, 128, 118}
+      NoShadow
+    }
+
+    band : Oxide {
+      Position: {0, 0.17, 0}
+      Cylinder: {radius: 0.35, length: 0.06, segments: 32, smooth: true}
+      NoShadow
+    }
+
+    throat {
+      Position: {0, -0.1, 0}
+      Cylinder: {radius: 0.3, length: 0.02, segments: 28, smooth: true}
+      Rgb: {4, 4, 5}
+      Emissive: {strength: 0.02 + eg * 2.4, color: {255, 150, 70}}
+      Transition: [Emissive: {duration: 0.5}]
+      NoShadow
+    }
+
+    hub : BareSteel {
+      Position: {0, -0.32, 0}
+      Rotation: {PI, 0, 0}
+      Cone: {radius: 0.13, length: 0.42, segments: 18, smooth: true}
+      NoShadow
+    }
+
+    for i in 0..8 {
+      "vane_{i}" : Soot {
+        Rotation: {0, i * PI / 4, 0}
+        blade : Soot { Position: {0.29, -0.14, 0}; Box: {0.34, 0.26, 0.016}; NoShadow }
+      }
+    }
+  }
+
+  template SponsonLance {
+    prop side: f32 = 1
+
+    Tube3 shaft(
+      a: pod_top(0.86, side, 0 - side * 0.24, 0.1),
+      b: {side * 2.36, 0.74, -10.8},
+      r: 0.03,
+      tone: {92, 90, 86}
+    )
+    Tube3 strut_a(
+      a: pod_top(0.86, side, 0 - side * 0.24, 0),
+      b: pod_top(0.86, side, 0 - side * 0.24, 0.11),
+      r: 0.022,
+      tone: {60, 58, 54}
+    )
+    Tube3 strut_b(
+      a: pod_top(0.97, side, 0 - side * 0.2, -0.02),
+      b: {side * 2.48, 0.73, pod_z(0.97)},
+      r: 0.018,
+      tone: {60, 58, 54}
+    )
+
+    for i in 0..5 {
+      "collar_{i}" : BareSteel {
+        Position: {
+          lerp(pod_top(0.86, side, 0 - side * 0.24, 0.1).x, side * 2.36, 0.15 + i * 0.17),
+          lerp(pod_top(0.86, side, 0 - side * 0.24, 0.1).y, 0.74, 0.15 + i * 0.17),
+          lerp(pod_top(0.86, side, 0 - side * 0.24, 0.1).z, -10.8, 0.15 + i * 0.17)
+        }
+        Rotation: {PI / 2, 0, 0}
+        Cylinder: {radius: 0.05, length: 0.05, segments: 12, smooth: true}
+        Rgb: {112, 108, 100}
+        NoShadow
+        Ignore
+      }
+    }
+
+    head : Soot {
+      Position: {side * 2.36, 0.74, -10.95}
+      Rotation: {PI / 2, 0, 0}
+      Frustum: {radius_bottom: 0.05, radius_top: 0.13, length: 0.3, segments: 18, smooth: true}
+      NoShadow
+      Ignore
+    }
+  }
+
+  template Sponson {
+    prop side: f32 = 1
 
     body : HullPlate {
       Position: {0, 0, 0}
@@ -998,97 +1097,8 @@ assets {
       }
     }
 
-    intake {
-      const lip = pod_top(1, side, 0, 0)
-      Position: {side * pod_x(1), pod_y(1), pod_z(1) - 0.18}
-      Rotation: {PI / 2, 0, 0}
-      Ignore
-      cowl : Soot {
-        Position: {0, 0, 0}
-        Frustum: {radius_bottom: 0.33, radius_top: 0.46, length: 0.42, segments: 32, smooth: true}
-        NoShadow
-      }
-
-      lip_ring : BareSteel {
-        Position: {0, -0.22, 0}
-        Torus: {radius: 0.46, tube: 0.034, segments: 36, rings: 10, smooth: true}
-        Rgb: {132, 128, 118}
-        NoShadow
-      }
-
-      band : Oxide {
-        Position: {0, 0.17, 0}
-        Cylinder: {radius: 0.35, length: 0.06, segments: 32, smooth: true}
-        NoShadow
-      }
-
-      throat {
-        Position: {0, -0.1, 0}
-        Cylinder: {radius: 0.3, length: 0.02, segments: 28, smooth: true}
-        Rgb: {4, 4, 5}
-        Emissive: {strength: 0.02 + eg * 2.4, color: {255, 150, 70}}
-        Transition: [Emissive: {duration: 0.5}]
-        NoShadow
-      }
-
-      hub : BareSteel {
-        Position: {0, -0.32, 0}
-        Rotation: {PI, 0, 0}
-        Cone: {radius: 0.13, length: 0.42, segments: 18, smooth: true}
-        NoShadow
-      }
-
-      for i in 0..8 {
-        "vane_{i}" : Soot {
-          Rotation: {0, i * PI / 4, 0}
-          blade : Soot { Position: {0.29, -0.14, 0}; Box: {0.34, 0.26, 0.016}; NoShadow }
-        }
-      }
-    }
-
-    lance {
-      Tube3 shaft(
-        a: pod_top(0.86, side, 0 - side * 0.24, 0.1),
-        b: {side * 2.36, 0.74, -10.8},
-        r: 0.03,
-        tone: {92, 90, 86}
-      )
-      Tube3 strut_a(
-        a: pod_top(0.86, side, 0 - side * 0.24, 0),
-        b: pod_top(0.86, side, 0 - side * 0.24, 0.11),
-        r: 0.022,
-        tone: {60, 58, 54}
-      )
-      Tube3 strut_b(
-        a: pod_top(0.97, side, 0 - side * 0.2, -0.02),
-        b: {side * 2.48, 0.73, pod_z(0.97)},
-        r: 0.018,
-        tone: {60, 58, 54}
-      )
-
-      for i in 0..5 {
-        "collar_{i}" : BareSteel {
-          Position: {
-            lerp(pod_top(0.86, side, 0 - side * 0.24, 0.1).x, side * 2.36, 0.15 + i * 0.17),
-            lerp(pod_top(0.86, side, 0 - side * 0.24, 0.1).y, 0.74, 0.15 + i * 0.17),
-            lerp(pod_top(0.86, side, 0 - side * 0.24, 0.1).z, -10.8, 0.15 + i * 0.17)
-          }
-          Rotation: {PI / 2, 0, 0}
-          Cylinder: {radius: 0.05, length: 0.05, segments: 12, smooth: true}
-          Rgb: {112, 108, 100}
-          NoShadow
-          Ignore
-        }
-      }
-
-      head : Soot {
-        Position: {side * 2.36, 0.74, -10.95}
-        Rotation: {PI / 2, 0, 0}
-        Frustum: {radius_bottom: 0.05, radius_top: 0.13, length: 0.3, segments: 18, smooth: true}
-        NoShadow
-        Ignore
-      }
-    }
+    SponsonIntake intake(side: side)
+    SponsonLance lance(side: side)
 
     tip_light {
       Position: {side * 2.36, 0.88, -10.9}
@@ -1311,7 +1321,8 @@ assets {
     prop z: f32 = 0
     prop drop: f32 = 0.18
 
-    const swing = sin(clock * 1.9) * 0.05 + sin(clock * 0.7) * 0.04 + shake * sin(clock * 21) * 0.26 - attitude_roll * 0.3
+    const swing = sin(clock * 1.9) * 0.05 + sin(clock * 0.7) * 0.04 +
+      shake * sin(clock * 21) * 0.26 - attitude_roll * 0.3
 
     Position: {x, y, z}
     Rotation: {sin(clock * 1.3) * 0.03, 0, swing}

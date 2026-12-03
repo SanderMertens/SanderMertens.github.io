@@ -1,7 +1,5 @@
 // The camera orbits a point on the plot: WASD or the arrow keys move the point, Q and E turn
-// around it, the right mouse button drags the view around, the wheel or + and - zoom. The number
-// keys and P pick a tool, X the demolish tool, R turns the piece before it is placed, U upgrades the
-// selected piece, Escape puts the tool down and clears the selection.
+// around it, the right mouse button drags the view around, the wheel or + and - zoom.
 
 using flecs.script
 using flecs.script.math
@@ -15,7 +13,6 @@ using state
 using assets
 
 assets {
-  // An action that picks tool t
   template ToolKey {
     prop t: i32 = 1
     prop key: Key = Num1
@@ -158,16 +155,26 @@ async {
     last = now
     clock += dt
 
-    const px = bool_f(castle_actions.PanRight[ActionState].down) - bool_f(castle_actions.PanLeft[ActionState].down)
-    const pz = bool_f(castle_actions.PanDown[ActionState].down) - bool_f(castle_actions.PanUp[ActionState].down)
-    const turn = bool_f(castle_actions.TurnLeft[ActionState].down) - bool_f(castle_actions.TurnRight[ActionState].down)
-    const zoom = bool_f(castle_actions.ZoomOut[ActionState].down) - bool_f(castle_actions.ZoomIn[ActionState].down)
+    const pan_r = bool_f(castle_actions.PanRight[ActionState].down)
+    const pan_l = bool_f(castle_actions.PanLeft[ActionState].down)
+    const pan_d = bool_f(castle_actions.PanDown[ActionState].down)
+    const pan_u = bool_f(castle_actions.PanUp[ActionState].down)
+    const turn_l = bool_f(castle_actions.TurnLeft[ActionState].down)
+    const turn_r = bool_f(castle_actions.TurnRight[ActionState].down)
+    const zoom_o = bool_f(castle_actions.ZoomOut[ActionState].down)
+    const zoom_i = bool_f(castle_actions.ZoomIn[ActionState].down)
+    const px = pan_r - pan_l
+    const pz = pan_d - pan_u
+    const turn = turn_l - turn_r
+    const zoom = zoom_o - zoom_i
     const mouse = Input[Input].mouse
 
     if px != 0 || pz != 0 {
       const speed = view_dist * 0.75 * dt
-      view_x = clamp(view_x + (cos(view_yaw) * px + sin(view_yaw) * pz) * speed, -HALF - 2, HALF + 2)
-      view_z = clamp(view_z + (cos(view_yaw) * pz - sin(view_yaw) * px) * speed, -HALF - 2, HALF + 2)
+      const step_x = (cos(view_yaw) * px + sin(view_yaw) * pz) * speed
+      const step_z = (cos(view_yaw) * pz - sin(view_yaw) * px) * speed
+      view_x = clamp(view_x + step_x, -HALF - 2, HALF + 2)
+      view_z = clamp(view_z + step_z, -HALF - 2, HALF + 2)
     }
 
     if turn != 0 {

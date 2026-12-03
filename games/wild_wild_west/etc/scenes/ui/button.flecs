@@ -79,10 +79,9 @@ template HeadlessPressable {
   }
 }
 
-// Behavior of a push button. A click, Enter or Space activates it: with an action the
-// ActionTrigger taps it, without one the button reports a change (ui.changed). Space shows the
-// pressed look while it is down. The pointer shows a hand over it, a crossed circle while it is
-// disabled.
+// Behavior of a push button. A click, Enter or Space activates it: the ActionTrigger taps its
+// action, or without one the button reports a change (ui.changed). Space shows the pressed look
+// while down. The pointer shows a hand over it, a crossed circle while disabled.
 template HeadlessButton : HeadlessPressable {
   prop label: string = "Button"
   prop action: entity = 0
@@ -122,6 +121,7 @@ template Button : HeadlessButton {
   const pad = t.padding * 1.5
   const filled = variant == "primary" || variant == "danger"
   const edge = ring ? t.focus : t.border
+  const idle = down ? t.pressed : hover ? t.hover : t.surface
 
   Layout: {direction: Row, padding: {0, 0, pad, pad}, h: Center, v: Middle}
   Item: {
@@ -129,9 +129,8 @@ template Button : HeadlessButton {
     height: {mode: Fixed, value: t.control_height}
   }
   Rect: {1, 1}
-  Rgb: variant == "danger" ? t.danger : filled ? t.accent : down ? t.pressed : hover ? t.hover : t.surface
+  Rgb: variant == "danger" ? t.danger : filled ? t.accent : idle
 
-  // A filled button lightens while hovered and darkens while pressed
   Tint: filled && down ? {0, 0, 0, 60} : {255, 255, 255, filled && hover ? 40 : 0}
   Transition: [Rgb: WidgetFade, Tint: WidgetFade]
 

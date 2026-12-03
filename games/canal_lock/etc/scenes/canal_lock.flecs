@@ -52,10 +52,12 @@ sky {
   Atmosphere: {
     sun: sky,
     units_per_km: 600,
-    rayleigh: {scale_height: 8, scattering_scale: 2.4},
-    mie: {scale_height: 1.6, anisotropy: 0.75, scattering_scale: 3, tint: {255, 226, 190}},
-    ozone_scale: 3,
-    ground_albedo: {112, 128, 84},
+    medium: {
+      rayleigh: {scale_height: 8, scattering_scale: 2.4},
+      mie: {scale_height: 1.6, anisotropy: 0.75, scattering_scale: 3, tint: {255, 226, 190}},
+      ozone_scale: 3,
+      ground_albedo: {112, 128, 84}
+    },
     sun_disk_intensity: 10,
     sun_radius: 0.75
   }
@@ -78,8 +80,8 @@ sky {
 $ {
   box.app.FpsTarget: {60}
   Scene: {baked: true, reflections: true, punctual_shadows: true, environment: true,
-    aerial_perspective: true, alpha_cutout: true, transmission: true, triplanar: true,
-    clear_coat: true, diffuse_transmission: true, texture_scroll: true}
+    aerial_perspective: true, shader_features: {Extended: {alpha_cutout: true, transmission: true,
+    triplanar: true, clear_coat: true, diffuse_transmission: true, texture_scroll: true}}}
   ReflectionBake: {
     resolution: 128,
     budget_ms: 2,
@@ -120,7 +122,9 @@ view {
     },
     shadows: {
       enabled: hud.screen.options.body.shadows[Checkbox.mut].current,
-      resolution: 4096,
+      cascades: 3,
+      resolution: 2048,
+      interval: [1, 2, 2],
       max_distance: 120
     },
     effects: [
@@ -249,7 +253,12 @@ canal_lock {
     }
   }
 
-  LockNarrowboat boat(enabled: (lock_boat_up && lock_boat_at == 1 && lock_top_gate) || (lock_boat_at == 2 && lock_top_gate) || ((lock_boat_at == 0 || (lock_boat_at == 1 && !lock_boat_up)) && lock_bridge_up && lock_bottom_gate)) {}
+  LockNarrowboat boat(
+    enabled: (lock_boat_up && lock_boat_at == 1 && lock_top_gate) ||
+      (lock_boat_at == 2 && lock_top_gate) ||
+      ((lock_boat_at == 0 || (lock_boat_at == 1 && !lock_boat_up)) && lock_bridge_up &&
+        lock_bottom_gate)
+  ) {}
 
   bridge { LockLiftBridge: {}; Position: {-11, -1.18, 0} }
 

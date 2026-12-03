@@ -6,6 +6,69 @@ using box.material
 using box.texture
 
 assets {
+  template LoafAlbedo {
+    prop bake: f32 = 0.5
+    prop tone: entity = 0
+    prop fine_noise: entity = 0
+    prop top: entity = 0
+    prop opened: entity = 0
+    prop lip: entity = 0
+    prop flour_speck: entity = 0
+    prop dusted: entity = 0
+
+    top_light {
+      nodes.Ramp: {
+        input: tone,
+        keys: [{0.3, {224, 176, 104}}, {0.5, {206, 150, 78}}, {0.7, {176, 114, 52}}]
+      }
+    }
+
+    top_dark {
+      nodes.Ramp: {
+        input: tone,
+        keys: [{0.3, {146, 82, 32}}, {0.5, {112, 58, 22}}, {0.7, {70, 34, 12}}]
+      }
+    }
+
+    top_color { nodes.Mix: {a: top_light, b: top_dark, factor_value: {bake, bake, bake, bake}} }
+    under_light {
+      nodes.Ramp: {input: tone, keys: [{0.3, {236, 210, 162}}, {0.7, {218, 182, 126}}]}
+    }
+
+    under_dark {
+      nodes.Ramp: {input: tone, keys: [{0.3, {206, 166, 108}}, {0.7, {170, 118, 62}}]}
+    }
+
+    under_color {
+      nodes.Mix: {a: under_light, b: under_dark, factor_value: {bake, bake, bake, bake}}
+    }
+
+    crust_color { nodes.Mix: {a: under_color, b: top_color, factor: top} }
+    crumb_light {
+      nodes.Ramp: {input: fine_noise, keys: [{0.3, {242, 220, 168}}, {0.7, {226, 190, 128}}]}
+    }
+
+    crumb_dark {
+      nodes.Ramp: {input: fine_noise, keys: [{0.3, {226, 184, 118}}, {0.7, {198, 148, 84}}]}
+    }
+
+    crumb_color {
+      nodes.Mix: {a: crumb_light, b: crumb_dark, factor_value: {bake, bake, bake, bake}}
+    }
+
+    lip_light { nodes.Ramp: {input: tone, keys: [{0.3, {184, 116, 52}}, {0.7, {148, 86, 36}}]} }
+    lip_dark { nodes.Ramp: {input: tone, keys: [{0.3, {104, 54, 20}}, {0.7, {66, 32, 12}}]} }
+    lip_color { nodes.Mix: {a: lip_light, b: lip_dark, factor_value: {bake, bake, bake, bake}} }
+    flour_color {
+      nodes.Ramp: {input: flour_speck, keys: [{0.3, {226, 214, 192}}, {0.7, {242, 234, 218}}]}
+    }
+
+    with_crumb { nodes.Mix: {a: crust_color, b: crumb_color, factor: opened} }
+    with_lip { nodes.Mix: {a: with_crumb, b: lip_color, factor: lip} }
+    with_flour { nodes.Mix: {a: with_lip, b: flour_color, factor: dusted} }
+    Graph: {output: with_flour, width: 512, height: 1024}
+  }
+
   template BaguetteLoaf {
     prop length: f32 = 1.2
     prop thickness: f32 = 0.085
@@ -159,57 +222,16 @@ assets {
     dusted { nodes.Multiply: {a: flour_mask1, b: flour_open} }
 
     alb {
-      top_light {
-        nodes.Ramp: {
-          input: tone,
-          keys: [{0.3, {224, 176, 104}}, {0.5, {206, 150, 78}}, {0.7, {176, 114, 52}}]
-        }
+      LoafAlbedo: {
+        bake: bake,
+        tone: tone,
+        fine_noise: fine_noise,
+        top: top,
+        opened: opened,
+        lip: lip,
+        flour_speck: flour_speck,
+        dusted: dusted
       }
-
-      top_dark {
-        nodes.Ramp: {
-          input: tone,
-          keys: [{0.3, {146, 82, 32}}, {0.5, {112, 58, 22}}, {0.7, {70, 34, 12}}]
-        }
-      }
-
-      top_color { nodes.Mix: {a: top_light, b: top_dark, factor_value: {bake, bake, bake, bake}} }
-      under_light {
-        nodes.Ramp: {input: tone, keys: [{0.3, {236, 210, 162}}, {0.7, {218, 182, 126}}]}
-      }
-
-      under_dark {
-        nodes.Ramp: {input: tone, keys: [{0.3, {206, 166, 108}}, {0.7, {170, 118, 62}}]}
-      }
-
-      under_color {
-        nodes.Mix: {a: under_light, b: under_dark, factor_value: {bake, bake, bake, bake}}
-      }
-
-      crust_color { nodes.Mix: {a: under_color, b: top_color, factor: top} }
-      crumb_light {
-        nodes.Ramp: {input: fine_noise, keys: [{0.3, {242, 220, 168}}, {0.7, {226, 190, 128}}]}
-      }
-
-      crumb_dark {
-        nodes.Ramp: {input: fine_noise, keys: [{0.3, {226, 184, 118}}, {0.7, {198, 148, 84}}]}
-      }
-
-      crumb_color {
-        nodes.Mix: {a: crumb_light, b: crumb_dark, factor_value: {bake, bake, bake, bake}}
-      }
-
-      lip_light { nodes.Ramp: {input: tone, keys: [{0.3, {184, 116, 52}}, {0.7, {148, 86, 36}}]} }
-      lip_dark { nodes.Ramp: {input: tone, keys: [{0.3, {104, 54, 20}}, {0.7, {66, 32, 12}}]} }
-      lip_color { nodes.Mix: {a: lip_light, b: lip_dark, factor_value: {bake, bake, bake, bake}} }
-      flour_color {
-        nodes.Ramp: {input: flour_speck, keys: [{0.3, {226, 214, 192}}, {0.7, {242, 234, 218}}]}
-      }
-
-      with_crumb { nodes.Mix: {a: crust_color, b: crumb_color, factor: opened} }
-      with_lip { nodes.Mix: {a: with_crumb, b: lip_color, factor: lip} }
-      with_flour { nodes.Mix: {a: with_lip, b: flour_color, factor: dusted} }
-      Graph: {output: with_flour, width: 512, height: 1024}
     }
 
     nrm {
