@@ -1,0 +1,259 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using state
+using assets
+
+assets {
+  teo_water_h {
+    Gen: {width: 256, seed: 77, layers: [{kind: GenNoise, frequency: 6, octaves: 4, gain: 0.55}]}
+  }
+
+  teo_water_n { Gen: {source: teo_water_h, output: GenNormal, strength: 1.2} }
+
+  template TeoAvenueStep {
+    prop at: f32 = 0
+    prop rise: f32 = 3
+    prop from: f32 = -100
+
+    const y = teo_ground(at - 7)
+    const run = teo_stair_run(rise)
+    const top = at - 6 + run
+    const fill = at + 7 - top
+
+    {
+      (IsA, TeoFloor)
+      Position: {0, y - 0.65, (from + at - 6) / 2}
+      Box: {2 * AVENUE, 1.4, at - 6 - from}
+    }
+
+    for side in 0..2 {
+      {
+        (IsA, TeoRed)
+        Position: {(side * 2 - 1) * (AVENUE - 0.5), y + 0.03, (from + at - 6) / 2}
+        Box: {1, 0.06, at - 6 - from}
+      }
+
+      {
+        (IsA, TeoRed)
+        Position: {(side * 2 - 1) * 7, y + 0.03, (from + at - 6) / 2}
+        Box: {0.3, 0.05, at - 6 - from}
+      }
+    }
+
+    { Position: {0, y + 0.05, top}; Rotation: {0, PI, 0}; TeoStair: {width: 2 * AVENUE, height: rise, alfarda: 0} }
+    { (IsA, TeoFloor); Position: {0, y + rise / 2 - 1.05, top + fill / 2}; Box: {2 * AVENUE, rise + 2.2, fill} }
+
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      {
+        (IsA, TeoRed)
+        Position: {sign * (AVENUE + 1), y + rise / 2 + 0.2, at}
+        Box: {2, rise + 1.2, 13}
+      }
+
+      { (IsA, TeoWhite); Position: {sign * (AVENUE + 1), y + rise + 1, at}; Box: {2.3, 0.5, 13.3} }
+    }
+  }
+}
+
+teotihuacan {
+  avenue {
+    { TeoAvenueStep: {at: -592, rise: 3, from: -618}; Position: {} }
+    { TeoAvenueStep: {at: -432, rise: 3, from: -585}; Position: {} }
+    { TeoAvenueStep: {at: -272, rise: 3, from: -425}; Position: {} }
+    { TeoAvenueStep: {at: -80, rise: 3, from: -265}; Position: {} }
+    { TeoAvenueStep: {at: 80, rise: 4, from: -73}; Position: {} }
+    { TeoAvenueStep: {at: 496, rise: 4, from: 87}; Position: {} }
+    { TeoAvenueStep: {at: 784, rise: 4, from: 503}; Position: {} }
+    south { (IsA, TeoFloor); Position: {0, -0.65, -941}; Box: {2 * AVENUE, 1.4, 554} }
+
+    bridge {
+      { (IsA, TeoFloor); Position: {0, -0.3, -641}; Box: {2 * AVENUE, 0.7, 50} }
+      for i in 0..3 {
+        { (IsA, TeoStone); Position: {(i - 1) * 15, -2.2, -641}; Box: {3, 3.6, 30} }
+      }
+
+      for side in 0..2 {
+        { (IsA, TeoRed); Position: {(side * 2 - 1) * (AVENUE - 0.4), 0.5, -641}; Box: {0.8, 0.9, 48} }
+        { (IsA, TeoStone); Position: {(side * 2 - 1) * (AVENUE + 40), -1.4, -662.5}; Box: {80, 4.2, 1.6} }
+        { (IsA, TeoStone); Position: {(side * 2 - 1) * (AVENUE + 40), -1.4, -619.5}; Box: {80, 4.2, 1.6} }
+      }
+    }
+
+    for k in 0..8 {
+      const e = (k < 4 ? k - 4 : k - 3) * 192
+      { (IsA, TeoWood); Position: {0 - e, -0.1, -641}; Box: {3.2, 0.3, 46} }
+      { (IsA, TeoWood); Position: {0 - e - 1.2, -1.9, -641}; Box: {0.4, 3.8, 0.4} }
+      { (IsA, TeoWood); Position: {0 - e + 1.2, -1.9, -641}; Box: {0.4, 3.8, 0.4} }
+    }
+  }
+
+  river {
+    Position: {0, -1.5, -641}
+    Box: {24000, 0.2, 40}
+    Water: {
+      shallow_color: {96, 132, 104}, deep_color: {38, 62, 52}, depth: 1.6, visibility: 1.1,
+      foam_width: 0.15, refraction: 0.015
+    }
+    PbrTextures: {normal: teo_water_n}
+    texture.Mapping: {mode: MappingWorld, size: 9}
+    texture.Scroll: {normal_velocity: {0.03, 0.006}}
+    NoShadow
+  }
+
+  rows {
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      const x = 0 - sign * (AVENUE + 2 + 15)
+      const yaw = sign * PI / 2
+
+      { Position: {x, 0, -1172}; Rotation: {0, yaw, 0}; TeoRow: {length: 84, seed: 11 + side} }
+      { Position: {x, teo_ground(-512), -512}; Rotation: {0, yaw, 0}; TeoRow: {length: 144, seed: 21 + side} }
+      { Position: {x, teo_ground(-352), -352}; Rotation: {0, yaw, 0}; TeoRow: {length: 144, seed: 31 + side} }
+      { Position: {x, teo_ground(-176), -176}; Rotation: {0, yaw, 0}; TeoRow: {length: 176, seed: 41 + side} }
+      { Position: {x, teo_ground(0), 0}; Rotation: {0, yaw, 0}; TeoRow: {length: 144, seed: 51 + side} }
+    }
+
+    { Position: {AVENUE + 17, 0, -711}; Rotation: {0, 0 - PI / 2, 0}; TeoRow: {length: 80, seed: 61} }
+    { Position: {AVENUE + 17, 16, 288}; Rotation: {0, 0 - PI / 2, 0}; TeoRow: {length: 396, seed: 71, tall: 0.5} }
+    { Position: {0 - AVENUE - 17, 20, 640}; Rotation: {0, PI / 2, 0}; TeoRow: {length: 268, seed: 81, tall: 0.5} }
+    { Position: {AVENUE + 17, 20, 742}; Rotation: {0, 0 - PI / 2, 0}; TeoRow: {length: 66, seed: 91} }
+  }
+
+  complexes {
+    { Position: {-124, 3, -512}; Rotation: {0, PI / 2, 0}; TeoTriad: {w: 144, d: 128, seed: 1} }
+    { Position: {124, 6, -352}; Rotation: {0, 0 - PI / 2, 0}; TeoTriad: {w: 144, d: 128, seed: 2} }
+    { Position: {-124, 9, -176}; Rotation: {0, PI / 2, 0}; TeoTriad: {w: 176, d: 128, scale: 1.15, seed: 3} }
+    { Position: {124, 12, 0}; Rotation: {0, 0 - PI / 2, 0}; TeoTriad: {w: 144, d: 128, seed: 4} }
+
+    columns { Position: {162, 20, 610}; Rotation: {0, 0 - PI / 2, 0}; TeoTriad: {w: 190, d: 202, scale: 1.45, seed: 5} }
+    xalla { Position: {-250, 20, 660}; Rotation: {0, PI / 2, 0}; TeoQuad: {} }
+    palace { Position: {154, 24, 838}; Rotation: {0, 0 - PI / 2, 0}; TeoPalace: {} }
+    columns_court { (IsA, TeoFloor); Position: {42, 19.45, 610}; Box: {40, 1.2, 190} }
+  }
+
+  moon {
+    pyramid { Position: {0, 24, MOON_N}; Rotation: {0, PI, 0}; TeoMoonPyramid: {} }
+    paving { (IsA, TeoFloor); Position: {0, 23.45, 866}; Box: {230, 1.2, 150} }
+    apron { (IsA, TeoFloor); Position: {0, 23.45, 1040}; Box: {230, 1.2, 198} }
+    altar { Position: {0, 24.05, 872}; TeoAltar: {size: 13, h: 1.9} }
+    shrine { Position: {0, 24.05, 915}; Rotation: {0, PI, 0}; TeoPlatform: {w: 18, d: 16, tiers: 1, tier_h: 1.4, stair_w: 6} }
+
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      for i in 0..3 {
+        {
+          Position: {0 - sign * 94, 24.05, 850 + i * 40}
+          Rotation: {0, sign * PI / 2, 0}
+          TeoPlatform: {w: 34, d: 34, tiers: 4, tier_h: 2.2, stair_w: 9, mural: i == 1 ? TeoMuralSerpent : TeoMuralFret}
+        }
+      }
+
+      {
+        Position: {0 - sign * 52, 24.05, 808}
+        TeoPlatform: {w: 30, d: 26, tiers: 3, tier_h: 2.2, stair_w: 8}
+      }
+
+      {
+        Position: {0 - sign * 96, 24.05, 990}
+        Rotation: {0, sign * PI / 2, 0}
+        TeoPlatform: {w: 34, d: 30, tiers: 3, tier_h: 2.2, stair_w: 8}
+      }
+    }
+  }
+
+  sun {
+    pyramid { Position: {0 - SUN_E, 16, SUN_N}; Rotation: {0, PI / 2, 0}; TeoSunPyramid: {} }
+    paving { (IsA, TeoFloor); Position: {-242, 15.45, 295}; Box: {406, 1.2, 390} }
+    north { Position: {-242.5, 16.05, 472.5}; TeoPlatform: {w: 405, d: 35, tiers: 1, tier_h: 4.5, stair_w: 0, temple: false} }
+    south { Position: {-242.5, 16.05, 117.5}; TeoPlatform: {w: 405, d: 35, tiers: 1, tier_h: 4.5, stair_w: 0, temple: false} }
+    east { Position: {-427.5, 16.05, 295}; TeoPlatform: {w: 35, d: 320, tiers: 1, tier_h: 4.5, stair_w: 0, temple: false} }
+
+    for i in 0..6 {
+      { Position: {-80 - i * 62, 20.6, 474}; Rotation: {0, PI, 0}; TeoTemple: {w: 16, d: 9, h: 3.6, wall: TeoWhite, accent: TeoRed} }
+      { Position: {-80 - i * 62, 20.6, 116}; TeoTemple: {w: 16, d: 9, h: 3.6, wall: TeoWhite, accent: TeoRed} }
+    }
+
+    for i in 0..5 {
+      { Position: {-429, 20.6, 175 + i * 60}; Rotation: {0, PI / 2, 0}; TeoTemple: {w: 16, d: 9, h: 3.6, wall: TeoWhite, accent: TeoRed} }
+    }
+
+    for i in 0..2 {
+      { Position: {-150 - i * 200, 16.05, 455.8}; Rotation: {0, PI, 0}; TeoStair: {width: 10, height: 4.5} }
+      { Position: {-150 - i * 200, 16.05, 134.2}; TeoStair: {width: 10, height: 4.5} }
+    }
+
+    { Position: {-76, 16.05, 400}; Rotation: {0, PI, 0}; TeoPlatform: {w: 32, d: 28, tiers: 3, tier_h: 2.3, stair_w: 9} }
+    { Position: {-76, 16.05, 190}; TeoPlatform: {w: 32, d: 28, tiers: 3, tier_h: 2.3, stair_w: 9} }
+    { Position: {-66, 16.05, 295}; TeoAltar: {size: 12, h: 1.7} }
+    for i in 0..4 {
+      { Position: {-150 - i * 68, 16.05, 437}; Rotation: {0, PI, 0}; TeoPlatform: {w: 18, d: 13, tiers: 1, tier_h: 1.5, stair_w: 6} }
+      { Position: {-150 - i * 68, 16.05, 153}; TeoPlatform: {w: 18, d: 13, tiers: 1, tier_h: 1.5, stair_w: 6} }
+      { Position: {-184 - i * 68, 16.05, 432}; TeoCrowd: {count: 5, radius: 4, seed: 520 + i, seated: 0.3} }
+      { Position: {-184 - i * 68, 16.05, 158}; TeoCrowd: {count: 5, radius: 4, seed: 530 + i, seated: 0.3} }
+      { Position: {-184 - i * 68, 16.05, 438}; TeoVendor: {seed: 540 + i} }
+    }
+
+    for i in 0..3 {
+      { Position: {-392, 16.05, 215 + i * 80}; Rotation: {0, PI / 2, 0}; TeoPlatform: {w: 18, d: 13, tiers: 1, tier_h: 1.5, stair_w: 6} }
+    }
+
+    forecourt { (IsA, TeoFloor); Position: {-31, 15.45, 295}; Box: {20, 1.2, 392} }
+    { Position: {-31, 16.05, 172}; Rotation: {0, PI / 2, 0}; TeoPlatform: {w: 150, d: 14, tiers: 1, tier_h: 2.2, stair_w: 0, temple: false} }
+    { Position: {-31, 16.05, 418}; Rotation: {0, PI / 2, 0}; TeoPlatform: {w: 150, d: 14, tiers: 1, tier_h: 2.2, stair_w: 0, temple: false} }
+  }
+
+  ciudadela {
+    paving { (IsA, TeoFloor); Position: {0 - CIUDADELA_E, -0.55, CIUDADELA_N}; Box: {246, 1.2, 246} }
+    west { Position: {-65, 0, -920}; TeoPlatform: {w: 80, d: 400, tiers: 2, tier_h: 3.5, berm: 1.4, stair_w: 0, temple: false} }
+    east { Position: {-385, 0, -920}; TeoPlatform: {w: 80, d: 400, tiers: 2, tier_h: 3.5, berm: 1.4, stair_w: 0, temple: false} }
+    north { Position: {-225, 0, -760}; TeoPlatform: {w: 250, d: 80, tiers: 2, tier_h: 3.5, berm: 1.4, stair_w: 0, temple: false} }
+    south { Position: {-225, 0, -1080}; TeoPlatform: {w: 250, d: 80, tiers: 2, tier_h: 3.5, berm: 1.4, stair_w: 0, temple: false} }
+
+    { Position: {-27.95, 0, -920}; Rotation: {0, PI / 2, 0}; TeoStair: {width: 40, height: 7, alfarda: 2.4} }
+    { Position: {-102.05, 0, -920}; Rotation: {0, 0 - PI / 2, 0}; TeoStair: {width: 40, height: 7, alfarda: 2.4} }
+    { Position: {-225, 0, -797.05}; Rotation: {0, PI, 0}; TeoStair: {width: 20, height: 7, alfarda: 1.6} }
+    { Position: {-225, 0, -1042.95}; TeoStair: {width: 20, height: 7, alfarda: 1.6} }
+
+    for i in 0..4 {
+      const n = -1070 + i * 100
+      { Position: {-65, 7, n}; Rotation: {0, 0 - PI / 2, 0}; TeoPlatform: {w: 26, d: 24, tiers: 2, tier_h: 1.9, stair_w: 7, mural: TeoMuralWater} }
+      { Position: {-135 - i * 60, 7, -758}; Rotation: {0, PI, 0}; TeoPlatform: {w: 26, d: 24, tiers: 2, tier_h: 1.9, stair_w: 7} }
+      { Position: {-135 - i * 60, 7, -1082}; TeoPlatform: {w: 26, d: 24, tiers: 2, tier_h: 1.9, stair_w: 7} }
+    }
+
+    for i in 0..3 {
+      { Position: {-387, 7, -1010 + i * 90}; Rotation: {0, PI / 2, 0}; TeoPlatform: {w: 26, d: 24, tiers: 2, tier_h: 1.9, stair_w: 7} }
+    }
+
+    serpent { Position: {0 - FSP_E, 0.05, CIUDADELA_N}; Rotation: {0, PI / 2, 0}; TeoSerpentPyramid: {} }
+    altar { Position: {-180, 0.05, -920}; TeoAltar: {size: 14, h: 1.8} }
+    north_palace { Position: {-306, 0.05, -836}; Rotation: {0, PI, 0}; TeoCompound: {size: 58, level: 1, seed: 501} }
+    south_palace { Position: {-306, 0.05, -1004}; TeoCompound: {size: 58, level: 1, seed: 502} }
+  }
+
+  compound {
+    paving { (IsA, TeoFloor); Position: {182, -0.55, -930}; Box: {316, 1.2, 224} }
+    north { Position: {230, 0, -790}; TeoPlatform: {w: 340, d: 60, tiers: 1, tier_h: 2.6, stair_w: 0, temple: false} }
+    south { Position: {230, 0, -1070}; TeoPlatform: {w: 340, d: 60, tiers: 1, tier_h: 2.6, stair_w: 0, temple: false} }
+    west { Position: {370, 0, -930}; TeoPlatform: {w: 60, d: 220, tiers: 1, tier_h: 2.6, stair_w: 0, temple: false} }
+
+    for i in 0..8 {
+      { Position: {90 + i * 40, 2.6, -786}; Rotation: {0, PI, 0}; TeoTemple: {w: 22, d: 12, h: 3.5, wall: TeoWhite, accent: TeoRed} }
+      { Position: {90 + i * 40, 2.6, -1074}; TeoTemple: {w: 22, d: 12, h: 3.5, wall: TeoWhite, accent: TeoRed} }
+    }
+
+    for i in 0..5 {
+      { Position: {374, 2.6, -1010 + i * 40}; Rotation: {0, 0 - PI / 2, 0}; TeoTemple: {w: 22, d: 12, h: 3.5, wall: TeoWhite, accent: TeoRed} }
+    }
+
+    for i in 0..3 {
+      { Position: {120 + i * 100, 0, -819.55}; Rotation: {0, PI, 0}; TeoStair: {width: 9, height: 2.6} }
+      { Position: {120 + i * 100, 0, -1040.45}; TeoStair: {width: 9, height: 2.6} }
+    }
+  }
+}

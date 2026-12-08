@@ -1,0 +1,137 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.camera
+using box.view
+using box.geometry
+using box.material
+using box.layout
+using box.text
+using box.input
+using box.surface
+using box.ui
+using box.terrain
+using state
+using assets
+
+state {
+  export mut hud_shown: bool = true
+  export mut at_e: f32 = START_E
+  export mut at_n: f32 = START_N
+  export mut at_y: f32 = 0
+
+  fn teo_clock(hour: f64) -> string {
+    const total = floor(hour * 60 + 0.5)
+    const hh = floor(total / 60)
+    const mm = total - hh * 60
+    const hs = hh < 10 ? "0{hh:.0}" : "{hh:.0}"
+    const ms = mm < 10 ? "0{mm:.0}" : "{mm:.0}"
+    "{hs}:{ms}"
+  }
+
+  fn teo_inside(e: f64, n: f64, e0: f64, n0: f64, e1: f64, n1: f64) -> bool {
+    e >= e0 && e <= e1 && n >= n0 && n <= n1
+  }
+
+  fn teo_place(e: f64, n: f64) -> string {
+    teo_inside(e, n, -90, 976, 90, 1126) ? "Pyramid of the Moon" :
+    teo_inside(e, n, -188, 800, -124, 876) ? "Quetzalpapalotl Palace" :
+    teo_inside(e, n, -124, 790, 124, 976) ? "Plaza of the Moon" :
+    teo_inside(e, n, 104, 180, 372, 410) ? "Pyramid of the Sun" :
+    teo_inside(e, n, 22, 96, 452, 494) ? "Precinct of the Sun" :
+    teo_inside(e, n, -266, 512, -58, 708) ? "Plaza of the Columns" :
+    teo_inside(e, n, 144, 552, 356, 768) ? "Xalla Palace Compound" :
+    teo_inside(e, n, 256, -956, 348, -884) ? "Temple of the Feathered Serpent" :
+    teo_inside(e, n, 22, -1126, 430, -714) ? "The Ciudadela" :
+    teo_inside(e, n, -406, -1106, -22, -754) ? "The Great Compound" :
+    teo_inside(e, n, -2000, -668, 2000, -614) ? "Rio San Juan" :
+    teo_inside(e, n, -22, -2000, 22, 2000) ? "Avenue of the Dead" :
+    teo_inside(e, n, -192, -596, 192, 84) ? "Avenue of the Dead Complex" :
+    teo_inside(e, n, -58, -2000, 58, 2000) ? "Avenue of the Dead" :
+    abs(e) > 860 || abs(n) > 1240 ? "Valley of Teotihuacan" : "Apartment compounds"
+  }
+}
+
+assets {
+  teo_font { Font: {path: "etc/scenes/teotihuacan/fonts/Cinzel.ttf"} }
+}
+
+hud {
+  Scene: {}
+
+  camera {
+    Position: {0, 0, 100}
+    Camera: {ortho: true, ortho_scale: 1}
+  }
+
+  screen {
+    Fill: {surface: window}
+    Layout: {}
+
+    panel {
+      Layout: {direction: Column, spacing: 4, padding: {12, 16, 12, 16}}
+      Item: {h: Left, v: Bottom, x: state.hud_shown ? 18 : -2000, y: 18}
+      Rect: {1, 1}
+      Rgb: {30, 22, 18}
+      Opacity: {0.82}
+      Border: {width: 1, radius: 8, color: {150, 70, 50, 255}}
+
+      title {
+        Text: {value: "Teotihuacan", size: 24, font: assets.teo_font}
+        Rgb: {238, 226, 204}
+      }
+
+      era {
+        Text: {value: "Xolalpan phase, c. 450 CE", size: 12}
+        Rgb: {196, 150, 96}
+      }
+
+      place {
+        Text: {value: teo_place(state.at_e, state.at_n), size: 17, font: assets.teo_font}
+        Rgb: {226, 190, 110}
+      }
+
+      clock {
+        Text: {value: "{teo_clock(state.hour)}   13 August", size: 13}
+        Rgb: {214, 206, 190}
+      }
+
+      keys {
+        Text: {value: "WASD walk   Shift run   Space jump   right mouse look", size: 11}
+        Rgb: {160, 150, 136}
+      }
+
+      keys2 {
+        Text: {value: "F fly   T / R time of day   H hide", size: 11}
+        Rgb: {160, 150, 136}
+      }
+    }
+  }
+
+  view {
+    View: {camera: hud.camera, order: 1, lighting: {enabled: false}, culling: {enabled: false}}
+  }
+}
+
+async {
+  while true {
+    await delay(0.3)
+    const p = player[Position]
+    const e: f32 = round(0 - p.x)
+    const n: f32 = round(p.z)
+    const y: f32 = round(p.y * 10) / 10
+
+    if e != state.at_e || n != state.at_n || y != state.at_y {
+      state.at_e = e
+      state.at_n = n
+      state.at_y = y
+    }
+  }
+}
+
+async {
+  while true {
+    await on.pressed(state.actions.toggle_hud)
+    state.hud_shown = !state.hud_shown
+  }
+}

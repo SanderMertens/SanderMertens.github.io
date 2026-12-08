@@ -1,0 +1,356 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using box.spatial
+using state
+using assets
+
+state {
+  export const STEP_RISE: f32 = 0.3
+  export const STEP_TREAD: f32 = 0.34
+  export const TALUD_SHARE: f32 = 0.36
+  export const TALUD_SLOPE: f32 = 0.75
+
+  fn teo_tier_inset(h: f64) -> f64 {
+    h * TALUD_SHARE * TALUD_SLOPE
+  }
+
+  fn teo_tier_proj(h: f64) -> f64 {
+    min(0.4, h * (1 - TALUD_SHARE) * 0.14)
+  }
+
+  fn teo_stair_run(h: f64) -> f64 {
+    ceil(h / STEP_RISE) * STEP_TREAD
+  }
+}
+
+assets {
+  template TeoTalud {
+    prop w: f32 = 10
+    prop d: f32 = 10
+    prop h: f32 = 3
+    prop inset: f32 = 2
+    prop layers: i32 = 0
+    prop mat: entity = TeoRed
+    prop grain: f32 = 7
+    prop ghost: bool = false
+
+    body {
+      (IsA, $mat)
+      texture.Frame
+      texture.Mapping: {mode: MappingFrame, size: grain}
+      Position: {0, h / 2, 0}
+      BeveledPrism: {
+        footprint: [{0 - w / 2, 0 - d / 2}, {w / 2, 0 - d / 2}, {w / 2, d / 2}, {0 - w / 2, d / 2}],
+        depth: h,
+        inset: inset
+      }
+
+      if layers > 0 || ghost {
+        Ignore
+      }
+    }
+
+    for k in 0..layers {
+      const cut = inset * (k + 1) / layers + 0.06
+      {
+        (IsA, $mat)
+        Position: {0, (k + 0.5) * h / layers - 0.03, 0}
+        Box: {w - 2 * cut, h / layers, d - 2 * cut}
+      }
+    }
+  }
+
+  template TeoTier {
+    prop w: f32 = 10
+    prop d: f32 = 10
+    prop h: f32 = 3
+    prop talud: entity = TeoWhite
+    prop frame: entity = TeoWhite
+    prop panel: entity = TeoRed
+    prop mural: entity = 0
+
+    const ht = h * TALUD_SHARE
+    const inset = ht * TALUD_SLOPE
+    const hp = h - ht
+    const ft = hp * 0.22
+    const proj = teo_tier_proj(h)
+    const tw = w - 2 * inset
+    const td = d - 2 * inset
+
+    slope {
+      (IsA, $talud)
+      texture.Frame
+      texture.Mapping: {mode: MappingFrame, size: 7}
+      Position: {0, ht / 2, 0}
+      BeveledPrism: {
+        footprint: [{0 - w / 2, 0 - d / 2}, {w / 2, 0 - d / 2}, {w / 2, d / 2}, {0 - w / 2, d / 2}],
+        depth: ht,
+        inset: inset
+      }
+    }
+
+    { (IsA, $frame); Position: {0, ht + ft / 2, 0}; Box: {tw + 2 * proj, ft, td + 2 * proj} }
+    const paint: entity = mural != 0 ? mural : (panel == TeoOchre ? TeoMuralDiscsOchre : TeoMuralDiscsRed)
+
+    if mural != 0 || (h > 1.7 && (panel == TeoOchre || panel == TeoRed)) {
+      {
+        (IsA, $paint)
+        Position: {0, ht + hp / 2, 0}
+        Box: {tw + proj * 0.8, hp - 2 * ft, td + proj * 0.8}
+        texture.Transform: {scale_x: max(1, round((tw + td) / 2 / ((hp - 2 * ft) * 4)))}
+      }
+    } else {
+      { (IsA, $panel); Position: {0, ht + hp / 2, 0}; Box: {tw + proj * 0.8, hp - 2 * ft, td + proj * 0.8} }
+    }
+
+    { (IsA, $frame); Position: {0, h - ft / 2, 0}; Box: {tw + 2 * proj, ft, td + 2 * proj} }
+
+    for sx in 0..2 {
+      for sz in 0..2 {
+        {
+          (IsA, $frame)
+          Position: {
+            (sx * 2 - 1) * (tw / 2 + proj - ft / 2),
+            ht + hp / 2,
+            (sz * 2 - 1) * (td / 2 + proj - ft / 2)
+          }
+          Box: {ft, hp - 2 * ft + 0.02, ft}
+        }
+      }
+    }
+  }
+
+  template TeoStair {
+    prop width: f32 = 6
+    prop height: f32 = 3
+    prop alfarda: f32 = 1
+    prop tread: f32 = STEP_TREAD
+    prop mat: entity = TeoWhite
+    prop rail: entity = TeoWhite
+    prop cap: entity = TeoRed
+
+    const n = ceil(height / STEP_RISE)
+    const r = height / n
+    const run = n * tread
+    const len = sqrt(run * run + height * height)
+    const a = atan2(height, run)
+
+    steps {
+      Ignore
+      for i in 0..n {
+        {
+          (IsA, $mat)
+          Position: {0, i * r, (n - i - 1) * tread}
+          Box: {width, 2 * r, 2 * tread}
+        }
+      }
+    }
+
+    {
+      (IsA, $mat)
+      Position: {0, height / 2 - 0.3 * cos(a), run / 2 - 0.3 * sin(a)}
+      Rotation: {a, 0, 0}
+      Box: {width - 0.04, 0.6, len}
+    }
+
+    if alfarda > 0 {
+      for side in 0..2 {
+        const x = (side * 2 - 1) * (width / 2 + alfarda / 2)
+        {
+          (IsA, $rail)
+          Position: {x, height / 2 - 0.42 * cos(a), run / 2 - 0.42 * sin(a)}
+          Rotation: {a, 0, 0}
+          Box: {alfarda, 1.6, len}
+        }
+
+        { (IsA, $cap); Position: {x, height + 0.2, 0 - 0.1}; Box: {alfarda + 0.12, 1, 1.5} }
+        { (IsA, $cap); Position: {x, 0.3, run + 0.1}; Box: {alfarda + 0.12, 0.9, 1.1} }
+      }
+    }
+  }
+
+  template TeoTemple {
+    prop w: f32 = 9
+    prop d: f32 = 7
+    prop h: f32 = 4.4
+    prop wall: entity = TeoRed
+    prop trim: entity = TeoWhite
+    prop accent: entity = TeoGreen
+    prop pillars: i32 = 2
+
+    const t = 0.7
+    const door = w * 0.46
+    const seg = (w - door) / 2
+    const base = 0.4
+
+    { (IsA, TeoFloor); Position: {0, base / 2, 0}; Box: {w + 1.2, base, d + 1.2} }
+    { Position: {0, 0, d / 2 + 0.62}; TeoStair: {width: door + 1, height: base, alfarda: 0, mat: trim} }
+    { (IsA, $wall); Position: {0, base + h / 2, 0 - d / 2 + t / 2}; Box: {w, h, t} }
+
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      { (IsA, $wall); Position: {sign * (w / 2 - t / 2), base + h / 2, 0}; Box: {t, h, d} }
+      { (IsA, $wall); Position: {sign * (door / 2 + seg / 2), base + h / 2, d / 2 - t / 2}; Box: {seg, h, t} }
+      {
+        (IsA, $trim)
+        Position: {sign * (door / 2 + 0.16), base + h * 0.4, d / 2 - t / 2}
+        Box: {0.34, h * 0.8, t + 0.08}
+      }
+
+      {
+        (IsA, $trim)
+        Position: {sign * (door / 2 + seg / 2 + 0.16), base + 0.5, d / 2 + 0.03}
+        Box: {seg - 0.3, 1, 0.06}
+      }
+    }
+
+    { (IsA, $wall); Position: {0, base + h * 0.9, d / 2 - t / 2}; Box: {door, h * 0.2, t} }
+    { (IsA, TeoWood); Position: {0, base + h * 0.79, d / 2 - t / 2}; Box: {door + 0.5, 0.22, t + 0.1} }
+
+    for p in 0..pillars {
+      const x = (p + 1) * door / (pillars + 1) - door / 2
+      { (IsA, $trim); Position: {x, base + h * 0.4, d / 2 - t / 2}; Box: {0.62, h * 0.8, 0.62} }
+      { (IsA, $wall); Position: {x, base + 0.45, d / 2 - t / 2}; Box: {0.68, 0.9, 0.68} }
+    }
+
+    { (IsA, $trim); Position: {0, base + h + 0.18, 0}; Box: {w + 0.9, 0.36, d + 0.9} }
+    { (IsA, $wall); Position: {0, base + h + 0.95, 0}; Box: {w + 0.5, 1.2, d + 0.5} }
+    { (IsA, $trim); Position: {0, base + h + 0.5, 0}; Box: {w + 0.74, 0.28, d + 0.74} }
+    { (IsA, $trim); Position: {0, base + h + 1.44, 0}; Box: {w + 0.74, 0.28, d + 0.74} }
+
+    const discs = floor((w - 0.6) / 1.5)
+    for i in 0..discs {
+      {
+        (IsA, $accent)
+        Position: {(i - (discs - 1) / 2) * 1.5, base + h + 0.97, d / 2 + 0.27}
+        Rotation: {PI / 2, 0, 0}
+        Cylinder: {radius: 0.3, length: 0.08, segments: 12}
+      }
+    }
+
+    const band: entity = wall == TeoWhite ? TeoRed : TeoRedDeep
+    for k in 0..4 {
+      const fw = k % 2 == 0 ? w : d
+      const fd = k % 2 == 0 ? d : w
+      const merlons = floor((fw + 0.4) / 1.25)
+      {
+        Rotation: {0, k * PI / 2, 0}
+        for i in 0..merlons {
+          const x = (i - (merlons - 1) / 2) * 1.25
+          { (IsA, $trim); Position: {x, base + h + 1.58, fd / 2 + 0.1}; Rotation: {0 - PI / 2, 0, 0}; ProfileExtrusion: {profile: teo_almena_s, depth: 0.22, cap_start: true, cap_end: true} }
+        }
+
+        if k > 0 {
+          const discs2 = floor((fw - 0.6) / 1.5)
+          for i in 0..discs2 {
+            {
+              (IsA, $accent)
+              Position: {(i - (discs2 - 1) / 2) * 1.5, base + h + 0.97, fd / 2 + 0.27}
+              Rotation: {PI / 2, 0, 0}
+              Cylinder: {radius: 0.3, length: 0.08, segments: 12}
+            }
+          }
+
+          { (IsA, $band); Position: {0, base + 0.6, fd / 2 + 0.03}; Box: {fw + 0.06, 1.2, 0.06} }
+          { (IsA, TeoOchre); Position: {0, base + 1.25, fd / 2 + 0.035}; Box: {fw + 0.06, 0.1, 0.07} }
+          {
+            (IsA, TeoFriezeScroll)
+            Position: {0, base + h - 0.45, fd / 2 + 0.03}
+            Box: {fw + 0.06, 0.6, 0.06}
+            texture.Transform: {scale_x: max(1, round(fw / 2.4))}
+          }
+          { (IsA, $trim); Position: {fw / 2 - 0.3, base + h / 2, fd / 2 + 0.06}; Box: {0.6, h, 0.12} }
+          { (IsA, $trim); Position: {0.3 - fw / 2, base + h / 2, fd / 2 + 0.06}; Box: {0.6, h, 0.12} }
+          if fw > 7 {
+            { (IsA, TeoOchre); Position: {0, base + 2.15, fd / 2 + 0.02}; Box: {4.16, 1.16, 0.05} }
+            const art: entity = k == 2 ? TeoMuralSerpent : TeoMuralJaguar
+            { (IsA, $art); Position: {0, base + 2.15, fd / 2 + 0.03}; Box: {4, 1, 0.06} }
+          }
+        }
+      }
+    }
+
+    { (IsA, TeoRoof); Position: {0, base + h + 1.6, 0}; Box: {w + 0.3, 0.06, d + 0.3} }
+    { (IsA, TeoSoot); Position: {w * 0.2, base + h + 1.64, 0 - d * 0.15}; Box: {0.7, 0.03, 0.7} }
+    { Position: {0, base + 0.01, d / 2 + 0.2}; Rotation: {0, PI, 0}; TeoPerson: {seed: w * 3.1 + d, anim: 1} }
+    { (IsA, TeoClay); Position: {door * 0.3, base + 0.2, d / 2 + 0.36}; Frustum: {radius_bottom: 0.12, radius_top: 0.22, length: 0.4, segments: 8} }
+    { (IsA, TeoFlowerGold); Position: {0 - door * 0.3, base + 0.08, d / 2 + 0.36}; Scale: {1, 0.4, 1}; Sphere: {radius: 0.3, segments: 8} }
+
+    { (IsA, $trim); Position: {0, base + 0.35, 0 - d / 2 + t + 0.6}; Box: {w * 0.5, 0.7, 1.1} }
+    for side in 0..2 {
+      {
+        Position: {(side * 2 - 1) * (w / 2 + 0.45), 0, d / 2 + 0.95}
+        Rotation: {0, side * PI, 0}
+        TeoBanner: {kind: w * 0.37 + side * 0.31 - floor(w * 0.37 + side * 0.31), height: base + h + 2.6}
+      }
+    }
+
+    { Position: {door / 2 + 0.5, base, d / 2 + 0.3}; TeoJar: {kind: 0.6, size: 1.3} }
+    { Position: {0 - door / 2 - 0.5, base, d / 2 + 0.3}; TeoJar: {kind: 0.6, size: 1.3} }
+    { (IsA, TeoMuralStorm); Position: {0, base + 0.8 + h * 0.3, 0 - d / 2 + t + 0.03}; Box: {h * 0.56, h * 0.56, 0.05} }
+  }
+
+  template TeoPlatform {
+    prop w: f32 = 24
+    prop d: f32 = 20
+    prop tiers: i32 = 3
+    prop tier_h: f32 = 2.2
+    prop berm: f32 = 0.9
+    prop stair_w: f32 = 7
+    prop temple: bool = true
+    prop talud: entity = TeoWhite
+    prop frame: entity = TeoWhite
+    prop panel: entity = TeoRed
+    prop wall: entity = TeoRed
+    prop accent: entity = TeoGreen
+    prop mural: entity = 0
+
+    const s = teo_tier_inset(tier_h) + berm
+    const height = tiers * tier_h
+    const top_w = w - 2 * (tiers - 1) * s - 2 * teo_tier_inset(tier_h)
+    const top_d = d - 2 * (tiers - 1) * s - 2 * teo_tier_inset(tier_h)
+
+    for i in 0..tiers {
+      {
+        Position: {0, i * tier_h, 0}
+        TeoTier: {w: w - 2 * i * s, d: d - 2 * i * s, h: tier_h, talud: talud, frame: frame, panel: panel, mural: mural}
+      }
+    }
+
+    if stair_w > 0 {
+      {
+        Position: {0, 0, top_d / 2 + teo_tier_proj(tier_h) + 0.02}
+        TeoStair: {width: stair_w, height: height, alfarda: min(1.6, stair_w * 0.16), rail: frame, cap: panel}
+      }
+    }
+
+    { (IsA, TeoFloor); Position: {0, height + 0.02, 0}; Box: {top_w + teo_tier_proj(tier_h), 0.05, top_d + teo_tier_proj(tier_h)} }
+    if !temple && top_w > 20 && top_d > 20 {
+      for side in 0..2 {
+        const sign = side * 2 - 1
+        { (IsA, $frame); Position: {sign * (top_w / 2 - 0.2), height + 0.3, 0}; Box: {0.5, 0.5, top_d} }
+        { (IsA, $panel); Position: {sign * (top_w / 2 - 0.2), height + 0.62, 0}; Box: {0.56, 0.14, top_d} }
+        { (IsA, $frame); Position: {0, height + 0.3, sign * (top_d / 2 - 0.2)}; Box: {top_w, 0.5, 0.5} }
+        { (IsA, $panel); Position: {0, height + 0.62, sign * (top_d / 2 - 0.2)}; Box: {top_w, 0.14, 0.56} }
+      }
+    }
+
+    if temple {
+      {
+        Position: {0, height, 0 - top_d * 0.08}
+        TeoTemple: {
+          w: min(top_w - 2.4, max(5, top_w * 0.72)),
+          d: min(top_d - 3, max(4, top_d * 0.6)),
+          h: 3.4 + min(1.6, top_w * 0.06),
+          wall: wall,
+          accent: accent,
+          pillars: top_w > 14 ? 2 : 0
+        }
+      }
+    }
+  }
+}

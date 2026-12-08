@@ -1,0 +1,274 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.world
+using state
+using assets
+
+state {
+  export const CITY_CELL: f32 = 64
+  export const CITY_NEAR: f32 = 96
+  export const CITY_MID: f32 = 420
+  export const CITY_FAR: f32 = 6000
+}
+
+assets {
+  template TeoGarden {
+    prop level: i32 = 0
+    prop seed: f32 = 0
+
+    const kind = teo_hash(seed, 1)
+    const crop: entity = kind < 0.5 ? TeoMaize0 : (kind < 0.75 ? TeoNopal1 : TeoAgave1)
+    const pitch = kind < 0.5 ? 1.5 : 2.6
+    const rows = level == 0 ? floor(20 / pitch) : (level == 1 ? 5 : 0)
+    const step = level == 0 ? pitch : 4.4
+
+    { (IsA, TeoCream); Position: {0, 0.5, -14}; Box: {28, 1, 0.5} }
+    { (IsA, TeoCream); Position: {14, 0.5, 0}; Box: {0.5, 1, 28} }
+    { (IsA, TeoCream); Position: {-14, 0.5, 0}; Box: {0.5, 1, 28} }
+    { (IsA, TeoCream); Position: {-4, 0.5, 14}; Box: {20, 1, 0.5} }
+    { Position: {9, 0, -9.5}; Rotation: {0, 0 - PI / 2, 0}; TeoHut: {size: 4.6} }
+    const big: entity = level == 0 ? TeoOak1 : TeoOak1Far
+    const small: entity = level == 0 ? TeoOak0 : TeoOak0Far
+    { (IsA, $big); Position: {-9, 0, -9}; Rotation: {0, kind * 6, 0} }
+    { (IsA, $small); Position: {10, 0, 9}; Rotation: {0, kind * 9, 0}; Scale: {0.8, 0.8, 0.8} }
+
+    for i in 0..rows {
+      for j in 0..rows {
+        {
+          (IsA, $crop)
+          Position: {-11.5 + i * step + teo_hash(seed + i * 7 + j, 2) * 0.3, 0, -3 + j * step * 0.75}
+          Rotation: {0, teo_hash(seed + i * 5 + j * 3, 3) * 6.28, 0}
+        }
+      }
+    }
+
+    if level == 0 {
+      { Position: {5.5, 0.02, -9}; Rotation: {0, 0 - PI / 2, 0}; TeoRack: {kind: teo_hash(seed, 4)} }
+      { Position: {6, 0.02, -5.5}; TeoHearth: {seed: floor(seed * 3) + 2} }
+      { Position: {7.2, 0.02, -5.8}; Rotation: {0, 0 - PI / 2, 0}; TeoPerson: {seed: seed + 1, sit: true, anim: 3} }
+      { Position: {4.6, 0.02, -6.5}; TeoJar: {kind: 0.1, size: 1.1} }
+      { Position: {-3 + kind * 8, 0.02, 2 + kind * 5}; Rotation: {0, kind * 6, 0}; TeoPerson: {seed: seed + 2, anim: 3} }
+      { TeoWalker: {x0: 2, z0: -11, x1: 11, z1: -5, y: 0.02, kind: 2, seed: seed + 3} }
+      { TeoWalker: {x0: 10, z0: -6, x1: 1, z1: -12, y: 0.02, kind: 2, seed: seed + 4} }
+      { Position: {11, 0.02, -4.5}; Rotation: {0, kind * 6, 0}; TeoDog: {seed: seed} }
+      { Position: {12.6, 0.02, -7}; Rotation: {0, PI / 2, 0}; TeoFirewood: {} }
+    }
+  }
+
+  template TeoSlope {
+    prop level: i32 = 0
+    prop seed: f32 = 0
+    prop n: f32 = 0
+
+    const y = teo_ground(n)
+    const count = level == 0 ? 26 : (level == 1 ? 10 : 3)
+
+    for i in 0..count {
+      const x = (teo_hash(seed + i, 1) - 0.5) * 30
+      const z = (teo_hash(seed + i, 2) - 0.5) * 26
+      const kind = teo_hash(seed + i, 3)
+      const plant: entity = i < 3 ? (level == 0 ? (kind < 0.5 ? TeoOak0 : TeoOak2) : (kind < 0.5 ? TeoOak0Far : TeoOak2Far)) : (kind < 0.35 ? TeoAgave0 :
+        (kind < 0.6 ? TeoAgave2 : (kind < 0.8 ? TeoNopal0 : TeoShrub0)))
+      {
+        (IsA, $plant)
+        Position: {x, teo_ground(n + z) - y - 0.05, z}
+        Rotation: {0, kind * 6.28, 0}
+        Scale: {0.8 + kind * 0.5, 0.8 + kind * 0.5, 0.8 + kind * 0.5}
+      }
+    }
+  }
+
+  template TeoStreets {
+    prop cell_x: i32 = 0
+    prop cell_z: i32 = 0
+    prop size: f32 = 64
+
+    const e1 = 0 - cell_x * size
+    const e0 = e1 - size
+    const n0 = cell_z * size
+    const n1 = n0 + size
+    const seed = cell_x * 13.7 + cell_z * 57.3
+    const y = teo_ground(n0 + size / 2) + 0.06
+    const flat = teo_ground(n0 - 3) == teo_ground(n1 + 3)
+    const open = !teo_monuments(e0 - 6, n0 - 6, e1 + 6, n1 + 6) && abs(e0 + 32) < 790 && abs(n0 + 32) < 1160
+
+    if flat && open {
+      const folk = 4 + floor(teo_hash(seed, 1) * 5)
+      for i in 0..folk {
+        const lane = 0.7 + 0.8 * teo_hash(seed + i, 2)
+        { TeoWalker: {x0: lane, z0: lane, x1: size - lane, z1: size - lane, y: y, seed: seed + i * 3.1} }
+      }
+
+      if teo_hash(seed, 3) < 0.5 {
+        { TeoWalker: {x0: 1.2, z0: 1.4, x1: size - 1.3, z1: size - 1.2, y: y, kind: 1, seed: seed + 20} }
+      }
+
+      for axis in 0..2 {
+        {
+          Position: {0, y, 0}
+          Rotation: {0, axis * PI / 2, 0}
+          Ignore
+          { (IsA, TeoStone); Position: {0, -0.03, size / 2}; Box: {0.62, 0.1, size - 6.4} }
+          { (IsA, TeoBean); Position: {0, -0.025, size / 2}; Box: {0.2, 0.1, size - 6.6} }
+          for c in 0..9 {
+            { (IsA, TeoStone); Position: {0, -0.02, 6 + c * 6.5}; Rotation: {0, teo_hash(seed + c, 55) * 0.2 - 0.1, 0}; Box: {0.8, 0.12, 2.2 + teo_hash(seed + c, 54) * 2} }
+          }
+
+          for i in 0..8 {
+            const q = seed + axis * 41 + i * 6.3
+            const kind = teo_hash(q, 51)
+            const along = 5 + i * 7 + teo_hash(q, 52) * 3
+            const lat = teo_hash(q, 53) < 0.5 ? 1.7 : -1.7
+            const face = lat > 0 ? PI / 2 : 0 - PI / 2
+            if kind < 0.1 {
+              { (IsA, TeoPotOrange); Position: {lat, 0, along}; Scale: {1.1, 1.3, 1.1}; Lathe: {profile: teo_basket_p, segments: 14, rings: 12} }
+              { (IsA, TeoAgave0); Position: {lat, 0.34, along}; Scale: {0.5, 0.5, 0.5} }
+              { (IsA, TeoPotBrown); Position: {lat, 0, along + 0.9}; Scale: {0.9, 1.05, 0.9}; Lathe: {profile: teo_basket_p, segments: 14, rings: 12} }
+              { (IsA, TeoShrub0); Position: {lat, 0.28, along + 0.9}; Scale: {0.45, 0.45, 0.45} }
+            } else if kind < 0.2 {
+              { Position: {lat, 0, along}; TeoJar: {kind: 0.15, size: 1.5} }
+              { Position: {lat, 0, along + 0.9}; TeoJar: {kind: 0.45, size: 1.1} }
+              { Position: {lat * 0.6, 0, along + 0.4}; Rotation: {0, face, 0}; TeoPerson: {seed: q, anim: 3} }
+            } else if kind < 0.29 {
+              { Position: {lat * 0.4, 0, along}; Rotation: {0, kind * 40, 0}; TeoPerson: {seed: q * 31.7, anim: 4} }
+              { Position: {lat * 0.4 + 0.9, 0, along + 0.6}; Rotation: {0, kind * 70, 0}; TeoPerson: {seed: q * 17.3, anim: 4} }
+              { (IsA, TeoHide); Position: {lat * 0.4 + 0.4, 0.1, along - 0.7}; Sphere: {radius: 0.1, segments: 8} }
+            } else if kind < 0.36 {
+              for t in 0..3 {
+                { Position: {lat * 0.7 + t * 0.6 - 0.6, 0, along + (t % 2) * 0.7}; Rotation: {0, q * 3 + t * 2, 0}; TeoTurkey: {seed: q + t} }
+              }
+            } else if kind < 0.44 {
+              { Position: {lat, 0, along}; Rotation: {0, face + PI, 0}; TeoRest: {seed: q} }
+            } else if kind < 0.52 {
+              { Position: {lat, 0, along}; Rotation: {0, face, 0}; TeoMetate: {} }
+              { Position: {lat * 1.0, 0, along + 0.6}; Rotation: {0, PI, 0}; TeoPerson: {seed: q, sit: true, anim: 3} }
+              { Position: {lat, 0, along - 0.8}; TeoBasket: {kind: kind * 9} }
+            } else if kind < 0.58 {
+              { Position: {lat, 0, along}; TeoFirewood: {} }
+              { Position: {lat, 0, along + 1.3}; TeoBasket: {kind: kind * 7, size: 1.2} }
+              { Position: {lat, 0, along + 2}; TeoBasket: {kind: kind * 5} }
+            } else if kind < 0.65 {
+              { Position: {lat, 0, along}; Rotation: {0, face, 0}; TeoMat: {} }
+              { Position: {lat, 0.03, along - 0.4}; Rotation: {0, face + PI, 0}; TeoPerson: {seed: q, sit: true, anim: 1} }
+              { Position: {lat, 0.03, along + 0.4}; Rotation: {0, face + PI + 0.3, 0}; TeoPerson: {seed: q + 3, sit: true, anim: 1} }
+            } else if kind < 0.7 {
+              { Position: {lat * 0.5, 0, along}; Rotation: {0, kind * 30, 0}; TeoDog: {seed: q} }
+            } else if kind < 0.76 {
+              { (IsA, TeoWood); Position: {-2, 2.2, along}; Box: {0.08, 4.4, 0.08} }
+              { (IsA, TeoWood); Position: {2, 2.2, along}; Box: {0.08, 4.4, 0.08} }
+              { (IsA, TeoThatch); Position: {0, 4.3, along}; Box: {4, 0.03, 0.03} }
+              for f in 0..7 {
+                const flag: entity = f % 3 == 0 ? TeoClothRed : (f % 3 == 1 ? TeoClothOchre : TeoCotton)
+                { (IsA, $flag); Position: {f * 0.56 - 1.68, 4.02, along}; Box: {0.4, 0.52, 0.02} }
+              }
+            }
+          }
+        }
+      }
+
+      const corner = teo_hash(seed, 4)
+      if corner > 0.7 {
+        { (IsA, TeoStone); Position: {2.2, y + 0.2, 2.2}; Tube: {radius: 1.1, thickness: 0.3, length: 0.5, segments: 16, smooth: true} }
+        { (IsA, TeoBean); Position: {2.2, y + 0.36, 2.2}; Cylinder: {radius: 0.82, length: 0.1, segments: 14} }
+        { (IsA, TeoOak1); Position: {2.2, y + 0.3, 2.2}; Rotation: {0, corner * 9, 0}; Scale: {0.7, 0.7, 0.7} }
+        { Position: {0.8, y, 2.4}; Rotation: {0, PI / 2, 0}; TeoPerson: {seed: seed + 60, sit: true, anim: 1} }
+      }
+
+      if corner < 0.14 {
+        { Position: {0, y, 0}; TeoMarker: {} }
+      } else if corner < 0.3 {
+        { Position: {0.9, y, 0.9}; TeoBanner: {kind: corner * 6, height: 5} }
+      } else if corner < 0.42 {
+        { Position: {1.1, y, 9}; Rotation: {0, PI / 2, 0}; TeoVendor: {seed: seed + 30} }
+      } else if corner < 0.52 {
+        { Position: {0.4, y, 6}; TeoCrowd: {count: 3, radius: 1.1, seed: seed + 40, seated: 0.2} }
+      }
+
+      if teo_hash(seed, 5) < 0.3 {
+        { Position: {30 + teo_hash(seed, 6) * 6, y, 1.1}; TeoVendor: {seed: seed + 50} }
+      }
+    }
+  }
+
+  template TeoBlock {
+    prop cell_x: i32 = 0
+    prop cell_z: i32 = 0
+    prop level: i32 = 0
+    prop size: f32 = 64
+
+    const e1 = 0 - cell_x * size
+    const e0 = e1 - size
+    const n0 = cell_z * size
+    const n1 = n0 + size
+    const seed = cell_x * 37.1 + cell_z * 91.7
+    const whole = !teo_blocked(e0 + 3, n0 + 3, e1 - 3, n1 - 3)
+    const dense = teo_density((e0 + e1) / 2, (n0 + n1) / 2)
+
+    if whole && teo_hash(seed, 1) < 0.5 * dense + 0.08 && dense > 0.6 {
+      {
+        Position: {size / 2, teo_ground(n0 + size / 2) + 0.01, size / 2}
+        Rotation: {0, floor(teo_hash(seed, 2) * 4) * PI / 2, 0}
+        TeoCompound: {size: 58, level: level, seed: seed}
+      }
+    } else {
+      for i in 0..2 {
+        for j in 0..2 {
+          const qe0 = e0 + (1 - i) * 32
+          const qn0 = n0 + j * 32
+          const qseed = seed + i * 7.3 + j * 13.9
+          const taken = teo_monuments(qe0 + 2, qn0 + 2, qe0 + 30, qn0 + 30)
+          const sloped = teo_ramps(qn0 + 2, qn0 + 30)
+          const lot = teo_hash(qseed, 4)
+
+          if !taken && sloped {
+            {
+              Position: {i * 32 + 16, teo_ground(qn0 + 16), j * 32 + 16}
+              TeoSlope: {level: level, seed: qseed, n: qn0 + 16}
+            }
+          } else if !taken && lot < dense * 0.92 {
+            {
+              Position: {i * 32 + 16, teo_ground(qn0 + 16) + 0.01, j * 32 + 16}
+              Rotation: {0, floor(teo_hash(qseed, 2) * 4) * PI / 2, 0}
+              TeoCompound: {size: 28, level: level, seed: qseed}
+            }
+          } else if !taken && abs(qe0 + 16) < 860 && abs(qn0 + 16) < 1230 {
+            {
+              Position: {i * 32 + 16, teo_ground(qn0 + 16) + 0.01, j * 32 + 16}
+              Rotation: {0, floor(teo_hash(qseed, 2) * 4) * PI / 2, 0}
+              TeoGarden: {level: level, seed: qseed}
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+teotihuacan {
+  streets {
+    ChunkGrid: {
+      template: TeoStreets,
+      cell_size: {CITY_CELL, 0, CITY_CELL},
+      levels: [230],
+      hysteresis: 12,
+      budget: 6,
+      budget_ms: 2,
+      extent: [13, 0, 19]
+    }
+  }
+
+  city {
+    ChunkGrid: {
+      template: TeoBlock,
+      cell_size: {CITY_CELL, 0, CITY_CELL},
+      levels: [CITY_NEAR, CITY_MID, CITY_FAR],
+      hysteresis: 10,
+      budget: 24,
+      budget_ms: 4,
+      extent: [13, 0, 19]
+    }
+  }
+}

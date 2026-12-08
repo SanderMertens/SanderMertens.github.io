@@ -1,0 +1,548 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using state
+using assets
+
+state {
+  export const GROUP: f32 = 26
+  export const PATIO: f32 = 9
+  export const BLOCK: f32 = 8.5
+  export const ROOM_BASE: f32 = 0.55
+}
+
+assets {
+  template TeoFacade {
+    prop len: f32 = 28
+    prop h: f32 = 4
+    prop level: i32 = 0
+    prop seed: f32 = 0
+    prop wall: entity = TeoWhite
+    prop dado: entity = TeoRed
+    prop gap_x: f32 = 0
+    prop gap_w: f32 = 0
+    prop crest: bool = false
+
+    const bays = max(2, round(len / 6.5))
+    const bay = len / bays
+    const style = teo_hash(seed, 1)
+    const frieze: entity = style < 0.3 ? TeoFriezeScroll : (style < 0.5 ? TeoMuralFret :
+      (style < 0.66 ? TeoFriezeDrops : (style < 0.84 ? TeoMuralDiscsRed : TeoMuralDiscsOchre)))
+    const rich = teo_hash(seed, 2) < 0.5 && dado == TeoRed
+    const base: entity = rich ? TeoDadoRed : dado
+    const lw = gap_x - gap_w / 2 + len / 2
+    const rw = len / 2 - gap_x - gap_w / 2
+
+    {
+      (IsA, $frieze)
+      Position: {0, h - 0.72, 0.035}
+      Box: {len + 0.1, 0.56, 0.07}
+      texture.Transform: {scale_x: max(1, round(len / 2.24))}
+    }
+    { (IsA, TeoOchre); Position: {0, h - 1.04, 0.04}; Box: {len + 0.1, 0.07, 0.09} }
+    { (IsA, TeoStone); Position: {0, 0.11, 0.07}; Box: {len + 0.2, 0.22, 0.14} }
+
+    if gap_w == 0 {
+      { (IsA, $base); Position: {0, 0.72, 0.035}; Box: {len + 0.1, 1.04, 0.07}; texture.Transform: {scale_x: max(1, round(len / 4.2))} }
+      { (IsA, TeoOchre); Position: {0, 1.28, 0.04}; Box: {len + 0.1, 0.08, 0.09} }
+    } else {
+      { (IsA, $base); Position: {0 - len / 2 + lw / 2, 0.72, 0.035}; Box: {lw, 1.04, 0.07}; texture.Transform: {scale_x: max(1, round(lw / 4.2))} }
+      { (IsA, $base); Position: {len / 2 - rw / 2, 0.72, 0.035}; Box: {rw, 1.04, 0.07}; texture.Transform: {scale_x: max(1, round(rw / 4.2))} }
+      { (IsA, TeoOchre); Position: {0 - len / 2 + lw / 2, 1.28, 0.04}; Box: {lw, 0.08, 0.09} }
+      { (IsA, TeoOchre); Position: {len / 2 - rw / 2, 1.28, 0.04}; Box: {rw, 0.08, 0.09} }
+    }
+
+    for i in 0..(bays + 1) {
+      const x = 0 - len / 2 + i * bay
+      if gap_w == 0 || abs(x - gap_x) > gap_w / 2 + 0.7 {
+        { (IsA, $wall); Position: {x, h / 2, 0.09}; Box: {0.72, h, 0.18} }
+        { (IsA, $dado); Position: {x, 0.68, 0.1}; Box: {0.8, 1.36, 0.22} }
+        { (IsA, $dado); Position: {x, h - 0.72, 0.1}; Box: {0.8, 0.7, 0.22} }
+      }
+    }
+
+    for i in 0..bays {
+      const x = 0 - len / 2 + (i + 0.5) * bay
+      const pick = teo_hash(seed + i * 3.7, 3)
+      const clear = gap_w == 0 || abs(x - gap_x) > gap_w / 2 + 3.2
+      if clear && pick < 0.3 && bay > 5.4 {
+        if pick < 0.12 {
+          { (IsA, TeoOchre); Position: {x, 2.5, 0.02}; Box: {4.56, 2.36, 0.05} }
+          { (IsA, TeoMuralProcession); Position: {x, 2.5, 0.03}; Box: {4.4, 2.2, 0.06} }
+        } else {
+          const art: entity = pick < 0.18 ? TeoMuralJaguar : (pick < 0.24 ? TeoMuralBirds : TeoMuralSerpent)
+          { (IsA, TeoOchre); Position: {x, 2.1, 0.02}; Box: {4.96, 1.36, 0.05} }
+          { (IsA, $art); Position: {x, 2.1, 0.03}; Box: {4.8, 1.2, 0.06} }
+        }
+      }
+    }
+
+    if level == 0 {
+      const beams = floor(len / 1.15)
+      for i in 0..beams {
+        { (IsA, TeoWood); Position: {0 - len / 2 + (i + 0.5) * len / beams, h - 0.26, 0.14}; Box: {0.13, 0.13, 0.32} }
+      }
+    }
+
+    if crest {
+      const teeth = level == 0 ? floor(len / 1.7) : 0
+      for i in 0..teeth {
+        const x = 0 - len / 2 + (i + 0.5) * len / teeth
+        { (IsA, TeoWhite); Position: {x, h + 0.16, -0.2}; Rotation: {0 - PI / 2, 0, 0}; Scale: {1.1, 1, 1}; ProfileExtrusion: {profile: teo_almena_s, depth: 0.26, cap_start: true, cap_end: true} }
+      }
+      if level == 1 {
+        { (IsA, TeoWhite); Position: {0, h + 0.4, -0.2}; Box: {len, 0.5, 0.26} }
+      }
+    }
+  }
+
+  template TeoRoofLife {
+    prop w: f32 = 8.5
+    prop d: f32 = 8.5
+    prop level: i32 = 0
+    prop seed: f32 = 0
+    prop rim: entity = TeoCream
+
+    const kind = teo_hash(seed, 1)
+    const x = (teo_hash(seed, 2) - 0.5) * (w - 4.4)
+    const z = (teo_hash(seed, 3) - 0.5) * (d - 4.4)
+    const turn = floor(teo_hash(seed, 4) * 2) * PI / 2
+
+    { (IsA, $rim); Position: {0, 0.16, d / 2 - 0.14}; Box: {w, 0.32, 0.28} }
+    { (IsA, $rim); Position: {0, 0.16, 0.14 - d / 2}; Box: {w, 0.32, 0.28} }
+    { (IsA, $rim); Position: {w / 2 - 0.14, 0.16, 0}; Box: {0.28, 0.32, d - 0.56} }
+    { (IsA, $rim); Position: {0.14 - w / 2, 0.16, 0}; Box: {0.28, 0.32, d - 0.56} }
+
+    stuff {
+      Position: {x, 0, z}
+      Rotation: {0, turn, 0}
+
+      if kind < 0.22 {
+        { (IsA, TeoThatch); Position: {0, 0.03, 0}; Box: {2.6, 0.04, 1.8} }
+        { (IsA, TeoChili); Position: {-0.6, 0.07, 0}; Box: {1.1, 0.05, 1.5} }
+        { (IsA, TeoMaizeYellow); Position: {0.65, 0.07, 0}; Box: {1.1, 0.05, 1.5} }
+        { (IsA, TeoThatch); Position: {0.3, 0.03, 1.9}; Box: {1.8, 0.04, 1.2} }
+        { (IsA, TeoBean); Position: {0.3, 0.07, 1.9}; Box: {1.5, 0.05, 0.9} }
+      } else if kind < 0.42 {
+        for i in 0..2 {
+          for j in 0..2 {
+            { (IsA, TeoWood); Position: {(i * 2 - 1) * 1.4, 1, (j * 2 - 1) * 1.1}; Box: {0.1, 2, 0.1} }
+          }
+        }
+        { (IsA, TeoThatch); Position: {0, 2.06, 0}; Rotation: {0.05, 0, 0}; Box: {3.3, 0.14, 2.7} }
+        { (IsA, TeoThatch); Position: {0, 0.03, 0}; Box: {2.2, 0.04, 1.6} }
+        if level == 0 {
+          { Position: {-0.9, 0.02, -0.5}; TeoJar: {kind: 0.1, size: 1.1} }
+          { Position: {0.9, 0.02, 0.5}; TeoBasket: {kind: kind * 4} }
+          { Position: {0.1, 0.05, 0.1}; Rotation: {0, kind * 9, 0}; TeoPerson: {seed: seed + 5, sit: true, anim: 3} }
+        }
+      } else if kind < 0.58 {
+        { (IsA, TeoSoot); Position: {0, 0.02, 0}; Box: {0.9, 0.03, 0.9} }
+        { (IsA, TeoWood); Position: {-0.3, 0.5, 0.42}; Box: {0.07, 1.4, 0.07} }
+        { (IsA, TeoWood); Position: {0.3, 0.5, 0.42}; Box: {0.07, 1.4, 0.07} }
+        { (IsA, TeoWood); Position: {0, 0.7, 0.42}; Box: {0.6, 0.06, 0.06} }
+        { (IsA, TeoWood); Position: {0, 1, 0.42}; Box: {0.6, 0.06, 0.06} }
+        if level == 0 {
+          { Position: {1.3, 0.02, 0.2}; TeoJar: {kind: 0.3, size: 1.2} }
+          { Position: {1.9, 0.02, -0.3}; TeoJar: {kind: 0.7, size: 0.9} }
+          { Position: {1.5, 0.02, -0.9}; TeoBasket: {kind: kind * 3, size: 1.2} }
+        } else {
+          { (IsA, TeoClay); Position: {1.4, 0, 0}; Lathe: {profile: teo_amphora_p, segments: 10, rings: 14} }
+        }
+      } else if kind < 0.72 {
+        { (IsA, TeoClothRed); Position: {0, 0.03, 0}; Box: {1.9, 0.04, 1.3} }
+        { (IsA, TeoClothOchre); Position: {0.4, 0.03, 1.6}; Rotation: {0, 0.3, 0}; Box: {1.7, 0.04, 1.1} }
+        if level == 0 {
+          { Position: {0, 0.06, 0}; Rotation: {0, kind * 12, 0}; TeoPerson: {seed: seed + 6, sit: true, anim: 1} }
+          { Position: {0.9, 0.02, 1.5}; Rotation: {0, kind * 5, 0}; TeoPerson: {seed: seed + 7, anim: 1} }
+          { Position: {-0.8, 0.02, 0.9}; TeoJar: {kind: 0.6, size: 0.8} }
+        }
+      } else if kind < 0.86 {
+        { (IsA, TeoMaizeYellow); Position: {0, 0.03, 0}; Scale: {3.2, 2.2, 3.2}; Lathe: {profile: teo_heap_p, segments: 14, rings: 8} }
+        { (IsA, TeoThatch); Position: {0, 0.03, 0}; Box: {2.3, 0.04, 2.3} }
+        if level == 0 {
+          { Position: {1.6, 0.02, 0.3}; Rotation: {0, PI / 2, 0}; TeoFirewood: {} }
+          { Position: {-1.5, 0.02, 0.4}; TeoBasket: {kind: 0.2, size: 1.3} }
+          { Position: {-1.3, 0.02, -0.8}; TeoTurkey: {seed: seed} }
+        }
+      } else {
+        { (IsA, TeoPotBrown); Position: {0, -0.12, 0}; Scale: {2, 1.9, 2}; Lathe: {profile: teo_vase_p, segments: 14, rings: 14} }
+        if level == 0 {
+          { Position: {0, 0.7, 0}; TeoSmoke: {amount: 0.3, seed: floor(seed * 5) + 3} }
+        }
+      }
+    }
+  }
+
+  template TeoRoomBlock {
+    prop level: i32 = 0
+    prop h: f32 = 3.3
+    prop open_side: i32 = 0
+    prop wall: entity = TeoWhite
+    prop dado: entity = TeoRed
+    prop seed: f32 = 0
+
+    const bw = PATIO
+    const bd = BLOCK
+    const base = ROOM_BASE
+    const t = 0.45
+    const portico = 3
+    const top = base + h
+
+    { (IsA, TeoFloor); Position: {0, base / 2, 0}; Box: {bw, base, bd} }
+
+    if level >= 1 {
+      { (IsA, $wall); Position: {0, base + h / 2, 0 - portico / 2}; Box: {bw, h, bd - portico} }
+      { (IsA, $dado); Position: {0, base + 0.5, bd / 2 - portico + 0.03}; Box: {bw, 1, 0.06} }
+      { (IsA, TeoRoof); Position: {0, top + 0.16, 0}; Box: {bw + 0.2, 0.32, bd + 0.3} }
+      { Position: {0, top + 0.32, 0}; TeoRoofLife: {w: bw + 0.2, d: bd + 0.3, level: 1, seed: seed + 60, rim: wall} }
+      for p in 0..2 {
+        { (IsA, $wall); Position: {(p * 2 - 1) * bw * 0.2, base + h / 2, bd / 2 - 0.4}; Box: {0.55, h, 0.55} }
+      }
+    } else {
+      const door = 1.5 + 0.6 * teo_hash(seed, 3)
+      const seg = (bw - door) / 2
+      const zf = bd / 2 - portico
+      const painted = teo_hash(seed, 7)
+      const mural: entity = painted < 0.15 ? TeoMuralSerpent : (painted < 0.28 ? TeoMuralBirds :
+        (painted < 0.36 ? TeoMuralWater : (painted < 0.46 ? TeoMuralJaguar : TeoMuralFret)))
+
+      { (IsA, $wall); Position: {0, base + h / 2, 0 - bd / 2 + t / 2}; Box: {bw, h, t} }
+
+      for side in 0..2 {
+        const sign = side * 2 - 1
+        const open = open_side == sign
+
+        if open {
+          { (IsA, $wall); Position: {sign * (bw / 2 - t / 2), base + h / 2, 0 - portico / 2}; Box: {t, h, bd - portico} }
+          {
+            Position: {sign * (bw / 2), 0, zf + portico / 2}
+            Rotation: {0, sign * PI / 2, 0}
+            TeoStair: {width: 2.2, height: base, alfarda: 0, mat: TeoFloor}
+          }
+        } else {
+          { (IsA, $wall); Position: {sign * (bw / 2 - t / 2), base + h / 2, 0}; Box: {t, h, bd} }
+          { (IsA, $dado); Position: {sign * (bw / 2 - t - 0.02), base + 0.5, zf + portico / 2}; Box: {0.05, 1, portico} }
+        }
+
+        { (IsA, $wall); Position: {sign * (door / 2 + seg / 2), base + h / 2, zf}; Box: {seg, h, t} }
+        if painted < 0.55 {
+          {
+            (IsA, $mural)
+            Position: {sign * (door / 2 + seg / 2), base + 0.72, zf + t / 2 + 0.03}
+            Box: {seg - 0.2, 1.3, 0.05}
+          }
+        } else {
+          { (IsA, $dado); Position: {sign * (door / 2 + seg / 2), base + 0.5, zf + t / 2 + 0.02}; Box: {seg, 1, 0.05} }
+          { (IsA, TeoOchre); Position: {sign * (door / 2 + seg / 2), base + 1.07, zf + t / 2 + 0.02}; Box: {seg, 0.14, 0.055} }
+        }
+        {
+          (IsA, $wall)
+          Position: {sign * bw * 0.2, base + h / 2, bd / 2 - 0.4}
+          Box: {0.55, h, 0.55}
+        }
+
+        { (IsA, $dado); Position: {sign * bw * 0.2, base + 0.45, bd / 2 - 0.4}; Box: {0.6, 0.9, 0.6} }
+      }
+
+      { (IsA, $wall); Position: {0, base + h - 0.4, zf}; Box: {door, 0.8, t} }
+      { (IsA, TeoWood); Position: {0, base + h - 0.86, zf}; Box: {door + 0.5, 0.16, t + 0.06} }
+      { (IsA, TeoWood); Position: {0, top - 0.12, bd / 2 - 0.4}; Box: {bw, 0.24, 0.3} }
+      { (IsA, TeoRoof); Position: {0, top + 0.16, 0}; Box: {bw + 0.2, 0.32, bd + 0.3} }
+      { Position: {0, top + 0.32, -0.2}; TeoRoofLife: {w: bw + 0.2, d: bd - 0.3, level: 0, seed: seed + 60, rim: wall} }
+      { (IsA, $dado); Position: {0, top + 0.55, bd / 2 + 0.02}; Box: {bw + 0.2, 0.46, 0.3} }
+      { Position: {0, 0, bd / 2}; TeoStair: {width: 2.6, height: base, alfarda: 0, mat: TeoFloor} }
+
+      for i in 0..6 {
+        const x = (i - 2.5) * 1.5
+        { (IsA, TeoWhite); Position: {x, top + 0.77, bd / 2 + 0.02}; Rotation: {0 - PI / 2, 0, 0}; ProfileExtrusion: {profile: teo_almena_s, depth: 0.2, cap_start: true, cap_end: true} }
+      }
+
+      const use = teo_hash(seed, 5)
+      const py = base + 0.01
+      const pz = zf + portico / 2 + 0.2
+      const side = teo_hash(seed, 6) < 0.5 ? 1 : -1
+
+      const curtain: entity = teo_hash(seed, 8) < 0.5 ? TeoClothRed : TeoClothOchre
+      { (IsA, $curtain); Position: {door / 2 - 0.22, base + h * 0.42, zf + t / 2 + 0.04}; Box: {0.4, h * 0.6, 0.05} }
+
+      if use < 0.28 {
+        { Position: {side * bw * 0.36, py, pz}; TeoHearth: {seed: floor(seed * 7) + 1} }
+        { Position: {side * bw * 0.36 - side * 1, py, pz + 0.5}; Rotation: {0, side * 1.2, 0}; TeoMetate: {} }
+        { Position: {side * bw * 0.36 - side * 1, py, pz - 0.2}; Rotation: {0, side * 1.2 + PI, 0}; TeoPerson: {seed: seed + 3, sit: true, anim: 3} }
+        { Position: {0 - side * bw * 0.36, py, pz - 0.6}; TeoJar: {kind: 0.1, size: 1.1} }
+        { Position: {0 - side * bw * 0.36 + 0.5, py, pz + 0.2}; TeoJar: {kind: 0.8} }
+        { Position: {0 - side * bw * 0.3, py, pz + 0.5}; TeoBasket: {kind: teo_hash(seed, 9)} }
+      } else if use < 0.5 {
+        for i in 0..4 {
+          {
+            Position: {side * (bw * 0.42 - i * 0.62), py, zf + 0.6 + (i % 2) * 0.5}
+            TeoJar: {kind: teo_hash(seed + i, 10) * 0.5, size: 0.9 + teo_hash(seed + i, 11) * 0.5}
+          }
+        }
+
+        { Position: {0 - side * bw * 0.34, py, pz}; TeoBasket: {kind: teo_hash(seed, 9), size: 1.2} }
+        { Position: {0 - side * bw * 0.34 + 0.7, py, pz + 0.3}; TeoBasket: {kind: teo_hash(seed, 12)} }
+        { Position: {0 - side * bw * 0.4, py, pz - 0.7}; TeoBasket: {kind: teo_hash(seed, 13), size: 0.9} }
+      } else if use < 0.68 {
+        { Position: {side * bw * 0.3, py, pz + 0.3}; Rotation: {0, PI, 0}; TeoLoom: {kind: teo_hash(seed, 9)} }
+        { Position: {side * bw * 0.3, py, pz + 1}; TeoPerson: {seed: seed + 3, sit: true, anim: 3} }
+        { Position: {0 - side * bw * 0.34, py, pz}; TeoMat: {} }
+        { Position: {0 - side * bw * 0.34, py + 0.03, pz}; TeoBasket: {kind: 0.95} }
+      } else if use < 0.84 {
+        { Position: {side * bw * 0.32, py, pz}; TeoGoods: {kind: 0.7, seed: seed} }
+        { Position: {side * bw * 0.32, py, pz - 0.9}; Rotation: {0, PI, 0}; TeoPerson: {seed: seed + 3, sit: true, anim: 3} }
+        { Position: {0 - side * bw * 0.36, py, pz}; TeoJar: {kind: 0.6} }
+        { Position: {0 - side * bw * 0.36 + 0.4, py, pz + 0.3}; TeoJar: {kind: 0.6, size: 0.8} }
+      } else {
+        { Position: {side * bw * 0.3, py, pz}; Rotation: {0, PI / 2, 0}; TeoMat: {} }
+        { Position: {0 - side * bw * 0.3, py, pz}; Rotation: {0, PI / 2, 0}; TeoMat: {} }
+        { Position: {side * bw * 0.3, py, pz}; Rotation: {0, 2, 0}; TeoPerson: {seed: seed + 4, sit: true, anim: 1} }
+        { Position: {0 - side * bw * 0.3, py, pz + 0.2}; Rotation: {0, -2, 0}; TeoPerson: {seed: seed + 5, sit: true, anim: 1} }
+        { Position: {0, py, pz - 0.5}; TeoJar: {kind: 0.6} }
+      }
+
+      { Position: {bw * 0.28, py, 0 - bd / 2 + 1.3}; Rotation: {0, PI / 2, 0}; TeoMat: {} }
+      { Position: {0 - bw * 0.3, py, 0 - bd / 2 + 1}; TeoJar: {kind: teo_hash(seed, 14) * 0.5, size: 1.2} }
+      { Position: {0 - bw * 0.3 + 0.7, py, 0 - bd / 2 + 0.9}; TeoBasket: {kind: teo_hash(seed, 15)} }
+    }
+  }
+
+  template TeoPatioGroup {
+    prop level: i32 = 0
+    prop seed: f32 = 0
+    prop wall: entity = TeoWhite
+    prop dado: entity = TeoRed
+    prop inner: bool = false
+
+    const off = PATIO / 2 + BLOCK / 2
+    const h = 3.1 + 0.6 * teo_hash(seed, 11)
+
+    { (IsA, TeoFloor); Position: {0, -0.15, 0}; Box: {GROUP, 0.4, GROUP} }
+    { Position: {0, 0, 0 - off}; TeoRoomBlock: {level: level, h: h + 0.3, wall: wall, dado: dado, seed: seed + 1} }
+    {
+      Position: {0, 0, off}
+      Rotation: {0, PI, 0}
+      TeoRoomBlock: {level: level, h: h, open_side: 1, wall: wall, dado: dado, seed: seed + 2}
+    }
+
+    {
+      Position: {off, 0, 0}
+      Rotation: {0, 0 - PI / 2, 0}
+      TeoRoomBlock: {level: level, h: h, wall: wall, dado: dado, seed: seed + 3}
+    }
+
+    {
+      Position: {0 - off, 0, 0}
+      Rotation: {0, PI / 2, 0}
+      TeoRoomBlock: {level: level, h: h, wall: wall, dado: dado, seed: seed + 4}
+    }
+
+    for c in 0..3 {
+      const cx = c == 1 ? 0 - off : off
+      const cz = c == 2 ? off : 0 - off
+      const ch = h + ROOM_BASE + teo_hash(seed + c, 12) * 0.9 - 0.25
+      { (IsA, $wall); Position: {cx, ch / 2, cz}; Box: {BLOCK - 0.1, ch, BLOCK - 0.1} }
+      { (IsA, TeoRoof); Position: {cx, ch + 0.16, cz}; Box: {BLOCK + 0.2, 0.32, BLOCK + 0.2} }
+      if level <= 1 {
+        { Position: {cx, ch + 0.32, cz}; TeoRoofLife: {w: BLOCK + 0.2, d: BLOCK + 0.2, level: level, seed: seed + c * 7 + 70, rim: wall} }
+      }
+    }
+
+    if level <= 1 {
+      const yh = h + ROOM_BASE - 0.2
+      { Position: {0 - PATIO / 2, 0, off + 1.5}; Rotation: {0, 0 - PI / 2, 0}; TeoFacade: {len: BLOCK - 3, h: yh, level: level, seed: seed + 95, wall: wall, dado: dado} }
+      { Position: {0 - off, 0, PATIO / 2}; TeoFacade: {len: BLOCK, h: yh, level: level, seed: seed + 96, wall: wall, dado: dado} }
+    }
+
+    if inner && level <= 1 {
+      const fh = h + ROOM_BASE - 0.2
+      { Position: {0, 0, 0 - GROUP / 2}; Rotation: {0, PI, 0}; TeoFacade: {len: GROUP, h: fh, level: level, seed: seed + 91, wall: wall, dado: dado} }
+      { Position: {GROUP / 2, 0, 0}; Rotation: {0, PI / 2, 0}; TeoFacade: {len: GROUP, h: fh, level: level, seed: seed + 92, wall: wall, dado: dado} }
+      { Position: {PATIO / 2, 0, GROUP / 2}; TeoFacade: {len: GROUP - PATIO, h: fh, level: level, seed: seed + 93, wall: wall, dado: dado} }
+      { Position: {0 - GROUP / 2, 0, 0 - PATIO / 2}; Rotation: {0, 0 - PI / 2, 0}; TeoFacade: {len: GROUP - PATIO, h: fh, level: level, seed: seed + 94, wall: wall, dado: dado} }
+    }
+
+    { (IsA, TeoWhite); Position: {0, 0.3, 0}; Box: {1.7, 0.4, 1.7} }
+    { (IsA, $dado); Position: {0, 0.62, 0}; Box: {1.25, 0.34, 1.25} }
+
+    if level == 0 {
+      { (IsA, TeoWhite); Position: {0, 1, 0}; Box: {0.8, 0.5, 0.8} }
+      { (IsA, $dado); Position: {0, 1.3, 0}; Box: {1, 0.12, 1} }
+      { (IsA, $dado); Position: {off, 0.55, 0 - off + BLOCK / 2}; Box: {BLOCK - 0.1, 1, 0.08} }
+      { (IsA, $dado); Position: {0 - off, 0.55, 0 - off + BLOCK / 2}; Box: {BLOCK - 0.1, 1, 0.08} }
+      { Position: {0 - off + 2.4, 0.05, off - 2.2}; TeoJar: {kind: 0.12, size: 1.35} }
+      { Position: {0 - off + 3.3, 0.05, off - 2.6}; TeoJar: {kind: 0.42, size: 0.9} }
+      { (IsA, TeoStone); Position: {0 - off - 2, 0.2, off + 1.6}; Box: {0.6, 0.3, 1} }
+      { Position: {0 - off + 1.2, 0.05, off + 2.6}; Rotation: {0, PI / 2, 0}; TeoFirewood: {} }
+      { Position: {0 - off - 1, 0.05, off - 2}; Rotation: {0, 0.5, 0}; TeoRack: {kind: teo_hash(seed, 41)} }
+      { Position: {1, 0.3, 0}; Rotation: {0, 3, 0}; TeoJar: {kind: 0.6, size: 0.8} }
+      { Position: {0, 1.36, 0}; TeoSmoke: {amount: 0.35, seed: floor(seed * 3) + 5} }
+
+      const folk = 1 + floor(teo_hash(seed, 42) * 3)
+      for i in 0..folk {
+        {
+          Position: {(teo_hash(seed + i, 43) - 0.5) * 6.4, 0.05, (teo_hash(seed + i, 44) - 0.5) * 6.4 + 0.2}
+          Rotation: {0, teo_hash(seed + i, 45) * 6.28, 0}
+          TeoPerson: {seed: seed * 3 + i, sit: teo_hash(seed + i, 46) < 0.3, anim: 1}
+        }
+      }
+
+      if teo_hash(seed, 47) < 0.6 {
+        { TeoWalker: {x0: -3.4, z0: -3.2, x1: 3.2, z1: 3.4, y: 0.05, kind: 2, seed: seed + 50} }
+        { TeoWalker: {x0: 2.4, z0: -2.6, x1: -2.8, z1: 2.2, y: 0.05, kind: 2, seed: seed + 51} }
+      }
+
+      if teo_hash(seed, 48) < 0.35 {
+        { Position: {0 - off + 2.5, 0.05, off - 0.6}; Rotation: {0, teo_hash(seed, 49) * 6, 0}; TeoDog: {seed: seed} }
+      }
+
+      if teo_hash(seed, 50) < 0.4 {
+        { Position: {off - 0.4, 0, 0 - off + BLOCK / 2}; TeoLadder: {height: h + ROOM_BASE + 0.4} }
+      }
+    } else {
+      if teo_hash(seed, 47) < 0.5 {
+        { (IsA, TeoThatch); Position: {0 - off, h + 0.2, off}; Box: {BLOCK * 0.7, 0.1, BLOCK * 0.6} }
+      }
+    }
+  }
+
+  template TeoCompound {
+    prop size: f32 = 28
+    prop level: i32 = 0
+    prop seed: f32 = 0
+
+    const big = size > 40
+    const tone = teo_hash(seed, 21)
+    const wall: entity = tone < 0.62 ? TeoWhite : (tone < 0.9 ? TeoCream : TeoBlush)
+    const dado: entity = teo_hash(seed, 22) < 0.85 ? TeoRed : TeoOchre
+    const H = 4 + 0.7 * teo_hash(seed, 23)
+    const t = 0.55
+    const half = size / 2
+    const g = half - t - GROUP / 2
+    const door_x = big ? 0 : 0 - (PATIO / 2 + BLOCK / 2)
+    const door_w = big ? 2.4 : 1.8
+
+    if level >= 2 {
+      { (IsA, $wall); Position: {0, H / 2, 0}; Box: {size, H, size} }
+      { (IsA, TeoRoof); Position: {0, H - 0.1, 0}; Box: {size - 1, 0.22, size - 1} }
+      { (IsA, $dado); Position: {0, 0.6, 0}; Box: {size + 0.14, 1.2, size + 0.14} }
+      if big {
+        { (IsA, TeoShade); Position: {0, H + 0.02, 0}; Box: {5, 0.1, size - 1.2} }
+        { (IsA, TeoShade); Position: {0, H + 0.02, 0}; Box: {size - 1.2, 0.1, 5} }
+        for i in 0..2 {
+          for j in 0..2 {
+            { (IsA, TeoShade); Position: {(i * 2 - 1) * g, H + 0.02, (j * 2 - 1) * g}; Box: {PATIO, 0.1, PATIO} }
+          }
+        }
+      } else {
+        { (IsA, TeoShade); Position: {0, H + 0.02, 0}; Box: {PATIO, 0.1, PATIO} }
+        { (IsA, TeoShade); Position: {door_x, H + 0.02, 0 - door_x}; Box: {BLOCK, 0.1, BLOCK} }
+      }
+    } else {
+      { (IsA, $wall); Position: {0, H / 2, 0 - half + t / 2}; Box: {size, H, t} }
+      { (IsA, $wall); Position: {half - t / 2, H / 2, 0}; Box: {t, H, size} }
+      { (IsA, $wall); Position: {0 - half + t / 2, H / 2, 0}; Box: {t, H, size} }
+      const lw = door_x - door_w / 2 + half
+      const rw = half - door_x - door_w / 2
+      { (IsA, $wall); Position: {0 - half + lw / 2, H / 2, half - t / 2}; Box: {lw, H, t} }
+      { (IsA, $wall); Position: {half - rw / 2, H / 2, half - t / 2}; Box: {rw, H, t} }
+      { (IsA, $wall); Position: {door_x, H - 0.75, half - t / 2}; Box: {door_w, 1.5, t} }
+      { (IsA, TeoWood); Position: {door_x, H - 1.56, half - t / 2}; Box: {door_w + 0.5, 0.18, t + 0.08} }
+
+      const crest = teo_hash(seed, 24) < 0.3
+      { Position: {0, 0, half}; TeoFacade: {len: size, h: H, level: level, seed: seed + 1, wall: wall, dado: dado, gap_x: door_x, gap_w: door_w + 0.9, crest: crest} }
+      { Position: {0, 0, 0 - half}; Rotation: {0, PI, 0}; TeoFacade: {len: size, h: H, level: level, seed: seed + 2, wall: wall, dado: dado, crest: crest} }
+      { Position: {half, 0, 0}; Rotation: {0, PI / 2, 0}; TeoFacade: {len: size, h: H, level: level, seed: seed + 3, wall: wall, dado: dado, crest: crest} }
+      { Position: {0 - half, 0, 0}; Rotation: {0, 0 - PI / 2, 0}; TeoFacade: {len: size, h: H, level: level, seed: seed + 4, wall: wall, dado: dado, crest: crest} }
+      { (IsA, TeoStone); Position: {door_x, 0.01, half + 0.5}; Box: {door_w + 1.6, 0.08, 1.2} }
+      { (IsA, TeoWood); Position: {door_x, H - 1.2, half + 0.5}; Box: {door_w + 1.5, 0.12, 1.1} }
+      { (IsA, TeoThatch); Position: {door_x, H - 1.08, half + 0.55}; Rotation: {0.12, 0, 0}; Box: {door_w + 1.9, 0.12, 1.4} }
+      { (IsA, TeoWood); Position: {door_x - door_w / 2 - 0.6, (H - 1.2) / 2, half + 0.98}; Box: {0.12, H - 1.2, 0.12} }
+      { (IsA, TeoWood); Position: {door_x + door_w / 2 + 0.6, (H - 1.2) / 2, half + 0.98}; Box: {0.12, H - 1.2, 0.12} }
+      { (IsA, TeoRoof); Position: {0, H + 0.08, 0 - half + t / 2}; Box: {size + 0.3, 0.16, t + 0.3} }
+      { (IsA, TeoRoof); Position: {0, H + 0.08, half - t / 2}; Box: {size + 0.3, 0.16, t + 0.3} }
+      { (IsA, TeoRoof); Position: {half - t / 2, H + 0.08, 0}; Box: {t + 0.3, 0.16, size + 0.3} }
+      { (IsA, TeoRoof); Position: {0 - half + t / 2, H + 0.08, 0}; Box: {t + 0.3, 0.16, size + 0.3} }
+      { (IsA, $dado); Position: {door_x - door_w / 2 - 0.2, H / 2 - 0.4, half + 0.02}; Box: {0.4, H - 0.8, 0.05} }
+      { (IsA, $dado); Position: {door_x + door_w / 2 + 0.2, H / 2 - 0.4, half + 0.02}; Box: {0.4, H - 0.8, 0.05} }
+
+      if level == 0 {
+        for k in 0..4 {
+          {
+            Rotation: {0, k * PI / 2, 0}
+            for i in 0..3 {
+              const u = (teo_hash(seed + k * 3 + i, 60) - 0.5) * (size - 4)
+              { (IsA, TeoClay); Position: {u, H - 0.9, half + 0.2}; Rotation: {PI / 2 - 0.3, 0, 0}; Cylinder: {radius: 0.07, length: 0.5, segments: 6} }
+            }
+
+            for m in 0..(big ? 4 : 2) {
+            const what = teo_hash(seed + k + m * 11, 62)
+            const v = ((m + 0.15 + 0.7 * teo_hash(seed + k + m * 11, 63)) / (big ? 4 : 2) - 0.5) * (size - 9)
+            if k > 0 || abs(v - door_x) > 3.5 {
+              if what < 0.16 {
+                { Position: {v, 0.02, half + 0.45}; TeoJar: {kind: 0.1, size: 1.2} }
+                { Position: {v + 0.7, 0.02, half + 0.4}; TeoJar: {kind: 0.4} }
+                { Position: {v - 0.6, 0.02, half + 0.4}; TeoBasket: {kind: what * 6} }
+              } else if what < 0.3 {
+                { Position: {v, 0.02, half + 0.4}; Rotation: {0, PI / 2, 0}; TeoFirewood: {} }
+              } else if what < 0.42 {
+                { Position: {v, 0, half + 0.2}; TeoLadder: {height: H + 0.5} }
+              } else if what < 0.56 {
+                { Position: {v, 0.02, half + 0.22}; TeoAwning: {w: 2.8, d: 1.2, kind: what * 7 - 2.9} }
+                { Position: {v, 0.02, half + 0.6}; Rotation: {0, PI, 0}; TeoPerson: {seed: seed + k + m, sit: true, anim: 1} }
+                { Position: {v + 0.8, 0.02, half + 0.6}; TeoBasket: {kind: what * 5} }
+                { Position: {v - 0.8, 0.02, half + 0.55}; TeoJar: {kind: 0.6} }
+              } else if what < 0.66 {
+                { (IsA, TeoStone); Position: {v, 0.22, half + 0.3}; Box: {2, 0.44, 0.5} }
+                { Position: {v - 0.4, 0.44, half + 0.3}; Rotation: {0, PI, 0}; TeoPerson: {seed: seed + k + 7, sit: true, anim: 1} }
+              } else if what < 0.76 {
+                { Position: {v, 0.02, half + 0.6}; Rotation: {0, PI + what, 0}; TeoPerson: {seed: seed + k + 9, anim: 1} }
+                { Position: {v + 0.7, 0.02, half + 0.8}; Rotation: {0, what * 3, 0}; TeoPerson: {seed: seed + k + 11, anim: 1} }
+              } else if what < 0.84 {
+                { Position: {v, 0.02, half + 0.5}; Rotation: {0, what * 20, 0}; TeoDog: {seed: seed + k} }
+              } else if what < 0.9 {
+                { Position: {v, 0.02, half + 0.62}; TeoBanner: {kind: what * 9 - 7.5, height: H + 0.6} }
+              } else if what < 0.96 {
+                { (IsA, TeoAgave0); Position: {v, 0, half + 0.6}; Scale: {0.8, 0.8, 0.8} }
+                { (IsA, TeoNopal0); Position: {v + 1.3, 0, half + 0.5}; Scale: {0.9, 0.9, 0.9} }
+              }
+            }
+            }
+          }
+        }
+
+        { Position: {door_x + door_w / 2 + 0.7, 0.02, half + 0.4}; TeoJar: {kind: 0.35, size: 1.1} }
+      }
+
+      if big {
+        { (IsA, TeoFloor); Position: {0, -0.15, 0}; Box: {size - 0.4, 0.36, size - 0.4} }
+        if teo_hash(seed, 70) < 0.6 {
+          const shade: entity = level == 0 ? (teo_hash(seed, 71) < 0.5 ? TeoOak0 : TeoOak2) : (teo_hash(seed, 71) < 0.5 ? TeoOak0Far : TeoOak2Far)
+          { (IsA, $shade); Position: {7, 0.03, 6}; Scale: {0.8, 0.8, 0.8} }
+        }
+
+        if level == 0 {
+          { Position: {-6, 0.04, 5}; TeoCrowd: {count: 4, radius: 2.2, seed: seed + 80, seated: 0.3} }
+          { Position: {6.5, 0.04, -6}; TeoVendor: {seed: seed + 81} }
+          { Position: {-7, 0.04, -6.5}; Rotation: {0, 0.6, 0}; TeoRack: {kind: teo_hash(seed, 82)} }
+          { TeoWalker: {x0: -9, z0: -9.5, x1: 9.5, z1: 9, y: 0.04, seed: seed + 83} }
+          { TeoWalker: {x0: -8, z0: 8.4, x1: 8.2, z1: -8.6, y: 0.04, kind: 1, seed: seed + 84} }
+        }
+        { Position: {0 - g, 0, 0 - g}; Rotation: {0, PI / 2, 0}; TeoPatioGroup: {level: level, seed: seed + 31, wall: wall, dado: dado, inner: true} }
+        { Position: {g, 0, 0 - g}; TeoPatioGroup: {level: level, seed: seed + 32, wall: wall, dado: dado, inner: true} }
+        { Position: {g, 0, g}; Rotation: {0, 0 - PI / 2, 0}; TeoPatioGroup: {level: level, seed: seed + 33, wall: wall, dado: dado, inner: true} }
+        { Position: {0 - g, 0, g}; Rotation: {0, PI, 0}; TeoPatioGroup: {level: level, seed: seed + 34, wall: wall, dado: dado, inner: true} }
+        {
+          Position: {0, 0.05, -2}
+          TeoPlatform: {w: 9, d: 8, tiers: 1, tier_h: 1.5, berm: 0.3, stair_w: 3, temple: level == 0, panel: dado}
+        }
+      } else {
+        { Position: {0, 0, 0}; TeoPatioGroup: {level: level, seed: seed + 31, wall: wall, dado: dado, inner: true} }
+      }
+    }
+  }
+}

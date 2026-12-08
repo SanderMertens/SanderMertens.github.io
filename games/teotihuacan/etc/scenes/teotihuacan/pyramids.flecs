@@ -1,0 +1,581 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using box.spatial
+using state
+using assets
+
+assets {
+  template TeoBody {
+    prop w: f32 = 100
+    prop d: f32 = 100
+    prop h: f32 = 15
+    prop ratio: f32 = 1.1
+    prop stair_w: f32 = 16
+    prop mat: entity = TeoRedBody
+    prop seed: f32 = 0
+    prop hidden: f32 = 0
+    prop fires: bool = true
+    prop works: bool = false
+
+    const inset = h * ratio
+    const tw = w - 2 * inset
+    const td = d - 2 * inset
+    const a = atan2(h, inset)
+    const slope = sqrt(h * h + inset * inset)
+    const run = ceil(h / STEP_RISE) * STEP_RISE * ratio
+    const z0 = d / 2 - inset + 0.48
+    const gap = stair_w > 0 ? stair_w + 6 : 0
+
+    { TeoTalud: {w: w, d: d, h: h, inset: inset, layers: ceil(h / 1.5), mat: mat, grain: 15}; Position: {} }
+    { (IsA, TeoFloor); Position: {0, h - 0.12, 0}; Box: {tw + 0.5, 0.3, td + 0.5} }
+    { (IsA, TeoWhite); Position: {0, h - 0.2, 0}; Box: {tw + 0.9, 0.36, td + 0.9} }
+    { TeoTalud: {w: w + 0.14, d: d + 0.14, h: 1.5, inset: 1.5 * ratio, mat: TeoRedDeep, ghost: true}; Position: {} }
+    {
+      Position: {0, h - 1.7, 0}
+      TeoTalud: {
+        w: w - 2 * ratio * (h - 1.7) + 0.14, d: d - 2 * ratio * (h - 1.7) + 0.14, h: 1.1, inset: 1.1 * ratio,
+        mat: TeoWhite, ghost: true
+      }
+    }
+
+    {
+      Position: {0, h - 2.4, 0}
+      TeoTalud: {
+        w: w - 2 * ratio * (h - 2.4) + 0.14, d: d - 2 * ratio * (h - 2.4) + 0.14, h: 0.4, inset: 0.4 * ratio,
+        mat: TeoOchre, ghost: true
+      }
+    }
+
+    { (IsA, TeoWhite); Position: {0, h + 0.25, 0.3 - td / 2}; Box: {tw, 0.5, 0.6} }
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      { (IsA, TeoWhite); Position: {sign * (tw / 2 - 0.3), h + 0.25, 0}; Box: {0.6, 0.5, td} }
+      {
+        (IsA, TeoWhite)
+        Position: {sign * (gap / 2 + (tw - gap) / 4), h + 0.25, td / 2 - 0.3}
+        Box: {(tw - gap) / 2, 0.5, 0.6}
+      }
+
+      for c in 0..2 {
+        {
+          (IsA, TeoRed)
+          Position: {sign * (tw / 2 - 0.3), h + 0.55, (c * 2 - 1) * (td / 2 - 0.3)}
+          Box: {1.3, 1.1, 1.3}
+        }
+      }
+    }
+
+    for k in 0..4 {
+      const fw = k % 2 == 0 ? w : d
+      const fd = k % 2 == 0 ? d : w
+      const ftw = fw - 2 * inset
+      const marks = floor(ftw / 2.2) + 4
+      {
+        Rotation: {0, k * PI / 2, 0}
+        Ignore
+        Opacity: {0.42}
+        for i in 0..marks {
+          const q = seed + k * 31 + i * 1.7
+          const u = (teo_hash(q, 1) - 0.5) * (ftw - 2)
+          const len = slope * (0.12 + 0.78 * teo_hash(q, 2) * teo_hash(q, 5))
+          const s0 = slope * teo_hash(q, 3) * (1 - len / slope) * 0.9 + 0.3
+          const tone: entity = teo_hash(q, 4) < 0.62 ? TeoRedDeep : TeoRedWorn
+          {
+            (IsA, $tone)
+            Position: {
+              u,
+              h - sin(a) * (s0 + len / 2) + cos(a) * 0.04,
+              fd / 2 - inset + cos(a) * (s0 + len / 2) + sin(a) * 0.04
+            }
+            Rotation: {a, 0, 0}
+            Box: {0.12 + 1.5 * teo_hash(q, 6) * teo_hash(q, 7) * teo_hash(q, 8), 0.04, len}
+          }
+        }
+      }
+    }
+
+    if h > 9 {
+      for r in 0..2 {
+        const y0 = h * (0.3 + r * 0.31)
+        {
+          Position: {0, y0, 0}
+          TeoTalud: {w: w - 2 * ratio * y0 + 0.7, d: d - 2 * ratio * y0 + 0.7, h: 0.55, inset: 0.55 * ratio, mat: TeoRedDeep, ghost: true}
+        }
+        {
+          Position: {0, y0 + 0.55, 0}
+          TeoTalud: {w: w - 2 * ratio * (y0 + 0.55) + 0.7, d: d - 2 * ratio * (y0 + 0.55) + 0.7, h: 0.16, inset: 0.16 * ratio, mat: TeoRedWorn, ghost: true}
+        }
+      }
+    }
+
+    for k in 0..4 {
+      const fw = k % 2 == 0 ? w : d
+      const fd = k % 2 == 0 ? d : w
+      const ftw = fw - 2 * inset
+      const ribs = h > 9 ? floor(ftw / 17) : 0
+      const studs = floor(ftw / 4.2)
+      {
+        Rotation: {0, k * PI / 2, 0}
+        Ignore
+        for i in 0..ribs {
+          const u = (i + 0.5) / ribs * ftw - ftw / 2
+          if k > 0 || abs(u) > gap / 2 + 3 {
+            {
+              (IsA, $mat)
+              Position: {u, h - sin(a) * (slope / 2 + 0.2), fd / 2 - inset + cos(a) * (slope / 2 + 0.2)}
+              Rotation: {a, 0, 0}
+              Box: {2.6, 1, slope - 1.4}
+            }
+            {
+              (IsA, TeoRedDeep)
+              Position: {u, 0.9, fd / 2 + 0.3}
+              Box: {3.4, 1.8, 1.6}
+            }
+          }
+        }
+
+        for row in 0..2 {
+          const s = slope * (0.17 + row * 0.63)
+          for i in 0..studs {
+            const u = (i + 0.5 + row * 0.5) / studs * ftw - ftw / 2
+            if k > 0 || abs(u) > gap / 2 + 2 {
+              {
+                (IsA, TeoStone)
+                Position: {u, h - sin(a) * s + cos(a) * 0.14, fd / 2 - inset + cos(a) * s + sin(a) * 0.14}
+                Rotation: {a, 0, 0}
+                Box: {0.36, 0.34, 0.36}
+              }
+            }
+          }
+        }
+
+        if works && k % 2 == 1 {
+          const u = (k == 1 ? -1 : 1) * ftw * 0.3
+          const reach = min(slope * 0.7, 15)
+          const s1 = slope - reach / 2 - 0.4
+          {
+            (IsA, TeoWhite)
+            Position: {u, h - sin(a) * (s1 - 2) + cos(a) * 0.05, fd / 2 - inset + cos(a) * (s1 - 2) + sin(a) * 0.05}
+            Rotation: {a, 0, 0}
+            Box: {11, 0.06, reach - 3}
+          }
+          {
+            (IsA, TeoPink)
+            Position: {u + 8.2, h - sin(a) * (s1 + 1) + cos(a) * 0.05, fd / 2 - inset + cos(a) * (s1 + 1) + sin(a) * 0.05}
+            Rotation: {a, 0, 0}
+            Box: {5.4, 0.05, reach - 7}
+          }
+
+          for l in 0..3 {
+            const lx = u - 4.4 + l * 4.4
+            for rail in 0..2 {
+              {
+                (IsA, TeoWood)
+                Position: {lx + rail * 0.6 - 0.3, h - sin(a) * s1 + cos(a) * 0.22, fd / 2 - inset + cos(a) * s1 + sin(a) * 0.22}
+                Rotation: {a, 0, 0}
+                Box: {0.09, 0.09, reach}
+              }
+            }
+
+            for rung in 0..floor(reach / 0.6) {
+              const sr = s1 - reach / 2 + 0.3 + rung * 0.6
+              {
+                (IsA, TeoWood)
+                Position: {lx, h - sin(a) * sr + cos(a) * 0.26, fd / 2 - inset + cos(a) * sr + sin(a) * 0.26}
+                Box: {0.66, 0.06, 0.06}
+              }
+            }
+
+            const sp = s1 - reach * (0.1 + 0.3 * teo_hash(seed + l + k, 51))
+            {
+              Position: {lx + 1.1, h - sin(a) * sp + 0.02, fd / 2 - inset + cos(a) * sp}
+              TeoPerson: {seed: seed + l * 3 + k, anim: 3}
+            }
+            { (IsA, TeoWeave); Position: {lx + 1.8, h - sin(a) * sp + 0.02, fd / 2 - inset + cos(a) * sp + 0.2}; Scale: {0.8, 0.9, 0.8}; Lathe: {profile: teo_basket_p, segments: 10, rings: 10} }
+          }
+
+          { (IsA, TeoWhite); Position: {u - 3, 0, fd / 2 + 3.4}; Scale: {4.6, 4, 4.6}; Lathe: {profile: teo_heap_p, segments: 14, rings: 8} }
+          { (IsA, TeoWhite); Position: {u + 0.4, 0, fd / 2 + 4.4}; Scale: {3.2, 2.8, 3.2}; Lathe: {profile: teo_heap_p, segments: 14, rings: 8} }
+          { Position: {u + 3, 0.03, fd / 2 + 3.6}; TeoCrowd: {count: 4, radius: 1.8, seed: seed + k * 5 + 60, seated: 0.2} }
+          { Position: {u - 5.4, 0.03, fd / 2 + 3}; TeoJar: {kind: 0.2, size: 1.4} }
+          { Position: {u - 6.3, 0.03, fd / 2 + 3.8}; TeoJar: {kind: 0.5, size: 1.2} }
+          { Position: {u + 6, 0.03, fd / 2 + 2.4}; Rotation: {0, 0.4, 0}; TeoFirewood: {} }
+        }
+      }
+    }
+
+    if h > 9 && tw > 24 {
+      for i in 0..4 {
+        { TeoWalker: {x0: 1.5 - tw / 2, z0: 1.5 - td / 2, x1: tw / 2 - 1.5, z1: td / 2 - 1.5, y: h + 0.05, seed: seed * 5 + i + 70} }
+      }
+      { Position: {tw / 2 - 2.2, h + 0.05, td / 2 - 6}; Rotation: {0, PI / 2, 0}; TeoPerson: {seed: seed + 81, sit: true, anim: 1} }
+      { Position: {2.2 - tw / 2, h + 0.05, td / 2 - 7}; Rotation: {0, 0 - PI / 2, 0}; TeoPerson: {seed: seed + 82, sit: true, anim: 1} }
+      { Position: {tw / 2 - 2, h + 0.05, 0}; TeoJar: {kind: 0.3, size: 1.2} }
+      { Position: {2 - tw / 2, h + 0.05, 3}; TeoJar: {kind: 0.6, size: 1.1} }
+    }
+
+    if stair_w > 0 {
+      {
+        Position: {0, 0, z0}
+        TeoStair: {
+          width: stair_w,
+          height: h,
+          tread: STEP_RISE * ratio,
+          alfarda: 1.8,
+          mat: TeoWhite,
+          rail: TeoWhite,
+          cap: TeoRed
+        }
+      }
+
+      for side in 0..2 {
+        const sign = side * 2 - 1
+        const x = sign * (stair_w / 2 + 0.9)
+
+        for j in 1..4 {
+          const f = j / 4
+          if h * (1 - f) > hidden {
+            {
+              (IsA, TeoRed)
+              Position: {x, h * (1 - f) + 0.5, z0 + f * run}
+              Rotation: {a, 0, 0}
+              Box: {2.1, 0.7, 1.6}
+            }
+          }
+        }
+
+        if fires {
+          { Position: {sign * (stair_w / 2 + 3.4), h + 0.03, td / 2 - 1.8}; TeoBrazier: {size: 1.3, seed: floor(seed) + side + 300, lit: false} }
+        }
+
+        if h > hidden && tw / 2 - stair_w / 2 > 11 {
+          { Position: {sign * (stair_w / 2 + 6), h + 0.03, td / 2 - 1.6}; TeoStandard: {kind: side * 0.6 + 0.1, height: 5} }
+        }
+
+        { Position: {sign * (tw / 2 - 2), h + 0.03, td / 2 - 1.6}; TeoStandard: {kind: 0.9 - side * 0.6, height: 5} }
+        { Position: {sign * (stair_w / 2 + 9), h + 0.03, td / 2 - 2.6}; TeoCrowd: {count: 3, radius: 1.6, seed: seed + side * 7 + 40, seated: 0} }
+      }
+
+      for i in 0..7 {
+        const f = teo_hash(seed + i, 21)
+        if h * (1 - f) > hidden {
+          {
+            Position: {(teo_hash(seed + i, 22) - 0.5) * (stair_w - 2), h * (1 - f) + 0.12, z0 + f * run}
+            Rotation: {0, teo_hash(seed + i, 23) < 0.5 ? 0 : PI, 0}
+            TeoPerson: {seed: seed * 3 + i, anim: 1}
+          }
+        }
+      }
+    }
+  }
+
+  template TeoFelineHead {
+    Ignore
+    { (IsA, TeoWhite); Position: {0, 0, 0.1}; RoundedBox: {2.3, 2.1, 0.2, 0.06} }
+    { (IsA, TeoOchre); Position: {0, 0.08, 0.72}; RoundedBox: {1.5, 1.35, 1.25, 0.42} }
+    { (IsA, TeoOchre); Position: {0, -0.28, 1.2}; RoundedBox: {0.95, 0.62, 0.6, 0.22} }
+    { (IsA, TeoOchre); Position: {-0.56, 0.74, 0.62}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.27, length: 0.26, segments: 14, smooth: true} }
+    { (IsA, TeoOchre); Position: {0.56, 0.74, 0.62}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.27, length: 0.26, segments: 14, smooth: true} }
+    { (IsA, TeoPink); Position: {-0.56, 0.74, 0.76}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.16, length: 0.04, segments: 12} }
+    { (IsA, TeoPink); Position: {0.56, 0.74, 0.76}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.16, length: 0.04, segments: 12} }
+    { (IsA, TeoWhite); Position: {-0.36, 0.3, 1.26}; Scale: {1, 0.8, 0.5}; Sphere: {radius: 0.2, segments: 12, smooth: true} }
+    { (IsA, TeoWhite); Position: {0.36, 0.3, 1.26}; Scale: {1, 0.8, 0.5}; Sphere: {radius: 0.2, segments: 12, smooth: true} }
+    { (IsA, TeoObsidian); Position: {-0.36, 0.3, 1.34}; Scale: {1, 1, 0.5}; Sphere: {radius: 0.11, segments: 10, smooth: true} }
+    { (IsA, TeoObsidian); Position: {0.36, 0.3, 1.34}; Scale: {1, 1, 0.5}; Sphere: {radius: 0.11, segments: 10, smooth: true} }
+    { (IsA, TeoOchre); Position: {-0.36, 0.5, 1.3}; Rotation: {0, 0, 1.4}; Capsule: {radius: 0.07, length: 0.36, segments: 8, smooth: true} }
+    { (IsA, TeoOchre); Position: {0.36, 0.5, 1.3}; Rotation: {0, 0, -1.4}; Capsule: {radius: 0.07, length: 0.36, segments: 8, smooth: true} }
+    { (IsA, TeoRedDeep); Position: {0, -0.08, 1.5}; Scale: {1.3, 0.8, 0.7}; Sphere: {radius: 0.13, segments: 10, smooth: true} }
+    { (IsA, TeoRed); Position: {0, -0.42, 1.42}; RoundedBox: {0.74, 0.2, 0.2, 0.06} }
+    for i in 0..4 {
+      { (IsA, TeoWhite); Position: {(i - 1.5) * 0.19, i == 0 || i == 3 ? -0.4 : -0.36, 1.52}; Rotation: {PI, 0, 0}; Cone: {radius: 0.055, length: i == 0 || i == 3 ? 0.22 : 0.12, segments: 6} }
+    }
+
+    for i in 0..7 {
+      const a = i * 0.9 + 0.4
+      { (IsA, TeoObsidian); Position: {cos(a) * 0.5, 0.52 + sin(a * 1.7) * 0.2, 0.55 + (i % 3) * 0.26}; Scale: {1, 0.4, 1}; Sphere: {radius: 0.1, segments: 8} }
+    }
+  }
+
+  template TeoFireGod {
+    { (IsA, TeoBasalt); Position: {0, 0.15, 0}; RoundedBox: {1.7, 0.3, 1.6, 0.06} }
+    { (IsA, TeoBasalt); Position: {-0.32, 0.46, 0.34}; Rotation: {0, 0.9, PI / 2}; Capsule: {radius: 0.17, length: 0.62, segments: 10, smooth: true} }
+    { (IsA, TeoBasalt); Position: {0.32, 0.46, 0.34}; Rotation: {0, -0.9, PI / 2}; Capsule: {radius: 0.17, length: 0.62, segments: 10, smooth: true} }
+    { (IsA, TeoBasalt); Position: {0, 0.36, -0.1}; Rotation: {0.32, 0, 0}; Scale: {2.3, 1.75, 2.4}; Lathe: {profile: teo_torso_p, segments: 14, rings: 16} }
+    { (IsA, TeoBasalt); Position: {-0.52, 0.86, 0.3}; Rotation: {1.0, 0, 0.2}; Capsule: {radius: 0.11, length: 0.56, segments: 8, smooth: true} }
+    { (IsA, TeoBasalt); Position: {0.52, 0.86, 0.3}; Rotation: {1.0, 0, -0.2}; Capsule: {radius: 0.11, length: 0.56, segments: 8, smooth: true} }
+    { (IsA, TeoBasalt); Position: {-0.4, 0.66, 0.64}; Sphere: {radius: 0.14, segments: 8, smooth: true} }
+    { (IsA, TeoBasalt); Position: {0.4, 0.66, 0.64}; Sphere: {radius: 0.14, segments: 8, smooth: true} }
+    { (IsA, TeoBasalt); Position: {0, 1.26, 0.36}; Rotation: {-0.1, 0, 0}; Scale: {2.5, 2.2, 2.5}; Lathe: {profile: teo_head_p, segments: 14, rings: 12} }
+    { (IsA, TeoBasalt); Position: {0, 1.52, 0.66}; Rotation: {0.35, 0, 0}; Scale: {0.8, 1.5, 1}; Sphere: {radius: 0.075, segments: 8, smooth: true} }
+    { (IsA, TeoSoot); Position: {-0.11, 1.62, 0.6}; Scale: {1.3, 0.6, 0.5}; Sphere: {radius: 0.045, segments: 6} }
+    { (IsA, TeoSoot); Position: {0.11, 1.62, 0.6}; Scale: {1.3, 0.6, 0.5}; Sphere: {radius: 0.045, segments: 6} }
+    { (IsA, TeoSoot); Position: {0, 1.38, 0.63}; Box: {0.2, 0.025, 0.04} }
+    { (IsA, TeoBasalt); Position: {-0.27, 1.56, 0.36}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.1, length: 0.06, segments: 10} }
+    { (IsA, TeoBasalt); Position: {0.27, 1.56, 0.36}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.1, length: 0.06, segments: 10} }
+    { (IsA, TeoBasalt); Position: {0, 1.86, 0.3}; Scale: {2.7, 3.2, 2.7}; Lathe: {profile: teo_bowl_p, segments: 20, rings: 14} }
+    for k in 0..10 {
+      { (IsA, TeoRed); Position: {sin(k * 0.6283) * 0.84, 2.16, 0.3 + cos(k * 0.6283) * 0.84}; Rotation: {0, k * 0.6283, PI / 4}; Box: {0.16, 0.16, 0.05} }
+    }
+
+    { Position: {0, 1.82, 0.3}; TeoBrazier: {size: 0.55, seed: 77} }
+  }
+
+  template TeoSunPyramid {
+    const ratio = 1.17
+    const tier = 4.4
+    const s = teo_tier_inset(tier) + 2.2
+
+    b0 { TeoBody: {w: 224, d: 224, h: 22, ratio: ratio, stair_w: 20, seed: 11, hidden: 17.6, works: true}; Position: {} }
+    b1 { TeoBody: {w: 160.5, d: 160.5, h: 16, ratio: ratio, stair_w: 18, seed: 12}; Position: {0, 22, 0} }
+    b2 { TeoBody: {w: 111, d: 111, h: 14, ratio: ratio, stair_w: 16, seed: 13}; Position: {0, 38, 0} }
+    b3 { TeoBody: {w: 66.2, d: 66.2, h: 11, ratio: ratio, stair_w: 14, seed: 14}; Position: {0, 52, 0} }
+
+    summit {
+      Position: {0, 63, -3}
+      TeoPlatform: {w: 34, d: 26, tiers: 2, tier_h: 1.8, berm: 1.2, stair_w: 12, temple: true, mural: TeoMuralFret}
+    }
+
+    { Position: {0, 63.05, 14}; TeoFireGod: {} }
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      { Position: {sign * 16, 63.05, 16}; TeoBrazier: {size: 1.8, seed: 24 + side} }
+      { Position: {sign * 9, 63.05, 17}; TeoStandard: {kind: side * 0.7, height: 6} }
+      { Position: {sign * 18.5, 63.05, 8}; TeoStandard: {kind: 0.8 - side * 0.7, height: 6} }
+      { Position: {sign * 18.5, 63.05, -12}; TeoStandard: {kind: side * 0.7, height: 6} }
+      { Position: {sign * 6, 63.05, 12}; TeoCrowd: {count: 5, radius: 2.4, seed: 330 + side, seated: 0} }
+    }
+
+    apron_n { (IsA, TeoFloor); Position: {0, 0.5, -115.5}; Box: {238, 1, 7} }
+    apron_e { (IsA, TeoFloor); Position: {115.5, 0.5, 0}; Box: {7, 1, 224} }
+    apron_w { (IsA, TeoFloor); Position: {-115.5, 0.5, 0}; Box: {7, 1, 224} }
+    for k in 0..3 {
+      {
+        Rotation: {0, (k + 1) * PI / 2, 0}
+        Ignore
+        { (IsA, TeoRed); Position: {0, 0.55, 119.02}; Box: {238, 0.5, 0.06} }
+        for i in 0..9 {
+          { Position: {(i - 4) * 26, 1, 117}; TeoStandard: {kind: i * 0.37 - floor(i * 0.37), height: 5.5} }
+        }
+      }
+    }
+
+    adosada {
+      Position: {0, 0, 121}
+      TeoPlatform: {
+        w: 84, d: 62, tiers: 4, tier_h: tier, berm: 2.2, stair_w: 22, temple: false,
+        talud: TeoRedBody, frame: TeoWhite, panel: TeoOchre
+      }
+    }
+
+    for i in 0..4 {
+      const fw = 84 - 2 * i * s - 2 * teo_tier_inset(tier)
+      const fd = 62 - 2 * i * s - 2 * teo_tier_inset(tier)
+      const y = i * tier + tier * TALUD_SHARE + tier * (1 - TALUD_SHARE) / 2
+      const heads = floor((fw / 2 - 16) / 7)
+
+      for side in 0..2 {
+        const sign = side * 2 - 1
+        for j in 0..heads {
+          { Position: {sign * (17 + j * 7), y, 121 + fd / 2 + teo_tier_proj(tier) * 0.4}; TeoFelineHead: {} }
+        }
+
+        for j in 0..floor(fd / 9) {
+          {
+            Position: {sign * (fw / 2 + teo_tier_proj(tier) * 0.4), y, 121 + fd / 2 - 5 - j * 9}
+            Rotation: {0, sign * PI / 2, 0}
+            TeoFelineHead: {}
+          }
+        }
+      }
+    }
+
+    bridge { (IsA, TeoRedBody); Position: {0, 8.8, 96}; Box: {58, 17.6, 16} }
+    bridge_floor { (IsA, TeoFloor); Position: {0, 17.55, 96}; Box: {58.4, 0.2, 16.4} }
+
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      {
+        Position: {sign * 22, 17.6, 118}
+        Rotation: {0, (1 - side * 2) * PI / 2, 0}
+        TeoPlatform: {w: 16, d: 14, tiers: 1, tier_h: 1.2, stair_w: 6, temple: true}
+      }
+
+      { Position: {sign * 13, 17.65, 136}; TeoBrazier: {size: 1.5, seed: 22 + side} }
+      { Position: {sign * 13, 17.65, 104}; TeoStandard: {kind: side * 0.6, height: 6} }
+      { Position: {sign * 27, 17.65, 134}; TeoStandard: {kind: 0.7 - side * 0.5, height: 6} }
+      { Position: {sign * 16, 0.05, 172}; TeoBrazier: {size: 1.6, seed: 28 + side} }
+      { Position: {sign * 20, 0.05, 168}; TeoStandard: {kind: side * 0.5 + 0.2, height: 7} }
+      { Position: {sign * 30, 0.05, 160}; TeoMarker: {} }
+    }
+
+    { Position: {0, 17.65, 122}; TeoCrowd: {count: 10, radius: 7, seed: 312, seated: 0} }
+    for i in 0..10 {
+      const f = teo_hash(i, 91)
+      {
+        Position: {(teo_hash(i, 92) - 0.5) * 18, 17.6 * (1 - f) + 0.12, 141.1 + f * 20}
+        Rotation: {0, teo_hash(i, 93) < 0.5 ? 0 : PI, 0}
+        TeoPerson: {seed: 950 + i, anim: 1}
+      }
+    }
+  }
+
+  template TeoMoonPyramid {
+    const ratio = 1.12
+
+    b0 { TeoBody: {w: 150, d: 140, h: 14, ratio: ratio, stair_w: 18, seed: 21, hidden: 14, works: true}; Position: {} }
+    b1 { TeoBody: {w: 110.6, d: 100.6, h: 11, ratio: ratio, stair_w: 16, seed: 22, hidden: 3}; Position: {0, 14, 0} }
+    b2 { TeoBody: {w: 78, d: 68, h: 10, ratio: ratio, stair_w: 14, seed: 23}; Position: {0, 25, 0} }
+    b3 { TeoBody: {w: 47.6, d: 37.6, h: 8, ratio: ratio, stair_w: 12, seed: 24}; Position: {0, 35, 0} }
+
+    summit {
+      Position: {0, 43, -2}
+      TeoPlatform: {w: 24, d: 17, tiers: 2, tier_h: 1.4, berm: 1, stair_w: 9, temple: true, mural: TeoMuralWater}
+    }
+
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      { Position: {sign * 11, 43.05, 9}; TeoBrazier: {size: 1.6, seed: 16 + side} }
+      { Position: {sign * 13.5, 43.05, 5}; TeoStandard: {kind: side * 0.7, height: 6} }
+      { Position: {sign * 13.5, 43.05, -8}; TeoStandard: {kind: 0.8 - side * 0.7, height: 6} }
+      { Position: {sign * 5, 43.05, 9}; TeoCrowd: {count: 4, radius: 2, seed: 340 + side, seated: 0} }
+    }
+
+    apron_n { (IsA, TeoFloor); Position: {0, 0.5, -73.5}; Box: {164, 1, 7} }
+    apron_e { (IsA, TeoFloor); Position: {78.5, 0.5, 0}; Box: {7, 1, 140} }
+    apron_w { (IsA, TeoFloor); Position: {-78.5, 0.5, 0}; Box: {7, 1, 140} }
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      for i in 0..6 {
+        { Position: {sign * 80, 1, -60 + i * 22}; TeoStandard: {kind: i * 0.37 - floor(i * 0.37), height: 5.5} }
+        { Position: {sign * (40 + i * 6.5), 0.05, 72.5}; TeoStandard: {kind: i * 0.29 - floor(i * 0.29), height: 5.5} }
+      }
+
+      { Position: {sign * 14, 17.05, 88}; TeoBrazier: {size: 1.5, seed: 14 + side} }
+      { Position: {sign * 18, 17.05, 60}; TeoStandard: {kind: side * 0.6, height: 6} }
+      { Position: {sign * 18, 17.05, 89}; TeoStandard: {kind: 0.7 - side * 0.6, height: 6} }
+      { Position: {sign * 13, 0.05, 124}; TeoBrazier: {size: 1.5, seed: 12 + side} }
+    }
+
+    adosada {
+      Position: {0, 0, 74}
+      TeoPlatform: {
+        w: 64, d: 56, tiers: 5, tier_h: 3.4, berm: 1.5, stair_w: 18, temple: false,
+        talud: TeoRedBody, frame: TeoWhite, panel: TeoRed, mural: TeoMuralFret
+      }
+    }
+
+    bridge { (IsA, TeoRedBody); Position: {0, 8.5, 53}; Box: {40, 17, 11} }
+    bridge_floor { (IsA, TeoFloor); Position: {0, 16.95, 53}; Box: {40.4, 0.2, 11.4} }
+    shrine {
+      Position: {0, 17, 64}
+      TeoPlatform: {w: 16, d: 12, tiers: 1, tier_h: 1.2, stair_w: 6, temple: true}
+    }
+
+    for i in 0..10 {
+      const f = teo_hash(i, 94)
+      {
+        Position: {(teo_hash(i, 95) - 0.5) * 15, 17 * (1 - f) + 0.12, 91.9 + f * 19.4}
+        Rotation: {0, teo_hash(i, 96) < 0.5 ? 0 : PI, 0}
+        TeoPerson: {seed: 970 + i, anim: 1}
+      }
+    }
+  }
+
+  template TeoSerpentHead {
+    prop tone: i32 = 0
+
+    Ignore
+    if tone == 0 {
+      { (IsA, TeoWhite); Position: {0, 0, 0.1}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.7, length: 0.2, segments: 18, smooth: true} }
+      for k in 0..12 {
+        const a = k * 0.5236
+        { (IsA, TeoGreen); Position: {sin(a) * 0.78, cos(a) * 0.78, 0.16}; Rotation: {0, 0, 0 - a}; Scale: {1, 1, 0.35}; Capsule: {radius: 0.15, length: 0.22, segments: 8, smooth: true} }
+      }
+
+      { (IsA, TeoGreen); Position: {0, 0, 0.4}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.44, length: 0.5, segments: 14, smooth: true} }
+      { (IsA, TeoGreen); Position: {0, 0.12, 0.98}; RoundedBox: {0.86, 0.48, 1.2, 0.2} }
+      { (IsA, TeoGreen); Position: {0, 0.34, 1.5}; Rotation: {0, 0, PI / 2}; Torus: {radius: 0.12, tube: 0.07, segments: 10, rings: 6} }
+      { (IsA, TeoGreen); Position: {0, -0.3, 0.9}; RoundedBox: {0.74, 0.18, 1.02, 0.08} }
+      { (IsA, TeoRed); Position: {0, -0.14, 0.9}; Box: {0.6, 0.16, 0.9} }
+      { (IsA, TeoGreen); Position: {-0.3, 0.42, 0.72}; Rotation: {PI / 2, 0.3, 0}; Capsule: {radius: 0.09, length: 0.3, segments: 8, smooth: true} }
+      { (IsA, TeoGreen); Position: {0.3, 0.42, 0.72}; Rotation: {PI / 2, -0.3, 0}; Capsule: {radius: 0.09, length: 0.3, segments: 8, smooth: true} }
+      { (IsA, TeoWhite); Position: {-0.43, 0.22, 0.72}; Scale: {0.4, 1, 1}; Sphere: {radius: 0.14, segments: 10, smooth: true} }
+      { (IsA, TeoWhite); Position: {0.43, 0.22, 0.72}; Scale: {0.4, 1, 1}; Sphere: {radius: 0.14, segments: 10, smooth: true} }
+      { (IsA, TeoObsidian); Position: {-0.47, 0.22, 0.72}; Scale: {0.4, 1, 1}; Sphere: {radius: 0.08, segments: 8, smooth: true} }
+      { (IsA, TeoObsidian); Position: {0.47, 0.22, 0.72}; Scale: {0.4, 1, 1}; Sphere: {radius: 0.08, segments: 8, smooth: true} }
+      for side in 0..2 {
+        const x = (side * 2 - 1) * 0.36
+        for t in 0..5 {
+          { (IsA, TeoWhite); Position: {x, -0.14, 0.62 + t * 0.2}; Rotation: {PI, 0, 0}; Cone: {radius: 0.05, length: 0.14, segments: 5} }
+        }
+
+        { (IsA, TeoWhite); Position: {x * 0.7, -0.17, 1.52}; Rotation: {PI, 0, 0}; Cone: {radius: 0.07, length: 0.26, segments: 6} }
+      }
+    } else {
+      { (IsA, TeoOchre); Position: {0, 0, 0.4}; RoundedBox: {1.3, 1.3, 0.8, 0.14} }
+      { (IsA, TeoGreen); Position: {-0.3, 0.2, 0.82}; Rotation: {PI / 2, 0, 0}; Torus: {radius: 0.2, tube: 0.07, segments: 14, rings: 6} }
+      { (IsA, TeoGreen); Position: {0.3, 0.2, 0.82}; Rotation: {PI / 2, 0, 0}; Torus: {radius: 0.2, tube: 0.07, segments: 14, rings: 6} }
+      { (IsA, TeoObsidian); Position: {-0.3, 0.2, 0.8}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.14, length: 0.06, segments: 12} }
+      { (IsA, TeoObsidian); Position: {0.3, 0.2, 0.8}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.14, length: 0.06, segments: 12} }
+      { (IsA, TeoRed); Position: {0, -0.3, 0.82}; RoundedBox: {0.9, 0.18, 0.1, 0.04} }
+      for t in 0..5 {
+        { (IsA, TeoWhite); Position: {(t - 2) * 0.18, -0.42, 0.84}; Rotation: {PI, 0, 0}; Cone: {radius: 0.05, length: 0.16, segments: 5} }
+      }
+
+      for k in 0..9 {
+        { (IsA, TeoWhite); Position: {(k % 3 - 1) * 0.36, 0.52, 0.2 + floor(k / 3) * 0.24}; Scale: {1, 0.5, 1}; Sphere: {radius: 0.09, segments: 7, smooth: true} }
+      }
+    }
+  }
+
+  template TeoSerpentPyramid {
+    const tier_h = 2.86
+    const berm = 2.4
+    const s = teo_tier_inset(tier_h) + berm
+
+    for i in 0..7 {
+      const w = 65 - 2 * i * s
+      {
+        Position: {0, i * tier_h, 0}
+        TeoTier: {w: w, d: w, h: tier_h, talud: TeoRedBody, frame: TeoWhite, panel: TeoBlue, mural: TeoMuralSerpent}
+      }
+
+      const face = w / 2 - teo_tier_inset(tier_h) + teo_tier_proj(tier_h) * 0.4
+      const heads = floor((w - 6) / 5.6)
+      const y = i * tier_h + tier_h * TALUD_SHARE + tier_h * (1 - TALUD_SHARE) / 2
+
+      for k in 0..heads {
+        const t = (k - (heads - 1) / 2) * 5.6
+        { Position: {t, y, 0 - face}; Rotation: {0, PI, 0}; TeoSerpentHead: {tone: (k + i) % 2} }
+        { Position: {face, y, t}; Rotation: {0, PI / 2, 0}; TeoSerpentHead: {tone: (k + i) % 2} }
+        { Position: {0 - face, y, t}; Rotation: {0, 0 - PI / 2, 0}; TeoSerpentHead: {tone: (k + i) % 2} }
+      }
+    }
+
+    summit {
+      Position: {0, 7 * tier_h, 0}
+      TeoTemple: {w: 15, d: 11, h: 4.6}
+    }
+
+    adosada {
+      Position: {0, 0, 42}
+      TeoPlatform: {
+        w: 46, d: 38, tiers: 4, tier_h: 3.4, berm: 1.4, stair_w: 14, temple: false,
+        talud: TeoRed, frame: TeoWhite, panel: TeoRed
+      }
+    }
+
+    bridge { (IsA, TeoRed); Position: {0, 10, 21.2}; Box: {16, 20, 18} }
+    bridge_floor { (IsA, TeoFloor); Position: {0, 19.97, 21.2}; Box: {16.3, 0.2, 18.3} }
+    landing { (IsA, TeoRed); Position: {0, 6.8, 31.5}; Box: {30, 13.6, 3} }
+
+    upper {
+      Position: {0, 13.6, 30.25}
+      TeoStair: {width: 10, height: 6.42, alfarda: 1.4}
+    }
+  }
+}

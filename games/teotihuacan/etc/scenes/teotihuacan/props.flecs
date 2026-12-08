@@ -1,0 +1,993 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.light
+using box.particle
+using box.movement
+using box.animation
+using box.curve
+using box.spatial
+using state
+using assets
+
+state {
+  export const TEO_DOG_STRIDE: f32 = 0.436
+  export const TEO_TURKEY_STRIDE: f32 = 0.25
+}
+
+assets {
+  prefab TeoBannerRed : TeoBannerMesh { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 1}; PbrTextures: {albedo: teo_cloth_red_a} }
+  prefab TeoBannerOchre : TeoBannerMesh { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 1}; PbrTextures: {albedo: teo_cloth_ochre_a} }
+  prefab TeoBannerBlue : TeoBannerMesh { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 1}; PbrTextures: {albedo: teo_cloth_blue_a} }
+  prefab TeoBannerWhite : TeoBannerMesh { Rgb: {236, 228, 210}; PbrMaterial: {roughness: 1} }
+  prefab TeoPennantGreen : TeoPennantMesh { Rgb: {58, 150, 110}; PbrMaterial: {roughness: 1} }
+  prefab TeoPennantRed : TeoPennantMesh { Rgb: {176, 52, 40}; PbrMaterial: {roughness: 1} }
+  prefab TeoCanopyRed : TeoCanopyMesh { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 1}; PbrTextures: {albedo: teo_cloth_red_a} }
+  prefab TeoCanopyOchre : TeoCanopyMesh { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 1}; PbrTextures: {albedo: teo_cloth_ochre_a} }
+  prefab TeoCanopyBlue : TeoCanopyMesh { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 1}; PbrTextures: {albedo: teo_cloth_blue_a} }
+  prefab TeoCanopyWhite : TeoCanopyMesh { Rgb: {232, 222, 200}; PbrMaterial: {roughness: 1} }
+
+  prefab TeoMaizeYellow : TeoGrain { Rgb: {222, 178, 62}; PbrMaterial: {roughness: 0.9} }
+  prefab TeoChili : TeoGrain { Rgb: {176, 36, 30}; PbrMaterial: {roughness: 0.7} }
+  prefab TeoBean : TeoGrain { Rgb: {64, 40, 34}; PbrMaterial: {roughness: 0.8} }
+  prefab TeoTomato : TeoGrain { Rgb: {110, 150, 60}; PbrMaterial: {roughness: 0.6} }
+  prefab TeoCacao : TeoGrain { Rgb: {110, 66, 40}; PbrMaterial: {roughness: 0.8} }
+  prefab TeoFeather { Rgb: {40, 150, 110}; PbrMaterial: {roughness: 0.6} }
+  prefab TeoFeatherBlue { Rgb: {52, 120, 170}; PbrMaterial: {roughness: 0.6} }
+  prefab TeoHide { Rgb: {206, 182, 140}; PbrMaterial: {roughness: 0.8} }
+  prefab TeoFur { Rgb: {70, 58, 52}; PbrMaterial: {roughness: 0.9} }
+  prefab TeoFurTan { Rgb: {150, 112, 78}; PbrMaterial: {roughness: 0.9} }
+  prefab TeoBirdDark { Rgb: {38, 34, 34}; PbrMaterial: {roughness: 0.8}; BackFaceMode: {BackFacePlain} }
+  prefab TeoBirdPale { Rgb: {214, 208, 196}; PbrMaterial: {roughness: 0.8}; BackFaceMode: {BackFacePlain} }
+  prefab TeoWattle { Rgb: {84, 136, 160}; PbrMaterial: {roughness: 0.9} }
+  prefab TeoBeak { Rgb: {212, 164, 76}; PbrMaterial: {roughness: 0.9} }
+  prefab TeoSnood { Rgb: {176, 36, 30}; PbrMaterial: {roughness: 0.7} }
+  prefab TeoBasalt { Rgb: {112, 108, 104}; PbrMaterial: {roughness: 0.95} }
+  prefab TeoSoot { Rgb: {40, 34, 30}; PbrMaterial: {roughness: 1} }
+  prefab TeoFlameCore {
+    Rgb: {255, 190, 90}
+    PbrMaterial: {roughness: 1}
+    Emissive: {strength: 6, color: {255, 150, 50}}
+  }
+
+  prefab TeoFarm {
+    (IsA, TeoCream)
+    RoundedBox: {4.6, 2.1, 3.8, 0.12}
+    roof {
+      (IsA, TeoThatch)
+      Position: {0, 1.95, 0}
+      BeveledPrism: {footprint: [{-2.7, -2.3}, {2.7, -2.3}, {2.7, 2.3}, {-2.7, 2.3}], depth: 1.8, inset: 2.05}
+    }
+
+    door { (IsA, TeoSoot); Position: {0, -0.2, 1.91}; Box: {0.85, 1.7, 0.04} }
+    lintel { (IsA, TeoWood); Position: {0, 0.7, 1.93}; Box: {1.15, 0.12, 0.1} }
+  }
+
+  teo_flap {
+    Clip: {duration: 0.42}
+    left {
+      Track: {component: Rotation, member: "z", target: "body.wl", curve: {kind: CurveCatmullRom, keys: [
+        {0, -0.55}, {0.21, 0.5}, {0.42, -0.55}
+      ]}}
+    }
+
+    right {
+      Track: {component: Rotation, member: "z", target: "body.wr", curve: {kind: CurveCatmullRom, keys: [
+        {0, 0.55}, {0.21, -0.5}, {0.42, 0.55}
+      ]}}
+    }
+  }
+
+  teo_soar {
+    Clip: {duration: 5}
+    left {
+      Track: {component: Rotation, member: "z", target: "body.wl", curve: {kind: CurveCatmullRom, keys: [
+        {0, 0.18}, {2.5, 0.1}, {5, 0.18}
+      ]}}
+    }
+
+    right {
+      Track: {component: Rotation, member: "z", target: "body.wr", curve: {kind: CurveCatmullRom, keys: [
+        {0, -0.18}, {2.5, -0.1}, {5, -0.18}
+      ]}}
+    }
+  }
+
+  template TeoJar {
+    prop kind: f32 = 0
+    prop size: f32 = 1
+    prop mat: entity = TeoClay
+
+    const tone = kind * 7.3 - floor(kind * 7.3)
+    const skin: entity = mat != TeoClay ? mat : (tone < 0.45 ? TeoClay : (tone < 0.7 ? TeoPotOrange :
+      (tone < 0.88 ? TeoPotBrown : TeoPotPainted)))
+
+    Ignore
+    Scale: {size, size, size}
+
+    if kind < 0.3 {
+      { (IsA, $skin); Position: {0, 0, 0}; Lathe: {profile: teo_olla_p, segments: 16, rings: 22} }
+    } else if kind < 0.5 {
+      { (IsA, $skin); Position: {0, 0, 0}; Lathe: {profile: teo_amphora_p, segments: 16, rings: 24} }
+    } else if kind < 0.7 {
+      { (IsA, TeoPotPainted); Position: {0, 0, 0}; Lathe: {profile: teo_vase_p, segments: 16, rings: 18} }
+      if tone < 0.6 {
+        { (IsA, TeoPotPainted); Position: {0, 0, 0}; Lathe: {profile: teo_lid_p, segments: 16, rings: 12} }
+      }
+
+      for k in 0..3 {
+        { (IsA, TeoPotBrown); Position: {cos(k * 2.094) * 0.12, 0.04, sin(k * 2.094) * 0.12}; Rotation: {0, 0 - k * 2.094, 0}; RoundedBox: {0.035, 0.08, 0.09, 0.012} }
+      }
+    } else if kind < 0.85 {
+      { (IsA, $skin); Position: {0, 0, 0}; Lathe: {profile: teo_bowl_p, segments: 16, rings: 14} }
+    } else {
+      { (IsA, $skin); Position: {0, 0, 0}; Lathe: {profile: teo_florero_p, segments: 14, rings: 18} }
+    }
+  }
+
+  template TeoBasket {
+    prop kind: f32 = 0
+    prop size: f32 = 1
+
+    const fill: entity = kind < 0.25 ? TeoMaizeYellow : (kind < 0.45 ? TeoChili : (kind < 0.6 ? TeoBean :
+      (kind < 0.75 ? TeoTomato : (kind < 0.88 ? TeoCacao : TeoCotton))))
+    const tall = kind * 5.7 - floor(kind * 5.7) < 0.3
+
+    Ignore
+    Scale: {size, size, size}
+    if tall {
+      { (IsA, TeoWeave); Position: {0, 0, 0}; Lathe: {profile: teo_hamper_p, segments: 14, rings: 16} }
+      { (IsA, $fill); Position: {0, 0.5, 0}; Scale: {0.8, 0.8, 0.8}; Lathe: {profile: teo_heap_p, segments: 12, rings: 8} }
+    } else {
+      { (IsA, TeoWeave); Position: {0, 0, 0}; Lathe: {profile: teo_basket_p, segments: 14, rings: 14} }
+      { (IsA, TeoWeave); Position: {0, 0.305, 0}; Torus: {radius: 0.3, tube: 0.022, segments: 14, rings: 6} }
+      { (IsA, $fill); Position: {0, 0.24, 0}; Lathe: {profile: teo_heap_p, segments: 12, rings: 8} }
+    }
+  }
+
+  template TeoHearth {
+    prop seed: i32 = 1
+    prop lit: bool = true
+
+    Ignore
+    for k in 0..3 {
+      {
+        (IsA, TeoBasalt)
+        Position: {cos(k * 2.094) * 0.31, 0, sin(k * 2.094) * 0.31}
+        Rotation: {0, k * 1.3, 0}
+        Scale: {1, 0.95, 0.8}
+        Lathe: {profile: teo_rock_p, segments: 7, rings: 6}
+      }
+      {
+        (IsA, TeoWood)
+        Position: {cos(k * 2.094 + 1.05) * 0.34, 0.05, sin(k * 2.094 + 1.05) * 0.34}
+        Rotation: {0, 0 - k * 2.094 - 1.05, PI / 2}
+        Cylinder: {radius: 0.045, length: 0.5, segments: 7}
+      }
+    }
+
+    { (IsA, TeoSoot); Position: {0, 0.015, 0}; Cylinder: {radius: 0.4, length: 0.03, segments: 12} }
+    { (IsA, TeoPotBrown); Position: {0, 0.25, 0}; Lathe: {profile: teo_comal_p, segments: 16, rings: 8} }
+    for k in 0..3 {
+      { (IsA, TeoCotton); Position: {cos(k * 2.3) * 0.15, 0.285, sin(k * 2.3) * 0.15}; Cylinder: {radius: 0.085, length: 0.012, segments: 10} }
+    }
+
+    if lit {
+      { (IsA, TeoEmber); Position: {0, 0.05, 0}; Scale: {1, 0.4, 1}; IcoSphere: {radius: 0.17, segments: 1} }
+      smoke { Position: {0, 0.3, 0}; TeoSmoke: {amount: 0.5, seed: seed} }
+      glow {
+        Position: {0, 0.5, 0}
+        Rgb: {255, 140, 60}
+        PointLight: {intensity: 14 * teo_night(hour) + 0.01, range: 9}
+      }
+    }
+  }
+
+  template TeoFirewood {
+    Ignore
+    for i in 0..3 {
+      for j in 0..3 - i {
+        const q = i * 3.7 + j * 1.9
+        {
+          (IsA, TeoWood)
+          Position: {(teo_hash(q, 1) - 0.5) * 0.14, 0.09 + i * 0.16, (j - (2 - i) / 2) * 0.18}
+          Rotation: {0, (teo_hash(q, 2) - 0.5) * 0.12, PI / 2}
+          Cylinder: {radius: 0.075 + teo_hash(q, 3) * 0.02, length: 1.0 + teo_hash(q, 4) * 0.2, segments: 8, smooth: true}
+        }
+      }
+    }
+
+    { (IsA, TeoThatch); Position: {0.2, 0.2, 0}; Rotation: {PI / 2, 0, 0}; Torus: {radius: 0.3, tube: 0.012, segments: 10, rings: 4} }
+    { (IsA, TeoThatch); Position: {-0.2, 0.2, 0}; Rotation: {PI / 2, 0, 0}; Torus: {radius: 0.3, tube: 0.012, segments: 10, rings: 4} }
+  }
+
+  template TeoMetate {
+    Ignore
+    { (IsA, TeoBasalt); Position: {0, 0.17, 0}; Rotation: {0.2, 0, 0}; RoundedBox: {0.36, 0.07, 0.62, 0.03} }
+    { (IsA, TeoBasalt); Position: {0, 0.1, -0.22}; RoundedBox: {0.09, 0.2, 0.09, 0.03} }
+    { (IsA, TeoBasalt); Position: {-0.12, 0.05, 0.2}; RoundedBox: {0.08, 0.1, 0.08, 0.03} }
+    { (IsA, TeoBasalt); Position: {0.12, 0.05, 0.2}; RoundedBox: {0.08, 0.1, 0.08, 0.03} }
+    { (IsA, TeoBasalt); Position: {0, 0.25, -0.04}; Rotation: {0, 0, PI / 2}; Capsule: {radius: 0.04, length: 0.34, segments: 8, smooth: true} }
+    { (IsA, TeoMaizeYellow); Position: {0, 0.185, 0.14}; Scale: {0.5, 0.3, 0.6}; Lathe: {profile: teo_heap_p, segments: 10, rings: 6} }
+    { (IsA, TeoPotOrange); Position: {0.36, 0, 0.2}; Scale: {0.6, 0.6, 0.6}; Lathe: {profile: teo_bowl_p, segments: 14, rings: 12} }
+    { (IsA, TeoMaizeYellow); Position: {0.36, 0.03, 0.2}; Scale: {0.55, 0.4, 0.55}; Lathe: {profile: teo_heap_p, segments: 10, rings: 6} }
+  }
+
+  template TeoMat {
+    prop w: f32 = 1.8
+    prop d: f32 = 1.1
+    Ignore
+    { (IsA, TeoWeave); Position: {0, 0.02, 0}; RoundedBox: {w, 0.03, d, 0.012} }
+  }
+
+  template TeoBanner {
+    prop kind: f32 = 0
+    prop height: f32 = 5
+
+    const cloth: entity = kind < 0.4 ? TeoBannerRed : (kind < 0.65 ? TeoBannerOchre : (kind < 0.85 ? TeoBannerWhite :
+      TeoBannerBlue))
+
+    Ignore
+    { (IsA, TeoWood); Position: {0, height / 2, 0}; Cylinder: {radius: 0.05, length: height, segments: 6} }
+    { (IsA, TeoWood); Position: {0.75, height - 0.25, 0}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.03, length: 1.6, segments: 6} }
+    { (IsA, $cloth); Position: {0.15, height - 0.28, 0}; Scale: {1.5, 1.5, 1} }
+    { (IsA, TeoFeather); Position: {0, height + 0.3, 0}; Cone: {radius: 0.16, length: 0.6, segments: 6} }
+    { (IsA, TeoBasalt); Position: {0, 0, 0}; Scale: {1.3, 1.1, 1.3}; Lathe: {profile: teo_rock_p, segments: 8, rings: 6} }
+  }
+
+  template TeoStandard {
+    prop kind: f32 = 0
+    prop height: f32 = 4
+
+    const disc: entity = kind < 0.5 ? TeoOchre : TeoGreen
+    const pennant: entity = kind < 0.5 ? TeoPennantGreen : TeoPennantRed
+
+    Ignore
+    { (IsA, TeoWood); Position: {0, height / 2, 0}; Cylinder: {radius: 0.04, length: height, segments: 6} }
+    { (IsA, $disc); Position: {0, height + 0.3, 0}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.34, length: 0.05, segments: 14} }
+    { (IsA, TeoRed); Position: {0, height + 0.3, 0}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.2, length: 0.07, segments: 12} }
+    { (IsA, TeoWhite); Position: {0, height + 0.3, 0}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.08, length: 0.09, segments: 8} }
+    { (IsA, $pennant); Position: {0.04, height - 0.1, 0}; Scale: {0.55, 0.6, 1} }
+    { (IsA, $pennant); Position: {0.04, height - 0.62, 0}; Scale: {0.4, 0.45, 1} }
+    for k in 0..5 {
+      {
+        (IsA, TeoFeather)
+        Position: {sin((k - 2) * 0.5) * 0.5, height + 0.3 + cos((k - 2) * 0.5) * 0.5, 0}
+        Rotation: {0, 0, 0 - (k - 2) * 0.5}
+        Scale: {1, 1, 0.3}
+        Capsule: {radius: 0.05, length: 0.4, segments: 6, smooth: true}
+      }
+    }
+  }
+
+  template TeoLadder {
+    prop height: f32 = 4.4
+
+    const tilt = 0.26
+    const len = height / cos(tilt)
+    const rungs = floor((len - 0.5) / 0.42)
+
+    Ignore
+    lean {
+      Position: {0, 0, height * tan(tilt) + 0.06}
+      Rotation: {0 - tilt, 0, 0}
+      for side in 0..2 {
+        { (IsA, TeoWood); Position: {(side * 2 - 1) * 0.26, len / 2, 0}; Cylinder: {radius: 0.035, length: len, segments: 7, smooth: true} }
+      }
+
+      for i in 0..rungs {
+        { (IsA, TeoWood); Position: {0, 0.35 + i * 0.42, 0}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.024, length: 0.62, segments: 6, smooth: true} }
+        { (IsA, TeoThatch); Position: {0.26, 0.35 + i * 0.42, 0}; Sphere: {radius: 0.045, segments: 6} }
+        { (IsA, TeoThatch); Position: {-0.26, 0.35 + i * 0.42, 0}; Sphere: {radius: 0.045, segments: 6} }
+      }
+    }
+  }
+
+  template TeoRack {
+    prop kind: f32 = 0
+
+    const hang: entity = kind < 0.5 ? TeoChili : (kind < 0.8 ? TeoMaizeYellow : TeoCotton)
+
+    Ignore
+    for side in 0..2 {
+      const x = (side * 2 - 1) * 1.1
+      { (IsA, TeoWood); Position: {x, 0.8, 0.22}; Rotation: {0.28, 0, 0}; Cylinder: {radius: 0.03, length: 1.7, segments: 7, smooth: true} }
+      { (IsA, TeoWood); Position: {x, 0.8, -0.22}; Rotation: {-0.28, 0, 0}; Cylinder: {radius: 0.03, length: 1.7, segments: 7, smooth: true} }
+      { (IsA, TeoThatch); Position: {x, 1.58, 0}; Sphere: {radius: 0.06, segments: 6} }
+    }
+
+    { (IsA, TeoWood); Position: {0, 1.6, 0}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.028, length: 2.5, segments: 7, smooth: true} }
+    for i in 0..7 {
+      { (IsA, $hang); Position: {(i - 3) * 0.3, 1.58, 0}; Rotation: {0, i * 1.1, 0}; Scale: {1, 0.9 + (i % 3) * 0.12, 1}; Lathe: {profile: teo_ristra_p, segments: 8, rings: 14} }
+    }
+  }
+
+  template TeoLoom {
+    prop kind: f32 = 0
+
+    const cloth: entity = kind < 0.4 ? TeoClothRed : (kind < 0.7 ? TeoClothBlue : TeoClothOchre)
+
+    Ignore
+    { (IsA, TeoWood); Position: {0, 0.9, -1.1}; Cylinder: {radius: 0.05, length: 1.8, segments: 6} }
+    { (IsA, $cloth); Position: {0, 1.0, -0.3}; Rotation: {-0.5, 0, 0}; Box: {0.6, 0.02, 1.7} }
+    { (IsA, TeoWood); Position: {0, 0.58, 0.46}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.025, length: 0.74, segments: 5} }
+    { (IsA, TeoWood); Position: {0, 1.4, -1.03}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.025, length: 0.74, segments: 5} }
+  }
+
+  template TeoAwning {
+    prop w: f32 = 3
+    prop d: f32 = 2
+    prop kind: f32 = 0
+
+    const cloth: entity = kind < 0.3 ? TeoCanopyRed : (kind < 0.55 ? TeoCanopyOchre : (kind < 0.8 ? TeoCanopyWhite :
+      TeoCanopyBlue))
+
+    const slope = 0.16
+    const lean = atan2(slope, 1)
+    const rise = (d - 0.1) * slope
+
+    Ignore
+    for end in 0..2 {
+      const z = end == 0 ? 0.05 : d - 0.05
+      const h = end == 0 ? 2.1 + rise : 2.1
+      for side in 0..2 {
+        { (IsA, TeoWood); Position: {(side * 2 - 1) * (w / 2 - 0.1), h / 2, z}; Cylinder: {radius: 0.04, length: h, segments: 5} }
+      }
+
+      { (IsA, TeoWood); Position: {0, h - 0.03, z}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.03, length: w - 0.1, segments: 6, smooth: true} }
+    }
+
+    { (IsA, $cloth); Position: {0, 2.12 + rise / 2, d / 2}; Rotation: {lean, 0, 0}; Scale: {w, d * 0.3, d / cos(lean)} }
+  }
+
+  template TeoDogLeg {
+    prop coat: entity = TeoFur
+    prop side: f32 = 1
+    prop front: bool = false
+
+    Position: {side * (front ? 0.07 : 0.075), front ? -0.05 : -0.03, front ? -0.04 : 0.03}
+    Rotation: {0, 0, 0}
+    { (IsA, $coat); Position: {0, -0.085, 0}; Capsule: {radius: front ? 0.036 : 0.048, length: 0.15}; SkinFuse: {smooth: front ? 0.045 : 0.05} }
+    low {
+      Position: {0, -0.17, 0}
+      Rotation: {0, 0, 0}
+      { (IsA, $coat); Position: {0, -0.075, 0}; Capsule: {radius: 0.025, length: 0.14}; SkinFuse: {smooth: 0.03} }
+      paw {
+        Position: {0, -0.155, 0}
+        Rotation: {0, 0, 0}
+        { (IsA, $coat); Position: {0, -0.012, -0.018}; Scale: {1, 0.6, 1.35}; Sphere: {radius: 0.032}; SkinFuse: {smooth: 0.02} }
+      }
+    }
+  }
+
+  template TeoDogBody {
+    prop coat: entity = TeoFur
+
+    hips {
+      Position: {0, 0.38, 0.19}
+      Rotation: {0, 0, 0}
+      { (IsA, $coat); Position: {0, 0, 0}; Scale: {0.8, 0.84, 1}; Sphere: {radius: 0.13}; SkinFuse: {smooth: 0.04} }
+      { (IsA, $coat); Position: {0, 0.01, -0.17}; Rotation: {PI / 2, 0, 0}; Scale: {0.78, 1, 0.84}; Capsule: {radius: 0.11, length: 0.16}; SkinFuse: {smooth: 0.06} }
+      tail {
+        Position: {0, 0.05, 0.12}
+        Rotation: {0.75, 0, 0}
+        { (IsA, $coat); Position: {0, 0.08, 0}; Capsule: {radius: 0.022, length: 0.16}; SkinFuse: {smooth: 0.02} }
+        tip {
+          Position: {0, 0.16, 0}
+          Rotation: {-0.5, 0, 0}
+          { (IsA, $coat); Position: {0, 0.05, 0}; Capsule: {radius: 0.016, length: 0.1}; SkinFuse: {smooth: 0.015} }
+        }
+      }
+
+      chest {
+        Position: {0, 0.02, -0.36}
+        Rotation: {0, 0, 0}
+        { (IsA, $coat); Position: {0, 0, 0}; Scale: {0.8, 0.95, 1.05}; Sphere: {radius: 0.14}; SkinFuse: {smooth: 0.06} }
+        neck {
+          Position: {0, 0.06, -0.09}
+          Rotation: {-0.7, 0, 0}
+          { (IsA, $coat); Position: {0, 0.07, 0}; Capsule: {radius: 0.06, length: 0.1}; SkinFuse: {smooth: 0.05} }
+          head {
+            Position: {0, 0.15, 0}
+            Rotation: {0.7, 0, 0}
+            { (IsA, $coat); Position: {0, 0.02, 0}; Scale: {0.9, 0.88, 1.05}; Sphere: {radius: 0.085}; SkinFuse: {smooth: 0.04} }
+            { (IsA, $coat); Position: {0, -0.005, -0.09}; Rotation: {PI / 2, 0, 0}; Capsule: {radius: 0.04, length: 0.07}; SkinFuse: {smooth: 0.03} }
+            { (IsA, TeoSoot); Position: {0, 0.005, -0.168}; Sphere: {radius: 0.02, segments: 6, smooth: true} }
+            { (IsA, TeoSoot); Position: {-0.04, 0.045, -0.062}; Sphere: {radius: 0.011, segments: 5, smooth: true} }
+            { (IsA, TeoSoot); Position: {0.04, 0.045, -0.062}; Sphere: {radius: 0.011, segments: 5, smooth: true} }
+            { (IsA, $coat); Position: {-0.052, 0.1, 0.005}; Rotation: {0, 0, 0.25}; Scale: {1, 1, 0.4}; Cone: {radius: 0.04, length: 0.12, segments: 6} }
+            { (IsA, $coat); Position: {0.052, 0.1, 0.005}; Rotation: {0, 0, -0.25}; Scale: {1, 1, 0.4}; Cone: {radius: 0.04, length: 0.12, segments: 6} }
+          }
+        }
+
+        leg_fl { TeoDogLeg: {coat: coat, side: -1, front: true} }
+        leg_fr { TeoDogLeg: {coat: coat, side: 1, front: true} }
+      }
+
+      leg_bl { TeoDogLeg: {coat: coat, side: -1} }
+      leg_br { TeoDogLeg: {coat: coat, side: 1} }
+    }
+  }
+
+  teo_dog_idle {
+    Clip: {duration: 6}
+    t0 { Track: {component: Position, member: "y", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0.38}, {0.75, 0.383}, {1.5, 0.38}, {2.25, 0.377}, {3, 0.38}, {3.75, 0.383}, {4.5, 0.38}, {5.25, 0.377}, {6, 0.38}]}} }
+    t1 { Track: {component: Rotation, member: "x", target: "dog.hips.chest", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.75, 0.01}, {1.5, 0}, {2.25, -0.01}, {3, 0}, {3.75, 0.01}, {4.5, 0}, {5.25, -0.01}, {6, 0}]}} }
+    t2 { Track: {component: Rotation, member: "y", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {1.2, 0.4}, {2.6, 0.35}, {3.4, -0.3}, {4.8, -0.35}, {6, 0}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.7}, {1.2, -0.6}, {2.6, -0.75}, {3.4, -0.65}, {4.8, -0.8}, {6, -0.7}]}} }
+    t4 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {1.4, 0}, {1.8, 0.25}, {2.4, 0.2}, {2.8, 0}, {6, 0}]}} }
+    t5 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, -0.15}, {0.5, -0.119}, {1, -0.119}, {1.5, -0.15}, {2, -0.174}, {2.5, -0.174}, {3, -0.15}, {3.5, -0.119}, {4, -0.119}, {4.5, -0.15}, {5, -0.174}, {5.5, -0.174}, {6, -0.15}]}} }
+    t6 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.38}, {0.5, 0.298}, {1, 0.298}, {1.5, 0.38}, {2, 0.448}, {2.5, 0.448}, {3, 0.38}, {3.5, 0.298}, {4, 0.298}, {4.5, 0.38}, {5, 0.448}, {5.5, 0.448}, {6, 0.38}]}} }
+    t8 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.23}, {0.5, -0.186}, {1, -0.186}, {1.5, -0.23}, {2, -0.267}, {2.5, -0.267}, {3, -0.23}, {3.5, -0.186}, {4, -0.186}, {4.5, -0.23}, {5, -0.267}, {5.5, -0.267}, {6, -0.23}]}} }
+    t9 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t10 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, -0.15}, {0.5, -0.119}, {1, -0.119}, {1.5, -0.15}, {2, -0.174}, {2.5, -0.174}, {3, -0.15}, {3.5, -0.119}, {4, -0.119}, {4.5, -0.15}, {5, -0.174}, {5.5, -0.174}, {6, -0.15}]}} }
+    t11 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.38}, {0.5, 0.298}, {1, 0.298}, {1.5, 0.38}, {2, 0.448}, {2.5, 0.448}, {3, 0.38}, {3.5, 0.298}, {4, 0.298}, {4.5, 0.38}, {5, 0.448}, {5.5, 0.448}, {6, 0.38}]}} }
+    t13 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.23}, {0.5, -0.186}, {1, -0.186}, {1.5, -0.23}, {2, -0.267}, {2.5, -0.267}, {3, -0.23}, {3.5, -0.186}, {4, -0.186}, {4.5, -0.23}, {5, -0.267}, {5.5, -0.267}, {6, -0.23}]}} }
+    t14 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t15 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 0.184}, {0.5, 0.15}, {1, 0.15}, {1.5, 0.184}, {2, 0.212}, {2.5, 0.212}, {3, 0.184}, {3.5, 0.15}, {4, 0.15}, {4.5, 0.184}, {5, 0.212}, {5.5, 0.212}, {6, 0.184}]}} }
+    t16 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t17 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.385}, {0.5, -0.314}, {1, -0.314}, {1.5, -0.385}, {2, -0.445}, {2.5, -0.445}, {3, -0.385}, {3.5, -0.314}, {4, -0.314}, {4.5, -0.385}, {5, -0.445}, {5.5, -0.445}, {6, -0.385}]}} }
+    t18 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.202}, {0.5, 0.165}, {1, 0.165}, {1.5, 0.202}, {2, 0.233}, {2.5, 0.233}, {3, 0.202}, {3.5, 0.165}, {4, 0.165}, {4.5, 0.202}, {5, 0.233}, {5.5, 0.233}, {6, 0.202}]}} }
+    t19 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t20 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0.184}, {0.5, 0.15}, {1, 0.15}, {1.5, 0.184}, {2, 0.212}, {2.5, 0.212}, {3, 0.184}, {3.5, 0.15}, {4, 0.15}, {4.5, 0.184}, {5, 0.212}, {5.5, 0.212}, {6, 0.184}]}} }
+    t21 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t22 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.385}, {0.5, -0.314}, {1, -0.314}, {1.5, -0.385}, {2, -0.445}, {2.5, -0.445}, {3, -0.385}, {3.5, -0.314}, {4, -0.314}, {4.5, -0.385}, {5, -0.445}, {5.5, -0.445}, {6, -0.385}]}} }
+    t23 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.202}, {0.5, 0.165}, {1, 0.165}, {1.5, 0.202}, {2, 0.233}, {2.5, 0.233}, {3, 0.202}, {3.5, 0.165}, {4, 0.165}, {4.5, 0.202}, {5, 0.233}, {5.5, 0.233}, {6, 0.202}]}} }
+    t24 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {1, 0}, {1.5, 0}, {2, 0}, {2.5, 0}, {3, 0}, {3.5, 0}, {4, 0}, {4.5, 0}, {5, 0}, {5.5, 0}, {6, 0}]}} }
+    t25 { Track: {component: Rotation, member: "y", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.375, 0.177}, {0.75, -0.25}, {1.125, 0.177}, {1.5, 0}, {1.875, -0.177}, {2.25, 0.25}, {2.625, -0.177}, {3, 0}, {3.375, 0.177}, {3.75, -0.25}, {4.125, 0.177}, {4.5, 0}, {4.875, -0.177}, {5.25, 0.25}, {5.625, -0.177}, {6, 0}]}} }
+    t26 { Track: {component: Rotation, member: "x", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.6}, {6, 0.6}]}} }
+    t27 { Track: {component: Rotation, member: "y", target: "dog.hips.tail.tip", curve: {kind: CurveCatmullRom, keys: [{0, -0.108}, {0.375, 0.15}, {0.75, -0.105}, {1.125, -0.002}, {1.5, 0.108}, {1.875, -0.15}, {2.25, 0.105}, {2.625, 0.002}, {3, -0.108}, {3.375, 0.15}, {3.75, -0.105}, {4.125, -0.002}, {4.5, 0.108}, {4.875, -0.15}, {5.25, 0.105}, {5.625, 0.002}, {6, -0.108}]}} }
+  }
+
+  teo_dog_wag {
+    Clip: {duration: 1.2}
+    t0 { Track: {component: Rotation, member: "y", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0.034}, {0.05, 0.059}, {0.1, 0.05}, {0.15, 0.011}, {0.2, -0.034}, {0.25, -0.059}, {0.3, -0.05}, {0.35, -0.011}, {0.4, 0.034}, {0.45, 0.059}, {0.5, 0.05}, {0.55, 0.011}, {0.6, -0.034}, {0.65, -0.059}, {0.7, -0.05}, {0.75, -0.011}, {0.8, 0.034}, {0.85, 0.059}, {0.9, 0.05}, {0.95, 0.011}, {1, -0.034}, {1.05, -0.059}, {1.1, -0.05}, {1.15, -0.011}, {1.2, 0.034}]}} }
+    t1 { Track: {component: Rotation, member: "y", target: "dog.hips.chest", curve: {kind: CurveCatmullRom, keys: [{0, -0.045}, {0.05, -0.079}, {0.1, -0.066}, {0.15, -0.015}, {0.2, 0.045}, {0.25, 0.079}, {0.3, 0.066}, {0.35, 0.015}, {0.4, -0.045}, {0.45, -0.079}, {0.5, -0.066}, {0.55, -0.015}, {0.6, 0.045}, {0.65, 0.079}, {0.7, 0.066}, {0.75, 0.015}, {0.8, -0.045}, {0.85, -0.079}, {0.9, -0.066}, {0.95, -0.015}, {1, 0.045}, {1.05, 0.079}, {1.1, 0.066}, {1.15, 0.015}, {1.2, -0.045}]}} }
+    t2 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.55}, {1.2, -0.55}]}} }
+    t3 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.15, 0.127}, {0.3, 0.18}, {0.45, 0.127}, {0.6, 0}, {0.75, -0.127}, {0.9, -0.18}, {1.05, -0.127}, {1.2, 0}]}} }
+    t4 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, -0.148}, {0.1, -0.145}, {0.2, -0.143}, {0.3, -0.136}, {0.4, -0.148}, {0.5, -0.145}, {0.6, -0.143}, {0.7, -0.136}, {0.8, -0.148}, {0.9, -0.145}, {1, -0.143}, {1.1, -0.136}, {1.2, -0.148}]}} }
+    t5 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, 0.037}, {0.1, 0.054}, {0.2, -0.037}, {0.3, -0.054}, {0.4, 0.037}, {0.5, 0.054}, {0.6, -0.037}, {0.7, -0.054}, {0.8, 0.037}, {0.9, 0.054}, {1, -0.037}, {1.1, -0.054}, {1.2, 0.037}]}} }
+    t6 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.374}, {0.1, 0.366}, {0.2, 0.372}, {0.3, 0.363}, {0.4, 0.374}, {0.5, 0.366}, {0.6, 0.372}, {0.7, 0.363}, {0.8, 0.374}, {0.9, 0.366}, {1, 0.372}, {1.1, 0.363}, {1.2, 0.374}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.225}, {0.1, -0.221}, {0.2, -0.229}, {0.3, -0.227}, {0.4, -0.225}, {0.5, -0.221}, {0.6, -0.229}, {0.7, -0.227}, {0.8, -0.225}, {0.9, -0.221}, {1, -0.229}, {1.1, -0.227}, {1.2, -0.225}]}} }
+    t8 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.037}, {0.1, -0.054}, {0.2, 0.037}, {0.3, 0.054}, {0.4, -0.037}, {0.5, -0.054}, {0.6, 0.037}, {0.7, 0.054}, {0.8, -0.037}, {0.9, -0.054}, {1, 0.037}, {1.1, 0.054}, {1.2, -0.037}]}} }
+    t9 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, -0.143}, {0.1, -0.136}, {0.2, -0.148}, {0.3, -0.145}, {0.4, -0.143}, {0.5, -0.136}, {0.6, -0.148}, {0.7, -0.145}, {0.8, -0.143}, {0.9, -0.136}, {1, -0.148}, {1.1, -0.145}, {1.2, -0.143}]}} }
+    t10 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, 0.037}, {0.1, 0.054}, {0.2, -0.037}, {0.3, -0.054}, {0.4, 0.037}, {0.5, 0.054}, {0.6, -0.037}, {0.7, -0.054}, {0.8, 0.037}, {0.9, 0.054}, {1, -0.037}, {1.1, -0.054}, {1.2, 0.037}]}} }
+    t11 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.372}, {0.1, 0.363}, {0.2, 0.374}, {0.3, 0.366}, {0.4, 0.372}, {0.5, 0.363}, {0.6, 0.374}, {0.7, 0.366}, {0.8, 0.372}, {0.9, 0.363}, {1, 0.374}, {1.1, 0.366}, {1.2, 0.372}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.229}, {0.1, -0.227}, {0.2, -0.225}, {0.3, -0.221}, {0.4, -0.229}, {0.5, -0.227}, {0.6, -0.225}, {0.7, -0.221}, {0.8, -0.229}, {0.9, -0.227}, {1, -0.225}, {1.1, -0.221}, {1.2, -0.229}]}} }
+    t13 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.037}, {0.1, -0.054}, {0.2, 0.037}, {0.3, 0.054}, {0.4, -0.037}, {0.5, -0.054}, {0.6, 0.037}, {0.7, 0.054}, {0.8, -0.037}, {0.9, -0.054}, {1, 0.037}, {1.1, 0.054}, {1.2, -0.037}]}} }
+    t14 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 0.191}, {0.1, 0.195}, {0.2, 0.176}, {0.3, 0.172}, {0.4, 0.191}, {0.5, 0.195}, {0.6, 0.176}, {0.7, 0.172}, {0.8, 0.191}, {0.9, 0.195}, {1, 0.176}, {1.1, 0.172}, {1.2, 0.191}]}} }
+    t15 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, -0.003}, {0.1, -0.004}, {0.2, 0.003}, {0.3, 0.005}, {0.4, -0.003}, {0.5, -0.004}, {0.6, 0.003}, {0.7, 0.005}, {0.8, -0.003}, {0.9, -0.004}, {1, 0.003}, {1.1, 0.005}, {1.2, -0.003}]}} }
+    t16 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.385}, {0.1, -0.385}, {0.2, -0.385}, {0.3, -0.385}, {0.4, -0.385}, {0.5, -0.385}, {0.6, -0.385}, {0.7, -0.385}, {0.8, -0.385}, {0.9, -0.385}, {1, -0.385}, {1.1, -0.385}, {1.2, -0.385}]}} }
+    t17 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.193}, {0.1, 0.189}, {0.2, 0.209}, {0.3, 0.213}, {0.4, 0.193}, {0.5, 0.189}, {0.6, 0.209}, {0.7, 0.213}, {0.8, 0.193}, {0.9, 0.189}, {1, 0.209}, {1.1, 0.213}, {1.2, 0.193}]}} }
+    t18 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.003}, {0.1, 0.004}, {0.2, -0.003}, {0.3, -0.005}, {0.4, 0.003}, {0.5, 0.004}, {0.6, -0.003}, {0.7, -0.005}, {0.8, 0.003}, {0.9, 0.004}, {1, -0.003}, {1.1, -0.005}, {1.2, 0.003}]}} }
+    t19 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0.176}, {0.1, 0.172}, {0.2, 0.191}, {0.3, 0.195}, {0.4, 0.176}, {0.5, 0.172}, {0.6, 0.191}, {0.7, 0.195}, {0.8, 0.176}, {0.9, 0.172}, {1, 0.191}, {1.1, 0.195}, {1.2, 0.176}]}} }
+    t20 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, -0.003}, {0.1, -0.005}, {0.2, 0.003}, {0.3, 0.004}, {0.4, -0.003}, {0.5, -0.005}, {0.6, 0.003}, {0.7, 0.004}, {0.8, -0.003}, {0.9, -0.005}, {1, 0.003}, {1.1, 0.004}, {1.2, -0.003}]}} }
+    t21 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.385}, {0.1, -0.385}, {0.2, -0.385}, {0.3, -0.385}, {0.4, -0.385}, {0.5, -0.385}, {0.6, -0.385}, {0.7, -0.385}, {0.8, -0.385}, {0.9, -0.385}, {1, -0.385}, {1.1, -0.385}, {1.2, -0.385}]}} }
+    t22 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.209}, {0.1, 0.213}, {0.2, 0.193}, {0.3, 0.189}, {0.4, 0.209}, {0.5, 0.213}, {0.6, 0.193}, {0.7, 0.189}, {0.8, 0.209}, {0.9, 0.213}, {1, 0.193}, {1.1, 0.189}, {1.2, 0.209}]}} }
+    t23 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.003}, {0.1, 0.005}, {0.2, -0.003}, {0.3, -0.004}, {0.4, 0.003}, {0.5, 0.005}, {0.6, -0.003}, {0.7, -0.004}, {0.8, 0.003}, {0.9, 0.005}, {1, -0.003}, {1.1, -0.004}, {1.2, 0.003}]}} }
+    t24 { Track: {component: Rotation, member: "y", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.05, 0.495}, {0.1, 0.7}, {0.15, 0.495}, {0.2, 0}, {0.25, -0.495}, {0.3, -0.7}, {0.35, -0.495}, {0.4, 0}, {0.45, 0.495}, {0.5, 0.7}, {0.55, 0.495}, {0.6, 0}, {0.65, -0.495}, {0.7, -0.7}, {0.75, -0.495}, {0.8, 0}, {0.85, 0.495}, {0.9, 0.7}, {0.95, 0.495}, {1, 0}, {1.05, -0.495}, {1.1, -0.7}, {1.15, -0.495}, {1.2, 0}]}} }
+    t25 { Track: {component: Rotation, member: "x", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.45}, {1.2, 0.45}]}} }
+    t26 { Track: {component: Rotation, member: "y", target: "dog.hips.tail.tip", curve: {kind: CurveCatmullRom, keys: [{0, -0.301}, {0.05, -0.006}, {0.1, 0.293}, {0.15, 0.42}, {0.2, 0.301}, {0.25, 0.006}, {0.3, -0.293}, {0.35, -0.42}, {0.4, -0.301}, {0.45, -0.006}, {0.5, 0.293}, {0.55, 0.42}, {0.6, 0.301}, {0.65, 0.006}, {0.7, -0.293}, {0.75, -0.42}, {0.8, -0.301}, {0.85, -0.006}, {0.9, 0.293}, {0.95, 0.42}, {1, 0.301}, {1.05, 0.006}, {1.1, -0.293}, {1.15, -0.42}, {1.2, -0.301}]}} }
+  }
+
+  teo_dog_sniff {
+    Clip: {duration: 3}
+    t0 { Track: {component: Rotation, member: "x", target: "dog.hips.chest", curve: {kind: CurveCatmullRom, keys: [{0, 0.12}, {3, 0.12}]}} }
+    t1 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, -2}, {0.3, -2.06}, {0.5, -2}, {0.7, -2.06}, {0.9, -2}, {1.8, -1.95}, {2.1, -2.06}, {2.3, -2}, {3, -2}]}} }
+    t2 { Track: {component: Rotation, member: "y", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.15}, {1.5, 0.2}, {3, -0.15}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0.6}, {3, 0.6}]}} }
+    t4 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, -0.175}, {0.25, -0.175}, {0.5, -0.175}, {0.75, -0.175}, {1, -0.175}, {1.25, -0.175}, {1.5, -0.175}, {1.75, -0.175}, {2, -0.175}, {2.25, -0.175}, {2.5, -0.175}, {2.75, -0.175}, {3, -0.175}]}} }
+    t5 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t6 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.143}, {0.25, 0.143}, {0.5, 0.143}, {0.75, 0.143}, {1, 0.143}, {1.25, 0.143}, {1.5, 0.143}, {1.75, 0.143}, {2, 0.143}, {2.25, 0.143}, {2.5, 0.143}, {2.75, 0.143}, {3, 0.143}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.088}, {0.25, -0.088}, {0.5, -0.088}, {0.75, -0.088}, {1, -0.088}, {1.25, -0.088}, {1.5, -0.088}, {1.75, -0.088}, {2, -0.088}, {2.25, -0.088}, {2.5, -0.088}, {2.75, -0.088}, {3, -0.088}]}} }
+    t8 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t9 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, -0.175}, {0.25, -0.175}, {0.5, -0.175}, {0.75, -0.175}, {1, -0.175}, {1.25, -0.175}, {1.5, -0.175}, {1.75, -0.175}, {2, -0.175}, {2.25, -0.175}, {2.5, -0.175}, {2.75, -0.175}, {3, -0.175}]}} }
+    t10 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t11 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.143}, {0.25, 0.143}, {0.5, 0.143}, {0.75, 0.143}, {1, 0.143}, {1.25, 0.143}, {1.5, 0.143}, {1.75, 0.143}, {2, 0.143}, {2.25, 0.143}, {2.5, 0.143}, {2.75, 0.143}, {3, 0.143}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.088}, {0.25, -0.088}, {0.5, -0.088}, {0.75, -0.088}, {1, -0.088}, {1.25, -0.088}, {1.5, -0.088}, {1.75, -0.088}, {2, -0.088}, {2.25, -0.088}, {2.5, -0.088}, {2.75, -0.088}, {3, -0.088}]}} }
+    t13 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t14 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 0.184}, {0.25, 0.184}, {0.5, 0.184}, {0.75, 0.184}, {1, 0.184}, {1.25, 0.184}, {1.5, 0.184}, {1.75, 0.184}, {2, 0.184}, {2.25, 0.184}, {2.5, 0.184}, {2.75, 0.184}, {3, 0.184}]}} }
+    t15 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t16 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.385}, {0.25, -0.385}, {0.5, -0.385}, {0.75, -0.385}, {1, -0.385}, {1.25, -0.385}, {1.5, -0.385}, {1.75, -0.385}, {2, -0.385}, {2.25, -0.385}, {2.5, -0.385}, {2.75, -0.385}, {3, -0.385}]}} }
+    t17 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.202}, {0.25, 0.202}, {0.5, 0.202}, {0.75, 0.202}, {1, 0.202}, {1.25, 0.202}, {1.5, 0.202}, {1.75, 0.202}, {2, 0.202}, {2.25, 0.202}, {2.5, 0.202}, {2.75, 0.202}, {3, 0.202}]}} }
+    t18 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t19 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0.184}, {0.25, 0.184}, {0.5, 0.184}, {0.75, 0.184}, {1, 0.184}, {1.25, 0.184}, {1.5, 0.184}, {1.75, 0.184}, {2, 0.184}, {2.25, 0.184}, {2.5, 0.184}, {2.75, 0.184}, {3, 0.184}]}} }
+    t20 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t21 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.385}, {0.25, -0.385}, {0.5, -0.385}, {0.75, -0.385}, {1, -0.385}, {1.25, -0.385}, {1.5, -0.385}, {1.75, -0.385}, {2, -0.385}, {2.25, -0.385}, {2.5, -0.385}, {2.75, -0.385}, {3, -0.385}]}} }
+    t22 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.202}, {0.25, 0.202}, {0.5, 0.202}, {0.75, 0.202}, {1, 0.202}, {1.25, 0.202}, {1.5, 0.202}, {1.75, 0.202}, {2, 0.202}, {2.25, 0.202}, {2.5, 0.202}, {2.75, 0.202}, {3, 0.202}]}} }
+    t23 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, 0}, {0.5, 0}, {0.75, 0}, {1, 0}, {1.25, 0}, {1.5, 0}, {1.75, 0}, {2, 0}, {2.25, 0}, {2.5, 0}, {2.75, 0}, {3, 0}]}} }
+    t24 { Track: {component: Rotation, member: "y", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.188, 0.185}, {0.375, 0.141}, {0.562, -0.077}, {0.75, -0.2}, {0.938, -0.077}, {1.125, 0.141}, {1.312, 0.185}, {1.5, 0}, {1.688, -0.185}, {1.875, -0.141}, {2.062, 0.077}, {2.25, 0.2}, {2.438, 0.077}, {2.625, -0.141}, {2.812, -0.185}, {3, 0}]}} }
+    t25 { Track: {component: Rotation, member: "x", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.95}, {3, 0.95}]}} }
+    t26 { Track: {component: Rotation, member: "y", target: "dog.hips.tail.tip", curve: {kind: CurveCatmullRom, keys: [{0, -0.086}, {0.188, 0.044}, {0.375, 0.12}, {0.562, 0.048}, {0.75, -0.084}, {0.938, -0.112}, {1.125, -0.002}, {1.312, 0.11}, {1.5, 0.086}, {1.688, -0.044}, {1.875, -0.12}, {2.062, -0.048}, {2.25, 0.084}, {2.438, 0.112}, {2.625, 0.002}, {2.812, -0.11}, {3, -0.086}]}} }
+  }
+
+  teo_dog_sit {
+    Clip: {duration: 6}
+    t0 { Track: {component: Position, member: "y", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0.15}, {6, 0.15}]}} }
+    t1 { Track: {component: Position, member: "z", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0.2}, {6, 0.2}]}} }
+    t2 { Track: {component: Rotation, member: "x", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0.75}, {6, 0.75}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "dog.hips.chest", curve: {kind: CurveCatmullRom, keys: [{0, 0.12}, {6, 0.12}]}} }
+    t4 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, -1.25}, {2, -1.15}, {4, -1.3}, {6, -1.25}]}} }
+    t5 { Track: {component: Rotation, member: "y", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {1.5, 0.45}, {3.2, 0.4}, {4.2, -0.2}, {6, 0}]}} }
+    t6 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0.45}, {6, 0.45}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, -0.847}, {1.5, -0.847}, {3, -0.847}, {4.5, -0.847}, {6, -0.847}]}} }
+    t8 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {1.5, 0}, {3, 0}, {4.5, 0}, {6, 0}]}} }
+    t9 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.063}, {1.5, 0.063}, {3, 0.063}, {4.5, 0.063}, {6, 0.063}]}} }
+    t10 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.086}, {1.5, -0.086}, {3, -0.086}, {4.5, -0.086}, {6, -0.086}]}} }
+    t11 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {1.5, 0}, {3, 0}, {4.5, 0}, {6, 0}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, -0.847}, {1.5, -0.847}, {3, -0.847}, {4.5, -0.847}, {6, -0.847}]}} }
+    t13 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {1.5, 0}, {3, 0}, {4.5, 0}, {6, 0}]}} }
+    t14 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.063}, {1.5, 0.063}, {3, 0.063}, {4.5, 0.063}, {6, 0.063}]}} }
+    t15 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.086}, {1.5, -0.086}, {3, -0.086}, {4.5, -0.086}, {6, -0.086}]}} }
+    t16 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {1.5, 0}, {3, 0}, {4.5, 0}, {6, 0}]}} }
+    t17 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 1.15}, {6, 1.15}]}} }
+    t18 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low", curve: {kind: CurveCatmullRom, keys: [{0, -2.35}, {6, -2.35}]}} }
+    t19 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.45}, {6, 0.45}]}} }
+    t20 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, -0.35}, {6, -0.35}]}} }
+    t21 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 1.15}, {6, 1.15}]}} }
+    t22 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low", curve: {kind: CurveCatmullRom, keys: [{0, -2.35}, {6, -2.35}]}} }
+    t23 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.45}, {6, 0.45}]}} }
+    t24 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0.35}, {6, 0.35}]}} }
+    t25 { Track: {component: Rotation, member: "x", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 1.75}, {6, 1.75}]}} }
+    t26 { Track: {component: Rotation, member: "y", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0.217}, {1, 0.217}, {1.5, 0}, {2, -0.217}, {2.5, -0.217}, {3, 0}, {3.5, 0.217}, {4, 0.217}, {4.5, 0}, {5, -0.217}, {5.5, -0.217}, {6, 0}]}} }
+  }
+
+  teo_dog_lie {
+    Clip: {duration: 8}
+    t0 { Track: {component: Position, member: "y", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0.125}, {1, 0.125}, {2, 0.125}, {3, 0.125}, {4, 0.125}, {5, 0.125}, {6, 0.125}, {7, 0.125}, {8, 0.125}]}} }
+    t1 { Track: {component: Rotation, member: "x", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {8, 0}]}} }
+    t2 { Track: {component: Rotation, member: "x", target: "dog.hips.chest", curve: {kind: CurveCatmullRom, keys: [{0, 0.06}, {1, 0.06}, {2, 0.06}, {3, 0.06}, {4, 0.06}, {5, 0.06}, {6, 0.06}, {7, 0.06}, {8, 0.06}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.9}, {2.5, -0.95}, {4, -1.5}, {6.5, -1.5}, {8, -0.9}]}} }
+    t4 { Track: {component: Rotation, member: "y", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, 0.1}, {2.5, 0.35}, {4, 0.1}, {8, 0.1}]}} }
+    t5 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0.85}, {2.5, 0.85}, {4, 1.3}, {6.5, 1.3}, {8, 0.85}]}} }
+    t6 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, 1.55}, {8, 1.55}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.05}, {8, 0.05}]}} }
+    t8 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -1.62}, {8, -1.62}]}} }
+    t9 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, 1.55}, {8, 1.55}]}} }
+    t10 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.05}, {8, 0.05}]}} }
+    t11 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -1.62}, {8, -1.62}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 1.45}, {8, 1.45}]}} }
+    t13 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low", curve: {kind: CurveCatmullRom, keys: [{0, -2.4}, {8, -2.4}]}} }
+    t14 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.95}, {8, 0.95}]}} }
+    t15 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, -0.7}, {8, -0.7}]}} }
+    t16 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 1.45}, {8, 1.45}]}} }
+    t17 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low", curve: {kind: CurveCatmullRom, keys: [{0, -2.4}, {8, -2.4}]}} }
+    t18 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.95}, {8, 0.95}]}} }
+    t19 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0.7}, {8, 0.7}]}} }
+    t20 { Track: {component: Rotation, member: "x", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 1.45}, {8, 1.45}]}} }
+    t21 { Track: {component: Rotation, member: "y", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.5}, {8, 0.5}]}} }
+    t22 { Track: {component: Rotation, member: "y", target: "dog.hips.tail.tip", curve: {kind: CurveCatmullRom, keys: [{0, 0.4}, {8, 0.4}]}} }
+  }
+
+  teo_dog_trot {
+    Clip: {duration: 1}
+    t0 { Track: {component: Position, member: "y", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0.369}, {0.031, 0.372}, {0.062, 0.374}, {0.094, 0.376}, {0.125, 0.376}, {0.156, 0.375}, {0.188, 0.373}, {0.219, 0.371}, {0.25, 0.367}, {0.281, 0.364}, {0.312, 0.362}, {0.344, 0.36}, {0.375, 0.36}, {0.406, 0.361}, {0.438, 0.363}, {0.469, 0.365}, {0.5, 0.369}, {0.531, 0.372}, {0.562, 0.374}, {0.594, 0.376}, {0.625, 0.376}, {0.656, 0.375}, {0.688, 0.373}, {0.719, 0.371}, {0.75, 0.367}, {0.781, 0.364}, {0.812, 0.362}, {0.844, 0.36}, {0.875, 0.36}, {0.906, 0.361}, {0.938, 0.363}, {0.969, 0.365}, {1, 0.369}]}} }
+    t1 { Track: {component: Rotation, member: "x", target: "dog.hips.chest", curve: {kind: CurveCatmullRom, keys: [{0, 0.001}, {0.031, 0.007}, {0.062, 0.011}, {0.094, 0.014}, {0.125, 0.015}, {0.156, 0.013}, {0.188, 0.01}, {0.219, 0.005}, {0.25, -0.001}, {0.281, -0.007}, {0.312, -0.011}, {0.344, -0.014}, {0.375, -0.015}, {0.406, -0.013}, {0.438, -0.01}, {0.469, -0.005}, {0.5, 0.001}, {0.531, 0.007}, {0.562, 0.011}, {0.594, 0.014}, {0.625, 0.015}, {0.656, 0.013}, {0.688, 0.01}, {0.719, 0.005}, {0.75, -0.001}, {0.781, -0.007}, {0.812, -0.011}, {0.844, -0.014}, {0.875, -0.015}, {0.906, -0.013}, {0.938, -0.01}, {0.969, -0.005}, {1, 0.001}]}} }
+    t2 { Track: {component: Rotation, member: "z", target: "dog.hips", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.125, 0.021}, {0.25, 0.03}, {0.375, 0.021}, {0.5, 0}, {0.625, -0.021}, {0.75, -0.03}, {0.875, -0.021}, {1, 0}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.45}, {1, -0.45}]}} }
+    t4 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0.448}, {0.031, 0.437}, {0.062, 0.427}, {0.094, 0.422}, {0.125, 0.42}, {0.156, 0.423}, {0.188, 0.43}, {0.219, 0.44}, {0.25, 0.452}, {0.281, 0.463}, {0.312, 0.473}, {0.344, 0.478}, {0.375, 0.48}, {0.406, 0.477}, {0.438, 0.47}, {0.469, 0.46}, {0.5, 0.448}, {0.531, 0.437}, {0.562, 0.427}, {0.594, 0.422}, {0.625, 0.42}, {0.656, 0.423}, {0.688, 0.43}, {0.719, 0.44}, {0.75, 0.452}, {0.781, 0.463}, {0.812, 0.473}, {0.844, 0.478}, {0.875, 0.48}, {0.906, 0.477}, {0.938, 0.47}, {0.969, 0.46}, {1, 0.448}]}} }
+    t5 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, 0.341}, {0.031, 0.292}, {0.062, 0.245}, {0.094, 0.144}, {0.125, 0.033}, {0.156, -0.06}, {0.188, -0.147}, {0.219, -0.228}, {0.25, -0.303}, {0.281, -0.368}, {0.312, -0.424}, {0.344, -0.47}, {0.375, -0.504}, {0.406, -0.523}, {0.438, -0.523}, {0.469, -0.499}, {0.5, -0.42}, {0.531, -0.383}, {0.562, -0.664}, {0.594, -0.86}, {0.625, -0.929}, {0.656, -0.944}, {0.688, -0.917}, {0.719, -0.856}, {0.75, -0.763}, {0.781, -0.649}, {0.812, -0.52}, {0.844, -0.384}, {0.875, -0.247}, {0.906, -0.113}, {0.938, 0.023}, {0.969, 0.178}, {1, 0.341}]}} }
+    t6 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, -0.006}, {0.062, -0.011}, {0.094, -0.017}, {0.125, -0.023}, {0.156, -0.026}, {0.188, -0.029}, {0.219, -0.032}, {0.25, -0.035}, {0.281, -0.033}, {0.312, -0.03}, {0.344, -0.028}, {0.375, -0.025}, {0.406, -0.018}, {0.438, -0.012}, {0.469, -0.006}, {0.5, 0}, {0.531, 0.006}, {0.562, 0.011}, {0.594, 0.018}, {0.625, 0.025}, {0.656, 0.03}, {0.688, 0.034}, {0.719, 0.039}, {0.75, 0.043}, {0.781, 0.04}, {0.812, 0.036}, {0.844, 0.031}, {0.875, 0.026}, {0.906, 0.019}, {0.938, 0.012}, {0.969, 0.006}, {1, 0}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.063}, {0.031, 0.063}, {0.062, 0.063}, {0.094, 0.181}, {0.125, 0.326}, {0.156, 0.438}, {0.188, 0.542}, {0.219, 0.635}, {0.25, 0.714}, {0.281, 0.769}, {0.312, 0.803}, {0.344, 0.811}, {0.375, 0.79}, {0.406, 0.732}, {0.438, 0.637}, {0.469, 0.49}, {0.5, 0.231}, {0.531, 0.063}, {0.562, 0.544}, {0.594, 0.929}, {0.625, 1.119}, {0.656, 1.255}, {0.688, 1.354}, {0.719, 1.419}, {0.75, 1.446}, {0.781, 1.435}, {0.812, 1.381}, {0.844, 1.283}, {0.875, 1.143}, {0.906, 0.963}, {0.938, 0.737}, {0.969, 0.427}, {1, 0.063}]}} }
+    t8 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.405}, {0.031, -0.362}, {0.062, -0.32}, {0.094, -0.34}, {0.125, -0.374}, {0.156, -0.391}, {0.188, -0.404}, {0.219, -0.411}, {0.25, -0.41}, {0.281, -0.395}, {0.312, -0.368}, {0.344, -0.327}, {0.375, -0.271}, {0.406, -0.196}, {0.438, -0.103}, {0.469, 0.014}, {0.5, 0.189}, {0.531, 0.313}, {0.562, 0.065}, {0.594, -0.233}, {0.625, -0.455}, {0.656, -0.662}, {0.688, -0.856}, {0.719, -1.03}, {0.75, -1.174}, {0.781, -1.279}, {0.812, -1.332}, {0.844, -1.328}, {0.875, -1.263}, {0.906, -1.141}, {0.938, -0.961}, {0.969, -0.709}, {1, -0.405}]}} }
+    t9 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, 0.006}, {0.062, 0.011}, {0.094, 0.017}, {0.125, 0.023}, {0.156, 0.026}, {0.188, 0.029}, {0.219, 0.032}, {0.25, 0.035}, {0.281, 0.033}, {0.312, 0.03}, {0.344, 0.028}, {0.375, 0.025}, {0.406, 0.018}, {0.438, 0.012}, {0.469, 0.006}, {0.5, 0}, {0.531, -0.006}, {0.562, -0.011}, {0.594, -0.018}, {0.625, -0.025}, {0.656, -0.03}, {0.688, -0.034}, {0.719, -0.039}, {0.75, -0.043}, {0.781, -0.04}, {0.812, -0.036}, {0.844, -0.031}, {0.875, -0.026}, {0.906, -0.019}, {0.938, -0.012}, {0.969, -0.006}, {1, 0}]}} }
+    t10 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, -0.42}, {0.031, -0.383}, {0.062, -0.664}, {0.094, -0.86}, {0.125, -0.929}, {0.156, -0.944}, {0.188, -0.917}, {0.219, -0.856}, {0.25, -0.763}, {0.281, -0.649}, {0.312, -0.52}, {0.344, -0.384}, {0.375, -0.247}, {0.406, -0.113}, {0.438, 0.023}, {0.469, 0.178}, {0.5, 0.341}, {0.531, 0.292}, {0.562, 0.245}, {0.594, 0.144}, {0.625, 0.033}, {0.656, -0.06}, {0.688, -0.147}, {0.719, -0.228}, {0.75, -0.303}, {0.781, -0.368}, {0.812, -0.424}, {0.844, -0.47}, {0.875, -0.504}, {0.906, -0.523}, {0.938, -0.523}, {0.969, -0.499}, {1, -0.42}]}} }
+    t11 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, -0.006}, {0.062, -0.011}, {0.094, -0.018}, {0.125, -0.025}, {0.156, -0.03}, {0.188, -0.034}, {0.219, -0.039}, {0.25, -0.043}, {0.281, -0.04}, {0.312, -0.036}, {0.344, -0.031}, {0.375, -0.026}, {0.406, -0.019}, {0.438, -0.012}, {0.469, -0.006}, {0.5, 0}, {0.531, 0.006}, {0.562, 0.011}, {0.594, 0.017}, {0.625, 0.023}, {0.656, 0.026}, {0.688, 0.029}, {0.719, 0.032}, {0.75, 0.035}, {0.781, 0.033}, {0.812, 0.03}, {0.844, 0.028}, {0.875, 0.025}, {0.906, 0.018}, {0.938, 0.012}, {0.969, 0.006}, {1, 0}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low", curve: {kind: CurveCatmullRom, keys: [{0, 0.231}, {0.031, 0.063}, {0.062, 0.544}, {0.094, 0.929}, {0.125, 1.119}, {0.156, 1.255}, {0.188, 1.354}, {0.219, 1.419}, {0.25, 1.446}, {0.281, 1.435}, {0.312, 1.381}, {0.344, 1.283}, {0.375, 1.143}, {0.406, 0.963}, {0.438, 0.737}, {0.469, 0.427}, {0.5, 0.063}, {0.531, 0.063}, {0.562, 0.063}, {0.594, 0.181}, {0.625, 0.326}, {0.656, 0.438}, {0.688, 0.542}, {0.719, 0.635}, {0.75, 0.714}, {0.781, 0.769}, {0.812, 0.803}, {0.844, 0.811}, {0.875, 0.79}, {0.906, 0.732}, {0.938, 0.637}, {0.969, 0.49}, {1, 0.231}]}} }
+    t13 { Track: {component: Rotation, member: "x", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.189}, {0.031, 0.313}, {0.062, 0.065}, {0.094, -0.233}, {0.125, -0.455}, {0.156, -0.662}, {0.188, -0.856}, {0.219, -1.03}, {0.25, -1.174}, {0.281, -1.279}, {0.312, -1.332}, {0.344, -1.328}, {0.375, -1.263}, {0.406, -1.141}, {0.438, -0.961}, {0.469, -0.709}, {0.5, -0.405}, {0.531, -0.362}, {0.562, -0.32}, {0.594, -0.34}, {0.625, -0.374}, {0.656, -0.391}, {0.688, -0.404}, {0.719, -0.411}, {0.75, -0.41}, {0.781, -0.395}, {0.812, -0.368}, {0.844, -0.327}, {0.875, -0.271}, {0.906, -0.196}, {0.938, -0.103}, {0.969, 0.014}, {1, 0.189}]}} }
+    t14 { Track: {component: Rotation, member: "z", target: "dog.hips.chest.leg_fr.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, 0.006}, {0.062, 0.011}, {0.094, 0.018}, {0.125, 0.025}, {0.156, 0.03}, {0.188, 0.034}, {0.219, 0.039}, {0.25, 0.043}, {0.281, 0.04}, {0.312, 0.036}, {0.344, 0.031}, {0.375, 0.026}, {0.406, 0.019}, {0.438, 0.012}, {0.469, 0.006}, {0.5, 0}, {0.531, -0.006}, {0.562, -0.011}, {0.594, -0.017}, {0.625, -0.023}, {0.656, -0.026}, {0.688, -0.029}, {0.719, -0.032}, {0.75, -0.035}, {0.781, -0.033}, {0.812, -0.03}, {0.844, -0.028}, {0.875, -0.025}, {0.906, -0.018}, {0.938, -0.012}, {0.969, -0.006}, {1, 0}]}} }
+    t15 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, -0.198}, {0.031, -0.316}, {0.062, -0.113}, {0.094, 0.054}, {0.125, 0.165}, {0.156, 0.274}, {0.188, 0.389}, {0.219, 0.505}, {0.25, 0.618}, {0.281, 0.715}, {0.312, 0.788}, {0.344, 0.829}, {0.375, 0.835}, {0.406, 0.801}, {0.438, 0.724}, {0.469, 0.589}, {0.5, 0.402}, {0.531, 0.36}, {0.562, 0.318}, {0.594, 0.276}, {0.625, 0.302}, {0.656, 0.327}, {0.688, 0.339}, {0.719, 0.342}, {0.75, 0.336}, {0.781, 0.322}, {0.812, 0.296}, {0.844, 0.256}, {0.875, 0.202}, {0.906, 0.136}, {0.938, 0.054}, {0.969, -0.05}, {1, -0.198}]}} }
+    t16 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, -0.006}, {0.062, -0.011}, {0.094, -0.018}, {0.125, -0.026}, {0.156, -0.03}, {0.188, -0.035}, {0.219, -0.04}, {0.25, -0.044}, {0.281, -0.041}, {0.312, -0.036}, {0.344, -0.032}, {0.375, -0.027}, {0.406, -0.019}, {0.438, -0.012}, {0.469, -0.006}, {0.5, 0}, {0.531, 0.006}, {0.562, 0.011}, {0.594, 0.017}, {0.625, 0.023}, {0.656, 0.026}, {0.688, 0.028}, {0.719, 0.031}, {0.75, 0.034}, {0.781, 0.032}, {0.812, 0.03}, {0.844, 0.027}, {0.875, 0.024}, {0.906, 0.018}, {0.938, 0.012}, {0.969, 0.006}, {1, 0}]}} }
+    t17 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.233}, {0.031, -0.063}, {0.062, -0.589}, {0.094, -0.968}, {0.125, -1.161}, {0.156, -1.295}, {0.188, -1.394}, {0.219, -1.458}, {0.25, -1.486}, {0.281, -1.47}, {0.312, -1.412}, {0.344, -1.312}, {0.375, -1.172}, {0.406, -0.988}, {0.438, -0.758}, {0.469, -0.445}, {0.5, -0.063}, {0.531, -0.063}, {0.562, -0.063}, {0.594, -0.063}, {0.625, -0.206}, {0.656, -0.346}, {0.688, -0.458}, {0.719, -0.554}, {0.75, -0.632}, {0.781, -0.695}, {0.812, -0.735}, {0.844, -0.746}, {0.875, -0.728}, {0.906, -0.68}, {0.938, -0.596}, {0.969, -0.464}, {1, -0.233}]}} }
+    t18 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0.431}, {0.031, 0.379}, {0.062, 0.659}, {0.094, 0.764}, {0.125, 0.746}, {0.156, 0.683}, {0.188, 0.595}, {0.219, 0.491}, {0.25, 0.376}, {0.281, 0.256}, {0.312, 0.142}, {0.344, 0.04}, {0.375, -0.046}, {0.406, -0.117}, {0.438, -0.178}, {0.469, -0.252}, {0.5, -0.339}, {0.531, -0.297}, {0.562, -0.254}, {0.594, -0.212}, {0.625, -0.096}, {0.656, 0.018}, {0.688, 0.119}, {0.719, 0.211}, {0.75, 0.295}, {0.781, 0.373}, {0.812, 0.439}, {0.844, 0.49}, {0.875, 0.526}, {0.906, 0.545}, {0.938, 0.542}, {0.969, 0.513}, {1, 0.431}]}} }
+    t19 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_bl.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, 0.006}, {0.062, 0.011}, {0.094, 0.018}, {0.125, 0.026}, {0.156, 0.03}, {0.188, 0.035}, {0.219, 0.04}, {0.25, 0.044}, {0.281, 0.041}, {0.312, 0.036}, {0.344, 0.032}, {0.375, 0.027}, {0.406, 0.019}, {0.438, 0.012}, {0.469, 0.006}, {0.5, 0}, {0.531, -0.006}, {0.562, -0.011}, {0.594, -0.017}, {0.625, -0.023}, {0.656, -0.026}, {0.688, -0.028}, {0.719, -0.031}, {0.75, -0.034}, {0.781, -0.032}, {0.812, -0.03}, {0.844, -0.027}, {0.875, -0.024}, {0.906, -0.018}, {0.938, -0.012}, {0.969, -0.006}, {1, 0}]}} }
+    t20 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0.402}, {0.031, 0.36}, {0.062, 0.318}, {0.094, 0.276}, {0.125, 0.302}, {0.156, 0.327}, {0.188, 0.339}, {0.219, 0.342}, {0.25, 0.336}, {0.281, 0.322}, {0.312, 0.296}, {0.344, 0.256}, {0.375, 0.202}, {0.406, 0.136}, {0.438, 0.054}, {0.469, -0.05}, {0.5, -0.198}, {0.531, -0.316}, {0.562, -0.113}, {0.594, 0.054}, {0.625, 0.165}, {0.656, 0.274}, {0.688, 0.389}, {0.719, 0.505}, {0.75, 0.618}, {0.781, 0.715}, {0.812, 0.788}, {0.844, 0.829}, {0.875, 0.835}, {0.906, 0.801}, {0.938, 0.724}, {0.969, 0.589}, {1, 0.402}]}} }
+    t21 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, -0.006}, {0.062, -0.011}, {0.094, -0.017}, {0.125, -0.023}, {0.156, -0.026}, {0.188, -0.028}, {0.219, -0.031}, {0.25, -0.034}, {0.281, -0.032}, {0.312, -0.03}, {0.344, -0.027}, {0.375, -0.024}, {0.406, -0.018}, {0.438, -0.012}, {0.469, -0.006}, {0.5, 0}, {0.531, 0.006}, {0.562, 0.011}, {0.594, 0.018}, {0.625, 0.026}, {0.656, 0.03}, {0.688, 0.035}, {0.719, 0.04}, {0.75, 0.044}, {0.781, 0.041}, {0.812, 0.036}, {0.844, 0.032}, {0.875, 0.027}, {0.906, 0.019}, {0.938, 0.012}, {0.969, 0.006}, {1, 0}]}} }
+    t22 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low", curve: {kind: CurveCatmullRom, keys: [{0, -0.063}, {0.031, -0.063}, {0.062, -0.063}, {0.094, -0.063}, {0.125, -0.206}, {0.156, -0.346}, {0.188, -0.458}, {0.219, -0.554}, {0.25, -0.632}, {0.281, -0.695}, {0.312, -0.735}, {0.344, -0.746}, {0.375, -0.728}, {0.406, -0.68}, {0.438, -0.596}, {0.469, -0.464}, {0.5, -0.233}, {0.531, -0.063}, {0.562, -0.589}, {0.594, -0.968}, {0.625, -1.161}, {0.656, -1.295}, {0.688, -1.394}, {0.719, -1.458}, {0.75, -1.486}, {0.781, -1.47}, {0.812, -1.412}, {0.844, -1.312}, {0.875, -1.172}, {0.906, -0.988}, {0.938, -0.758}, {0.969, -0.445}, {1, -0.063}]}} }
+    t23 { Track: {component: Rotation, member: "x", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, -0.339}, {0.031, -0.297}, {0.062, -0.254}, {0.094, -0.212}, {0.125, -0.096}, {0.156, 0.018}, {0.188, 0.119}, {0.219, 0.211}, {0.25, 0.295}, {0.281, 0.373}, {0.312, 0.439}, {0.344, 0.49}, {0.375, 0.526}, {0.406, 0.545}, {0.438, 0.542}, {0.469, 0.513}, {0.5, 0.431}, {0.531, 0.379}, {0.562, 0.659}, {0.594, 0.764}, {0.625, 0.746}, {0.656, 0.683}, {0.688, 0.595}, {0.719, 0.491}, {0.75, 0.376}, {0.781, 0.256}, {0.812, 0.142}, {0.844, 0.04}, {0.875, -0.046}, {0.906, -0.117}, {0.938, -0.178}, {0.969, -0.252}, {1, -0.339}]}} }
+    t24 { Track: {component: Rotation, member: "z", target: "dog.hips.leg_br.low.paw", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, 0.006}, {0.062, 0.011}, {0.094, 0.017}, {0.125, 0.023}, {0.156, 0.026}, {0.188, 0.028}, {0.219, 0.031}, {0.25, 0.034}, {0.281, 0.032}, {0.312, 0.03}, {0.344, 0.027}, {0.375, 0.024}, {0.406, 0.018}, {0.438, 0.012}, {0.469, 0.006}, {0.5, 0}, {0.531, -0.006}, {0.562, -0.011}, {0.594, -0.018}, {0.625, -0.026}, {0.656, -0.03}, {0.688, -0.035}, {0.719, -0.04}, {0.75, -0.044}, {0.781, -0.041}, {0.812, -0.036}, {0.844, -0.032}, {0.875, -0.027}, {0.906, -0.019}, {0.938, -0.012}, {0.969, -0.006}, {1, 0}]}} }
+    t25 { Track: {component: Rotation, member: "y", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.062, 0.212}, {0.125, 0.3}, {0.188, 0.212}, {0.25, 0}, {0.312, -0.212}, {0.375, -0.3}, {0.438, -0.212}, {0.5, 0}, {0.562, 0.212}, {0.625, 0.3}, {0.688, 0.212}, {0.75, 0}, {0.812, -0.212}, {0.875, -0.3}, {0.938, -0.212}, {1, 0}]}} }
+    t26 { Track: {component: Rotation, member: "x", target: "dog.hips.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.4}, {1, 0.4}]}} }
+    t27 { Track: {component: Rotation, member: "y", target: "dog.hips.tail.tip", curve: {kind: CurveCatmullRom, keys: [{0, -0.129}, {0.062, -0.003}, {0.125, 0.125}, {0.188, 0.18}, {0.25, 0.129}, {0.312, 0.003}, {0.375, -0.125}, {0.438, -0.18}, {0.5, -0.129}, {0.562, -0.003}, {0.625, 0.125}, {0.688, 0.18}, {0.75, 0.129}, {0.812, 0.003}, {0.875, -0.125}, {0.938, -0.18}, {1, -0.129}]}} }
+  }
+
+  prefab teo_dog_rig { dog { Position: {0, 0, 0}; Rotation: {0, 0, 0}; TeoDogBody: {coat: TeoFur} } }
+  prefab teo_dog_tan_rig { dog { Position: {0, 0, 0}; Rotation: {0, 0, 0}; TeoDogBody: {coat: TeoFurTan} } }
+
+  prefab TeoDogSkin {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 1}
+    Skin: {rig: teo_dog_rig, clips: [teo_dog_idle, teo_dog_wag, teo_dog_sniff, teo_dog_sit, teo_dog_lie, teo_dog_trot], fade: 0.3}
+  }
+
+  prefab TeoDogTanSkin {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 1}
+    Skin: {rig: teo_dog_tan_rig, clips: [teo_dog_idle, teo_dog_wag, teo_dog_sniff, teo_dog_sit, teo_dog_lie, teo_dog_trot], fade: 0.3}
+  }
+
+  template TeoDog {
+    prop seed: f32 = 0
+    prop anim: i32 = 0
+    prop pace: f32 = 1.2
+
+    const coat: entity = teo_hash(seed, 1) < 0.6 ? TeoDogSkin : TeoDogTanSkin
+    const size = 0.88 + 0.22 * teo_hash(seed, 5)
+    const pick = teo_hash(seed, 4)
+    const rest: entity = pick < 0.22 ? assets.teo_dog_idle : (pick < 0.4 ? assets.teo_dog_wag :
+      (pick < 0.6 ? assets.teo_dog_sniff : (pick < 0.8 ? assets.teo_dog_sit : assets.teo_dog_lie)))
+
+    Ignore
+    body {
+      (IsA, $coat)
+      Position: {0, 0, 0}
+      Scale: {size, size, size}
+      if anim == 1 {
+        Animator: {clip: assets.teo_dog_trot, time: teo_hash(seed, 2), speed: pace / (TEO_DOG_STRIDE * size)}
+      } else {
+        Animator: {clip: rest, time: teo_hash(seed, 2) * 8, speed: 0.8 + 0.4 * teo_hash(seed, 3)}
+      }
+    }
+  }
+
+  template TeoTurkeyLeg {
+    prop side: f32 = 1
+
+    Position: {side * 0.055, -0.1, 0.01}
+    Rotation: {0, 0, 0}
+    { (IsA, TeoFur); Position: {0, -0.03, 0}; Capsule: {radius: 0.04, length: 0.08}; SkinFuse: {smooth: 0.04} }
+    shank {
+      Position: {0, -0.1, 0}
+      Rotation: {0, 0, 0}
+      { (IsA, TeoBeak); Position: {0, -0.07, 0}; Cylinder: {radius: 0.011, length: 0.14, segments: 5} }
+      foot {
+        Position: {0, -0.14, 0}
+        Rotation: {0, 0, 0}
+        { (IsA, TeoBeak); Position: {0, -0.004, -0.03}; Rotation: {-PI / 2, 0, 0}; Scale: {1, 1, 0.2}; Cone: {radius: 0.04, length: 0.1, segments: 3} }
+      }
+    }
+  }
+
+  template TeoTurkeyWing {
+    prop side: f32 = 1
+
+    Position: {side * 0.115, 0.06, -0.08}
+    Rotation: {0, 0, 0}
+    { (IsA, TeoFur); Position: {side * 0.015, -0.04, 0.1}; Rotation: {-0.2, 0, 0}; Scale: {0.3, 0.75, 1.3}; Sphere: {radius: 0.13}; SkinFuse: {smooth: 0.01} }
+  }
+
+  prefab teo_turkey_rig {
+    turkey {
+      Position: {0, 0, 0}
+      Rotation: {0, 0, 0}
+      body {
+        Position: {0, 0.33, 0}
+        Rotation: {0, 0, 0}
+        { (IsA, TeoFur); Position: {0, 0.03, 0.01}; Rotation: {PI / 2 - 0.2, 0, 0}; Scale: {0.95, 1, 1}; Lathe: {profile: teo_turkey_p}; SkinFuse: {smooth: 0.02} }
+        { (IsA, TeoFur); Position: {0, 0, -0.1}; Scale: {0.95, 1, 1}; Sphere: {radius: 0.12}; SkinFuse: {smooth: 0.05} }
+        tail {
+          Position: {0, 0.08, 0.17}
+          Rotation: {0, 0, 0}
+          { (IsA, TeoFur); Position: {0, 0.01, 0.03}; Rotation: {0.35 - PI / 2, PI, 0}; Tube: {radius: 0.26, thickness: 0.2, length: 0.016, arc: PI, segments: 12} }
+          { (IsA, TeoHide); Position: {0, 0.01, 0.03}; Rotation: {0.35 - PI / 2, PI, 0}; Tube: {radius: 0.285, thickness: 0.03, length: 0.018, arc: PI, segments: 12} }
+        }
+
+        neck {
+          Position: {0, 0.1, -0.15}
+          Rotation: {-0.25, 0, 0}
+          { (IsA, TeoFur); Position: {0, 0.07, 0}; Capsule: {radius: 0.035, length: 0.14}; SkinFuse: {smooth: 0.04} }
+          head {
+            Position: {0, 0.15, 0}
+            Rotation: {0.25, 0, 0}
+            { (IsA, TeoWattle); Position: {0, 0.01, -0.015}; Scale: {0.85, 1, 1.1}; Sphere: {radius: 0.045}; SkinFuse: {smooth: 0.025} }
+            { (IsA, TeoBeak); Position: {0, 0.005, -0.075}; Rotation: {-PI / 2, 0, 0}; Cone: {radius: 0.016, length: 0.05, segments: 5} }
+            { (IsA, TeoSnood); Position: {0, -0.04, -0.03}; Scale: {0.85, 1.4, 1}; Sphere: {radius: 0.026, segments: 6, smooth: true} }
+            { (IsA, TeoSnood); Position: {0, -0.01, -0.07}; Scale: {0.6, 1.5, 0.7}; Sphere: {radius: 0.02, segments: 6, smooth: true} }
+            { (IsA, TeoSoot); Position: {-0.033, 0.022, -0.035}; Sphere: {radius: 0.008, segments: 5} }
+            { (IsA, TeoSoot); Position: {0.033, 0.022, -0.035}; Sphere: {radius: 0.008, segments: 5} }
+          }
+        }
+
+        wing_l { TeoTurkeyWing: {side: -1} }
+        wing_r { TeoTurkeyWing: {side: 1} }
+        leg_l { TeoTurkeyLeg: {side: -1} }
+        leg_r { TeoTurkeyLeg: {side: 1} }
+      }
+    }
+  }
+
+  teo_turkey_idle {
+    Clip: {duration: 4}
+    t0 { Track: {component: Rotation, member: "y", target: "turkey.body.neck", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.5, 0}, {0.6, 0.5}, {1.6, 0.5}, {1.7, -0.3}, {2.8, -0.3}, {2.9, 0.1}, {4, 0}]}} }
+    t1 { Track: {component: Rotation, member: "x", target: "turkey.body.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.25}, {0.6, -0.15}, {1.6, -0.15}, {1.7, -0.3}, {2.8, -0.3}, {2.9, -0.2}, {4, -0.25}]}} }
+    t2 { Track: {component: Rotation, member: "z", target: "turkey.body.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.6, 0}, {0.7, 0.35}, {1.5, 0.35}, {1.6, 0}, {4, 0}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.95}, {0.667, 0.993}, {1.333, 0.993}, {2, 0.95}, {2.667, 0.907}, {3.333, 0.907}, {4, 0.95}]}} }
+    t4 { Track: {component: Scale, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.35}, {4, 0.35}]}} }
+    t5 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, -0.596}, {0.333, -0.596}, {0.667, -0.596}, {1, -0.596}, {1.333, -0.596}, {1.667, -0.596}, {2, -0.596}, {2.333, -0.596}, {2.667, -0.596}, {3, -0.596}, {3.333, -0.596}, {3.667, -0.596}, {4, -0.596}]}} }
+    t6 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.333, 0}, {0.667, 0}, {1, 0}, {1.333, 0}, {1.667, 0}, {2, 0}, {2.333, 0}, {2.667, 0}, {3, 0}, {3.333, 0}, {3.667, 0}, {4, 0}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.857}, {0.333, 0.857}, {0.667, 0.857}, {1, 0.857}, {1.333, 0.857}, {1.667, 0.857}, {2, 0.857}, {2.333, 0.857}, {2.667, 0.857}, {3, 0.857}, {3.333, 0.857}, {3.667, 0.857}, {4, 0.857}]}} }
+    t8 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, -0.261}, {0.333, -0.261}, {0.667, -0.261}, {1, -0.261}, {1.333, -0.261}, {1.667, -0.261}, {2, -0.261}, {2.333, -0.261}, {2.667, -0.261}, {3, -0.261}, {3.333, -0.261}, {3.667, -0.261}, {4, -0.261}]}} }
+    t9 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.333, 0}, {0.667, 0}, {1, 0}, {1.333, 0}, {1.667, 0}, {2, 0}, {2.333, 0}, {2.667, 0}, {3, 0}, {3.333, 0}, {3.667, 0}, {4, 0}]}} }
+    t10 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, -0.596}, {0.333, -0.596}, {0.667, -0.596}, {1, -0.596}, {1.333, -0.596}, {1.667, -0.596}, {2, -0.596}, {2.333, -0.596}, {2.667, -0.596}, {3, -0.596}, {3.333, -0.596}, {3.667, -0.596}, {4, -0.596}]}} }
+    t11 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.333, 0}, {0.667, 0}, {1, 0}, {1.333, 0}, {1.667, 0}, {2, 0}, {2.333, 0}, {2.667, 0}, {3, 0}, {3.333, 0}, {3.667, 0}, {4, 0}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.857}, {0.333, 0.857}, {0.667, 0.857}, {1, 0.857}, {1.333, 0.857}, {1.667, 0.857}, {2, 0.857}, {2.333, 0.857}, {2.667, 0.857}, {3, 0.857}, {3.333, 0.857}, {3.667, 0.857}, {4, 0.857}]}} }
+    t13 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, -0.261}, {0.333, -0.261}, {0.667, -0.261}, {1, -0.261}, {1.333, -0.261}, {1.667, -0.261}, {2, -0.261}, {2.333, -0.261}, {2.667, -0.261}, {3, -0.261}, {3.333, -0.261}, {3.667, -0.261}, {4, -0.261}]}} }
+    t14 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.333, 0}, {0.667, 0}, {1, 0}, {1.333, 0}, {1.667, 0}, {2, 0}, {2.333, 0}, {2.667, 0}, {3, 0}, {3.333, 0}, {3.667, 0}, {4, 0}]}} }
+  }
+
+  teo_turkey_peck {
+    Clip: {duration: 2.6}
+    t0 { Track: {component: Rotation, member: "x", target: "turkey.body", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.25, -0.5}, {1.1, -0.5}, {1.4, 0}, {2.6, 0}]}} }
+    t1 { Track: {component: Rotation, member: "x", target: "turkey.body.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.25}, {0.25, -1.3}, {0.4, -1.55}, {0.5, -1.3}, {0.65, -1.55}, {0.75, -1.3}, {0.9, -1.55}, {1.1, -1.3}, {1.4, -0.25}, {2.6, -0.25}]}} }
+    t2 { Track: {component: Rotation, member: "x", target: "turkey.body.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0.25}, {0.25, 0.9}, {1.1, 0.9}, {1.4, 0.25}, {2.6, 0.25}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.95}, {0.25, 1.15}, {1.1, 1.15}, {1.4, 0.95}, {2.6, 0.95}]}} }
+    t4 { Track: {component: Scale, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.35}, {2.6, 0.35}]}} }
+    t5 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, -0.596}, {0.1, -0.267}, {0.2, 0.143}, {0.3, 0.412}, {0.4, 0.412}, {0.5, 0.412}, {0.6, 0.412}, {0.7, 0.412}, {0.8, 0.412}, {0.9, 0.412}, {1, 0.412}, {1.1, 0.412}, {1.2, -0.005}, {1.3, -0.327}, {1.4, -0.596}, {1.5, -0.596}, {1.6, -0.596}, {1.7, -0.596}, {1.8, -0.596}, {1.9, -0.596}, {2, -0.596}, {2.1, -0.596}, {2.2, -0.596}, {2.3, -0.596}, {2.4, -0.596}, {2.5, -0.596}, {2.6, -0.596}]}} }
+    t6 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.1, 0}, {0.2, 0}, {0.3, 0}, {0.4, 0}, {0.5, 0}, {0.6, 0}, {0.7, 0}, {0.8, 0}, {0.9, 0}, {1, 0}, {1.1, 0}, {1.2, 0}, {1.3, 0}, {1.4, 0}, {1.5, 0}, {1.6, 0}, {1.7, 0}, {1.8, 0}, {1.9, 0}, {2, 0}, {2.1, 0}, {2.2, 0}, {2.3, 0}, {2.4, 0}, {2.5, 0}, {2.6, 0}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.857}, {0.1, 0.792}, {0.2, 0.573}, {0.3, 0.344}, {0.4, 0.344}, {0.5, 0.344}, {0.6, 0.344}, {0.7, 0.344}, {0.8, 0.344}, {0.9, 0.344}, {1, 0.344}, {1.1, 0.344}, {1.2, 0.668}, {1.3, 0.812}, {1.4, 0.857}, {1.5, 0.857}, {1.6, 0.857}, {1.7, 0.857}, {1.8, 0.857}, {1.9, 0.857}, {2, 0.857}, {2.1, 0.857}, {2.2, 0.857}, {2.3, 0.857}, {2.4, 0.857}, {2.5, 0.857}, {2.6, 0.857}]}} }
+    t8 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, -0.261}, {0.1, -0.325}, {0.2, -0.316}, {0.3, -0.256}, {0.4, -0.256}, {0.5, -0.256}, {0.6, -0.256}, {0.7, -0.256}, {0.8, -0.256}, {0.9, -0.256}, {1, -0.256}, {1.1, -0.256}, {1.2, -0.33}, {1.3, -0.318}, {1.4, -0.261}, {1.5, -0.261}, {1.6, -0.261}, {1.7, -0.261}, {1.8, -0.261}, {1.9, -0.261}, {2, -0.261}, {2.1, -0.261}, {2.2, -0.261}, {2.3, -0.261}, {2.4, -0.261}, {2.5, -0.261}, {2.6, -0.261}]}} }
+    t9 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.1, 0}, {0.2, 0}, {0.3, 0}, {0.4, 0}, {0.5, 0}, {0.6, 0}, {0.7, 0}, {0.8, 0}, {0.9, 0}, {1, 0}, {1.1, 0}, {1.2, 0}, {1.3, 0}, {1.4, 0}, {1.5, 0}, {1.6, 0}, {1.7, 0}, {1.8, 0}, {1.9, 0}, {2, 0}, {2.1, 0}, {2.2, 0}, {2.3, 0}, {2.4, 0}, {2.5, 0}, {2.6, 0}]}} }
+    t10 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, -0.596}, {0.1, -0.267}, {0.2, 0.143}, {0.3, 0.412}, {0.4, 0.412}, {0.5, 0.412}, {0.6, 0.412}, {0.7, 0.412}, {0.8, 0.412}, {0.9, 0.412}, {1, 0.412}, {1.1, 0.412}, {1.2, -0.005}, {1.3, -0.327}, {1.4, -0.596}, {1.5, -0.596}, {1.6, -0.596}, {1.7, -0.596}, {1.8, -0.596}, {1.9, -0.596}, {2, -0.596}, {2.1, -0.596}, {2.2, -0.596}, {2.3, -0.596}, {2.4, -0.596}, {2.5, -0.596}, {2.6, -0.596}]}} }
+    t11 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.1, 0}, {0.2, 0}, {0.3, 0}, {0.4, 0}, {0.5, 0}, {0.6, 0}, {0.7, 0}, {0.8, 0}, {0.9, 0}, {1, 0}, {1.1, 0}, {1.2, 0}, {1.3, 0}, {1.4, 0}, {1.5, 0}, {1.6, 0}, {1.7, 0}, {1.8, 0}, {1.9, 0}, {2, 0}, {2.1, 0}, {2.2, 0}, {2.3, 0}, {2.4, 0}, {2.5, 0}, {2.6, 0}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.857}, {0.1, 0.792}, {0.2, 0.573}, {0.3, 0.344}, {0.4, 0.344}, {0.5, 0.344}, {0.6, 0.344}, {0.7, 0.344}, {0.8, 0.344}, {0.9, 0.344}, {1, 0.344}, {1.1, 0.344}, {1.2, 0.668}, {1.3, 0.812}, {1.4, 0.857}, {1.5, 0.857}, {1.6, 0.857}, {1.7, 0.857}, {1.8, 0.857}, {1.9, 0.857}, {2, 0.857}, {2.1, 0.857}, {2.2, 0.857}, {2.3, 0.857}, {2.4, 0.857}, {2.5, 0.857}, {2.6, 0.857}]}} }
+    t13 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, -0.261}, {0.1, -0.325}, {0.2, -0.316}, {0.3, -0.256}, {0.4, -0.256}, {0.5, -0.256}, {0.6, -0.256}, {0.7, -0.256}, {0.8, -0.256}, {0.9, -0.256}, {1, -0.256}, {1.1, -0.256}, {1.2, -0.33}, {1.3, -0.318}, {1.4, -0.261}, {1.5, -0.261}, {1.6, -0.261}, {1.7, -0.261}, {1.8, -0.261}, {1.9, -0.261}, {2, -0.261}, {2.1, -0.261}, {2.2, -0.261}, {2.3, -0.261}, {2.4, -0.261}, {2.5, -0.261}, {2.6, -0.261}]}} }
+    t14 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.1, 0}, {0.2, 0}, {0.3, 0}, {0.4, 0}, {0.5, 0}, {0.6, 0}, {0.7, 0}, {0.8, 0}, {0.9, 0}, {1, 0}, {1.1, 0}, {1.2, 0}, {1.3, 0}, {1.4, 0}, {1.5, 0}, {1.6, 0}, {1.7, 0}, {1.8, 0}, {1.9, 0}, {2, 0}, {2.1, 0}, {2.2, 0}, {2.3, 0}, {2.4, 0}, {2.5, 0}, {2.6, 0}]}} }
+  }
+
+  teo_turkey_display {
+    Clip: {duration: 4}
+    t0 { Track: {component: Rotation, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.95}, {0.6, 0}, {3.2, 0}, {3.8, 0.95}, {4, 0.95}]}} }
+    t1 { Track: {component: Scale, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.35}, {0.6, 1}, {3.2, 1}, {3.8, 0.35}, {4, 0.35}]}} }
+    t2 { Track: {component: Rotation, member: "x", target: "turkey.body", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.6, 0.12}, {3.2, 0.12}, {3.8, 0}, {4, 0}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "turkey.body.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.25}, {0.6, 0.25}, {1.6, 0.25}, {1.7, -0.1}, {1.85, 0.25}, {2, -0.1}, {2.15, 0.25}, {3.2, 0.25}, {3.8, -0.25}, {4, -0.25}]}} }
+    t4 { Track: {component: Rotation, member: "x", target: "turkey.body.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0.25}, {0.6, -0.3}, {3.2, -0.3}, {3.8, 0.25}, {4, 0.25}]}} }
+    t5 { Track: {component: Rotation, member: "z", target: "turkey.body.wing_l", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.6, -0.35}, {3.2, -0.35}, {3.8, 0}, {4, 0}]}} }
+    t6 { Track: {component: Rotation, member: "x", target: "turkey.body.wing_l", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.6, -0.25}, {3.2, -0.25}, {3.8, 0}, {4, 0}]}} }
+    t7 { Track: {component: Rotation, member: "z", target: "turkey.body.wing_r", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.6, 0.35}, {3.2, 0.35}, {3.8, 0}, {4, 0}]}} }
+    t8 { Track: {component: Rotation, member: "x", target: "turkey.body.wing_r", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.6, -0.25}, {3.2, -0.25}, {3.8, 0}, {4, 0}]}} }
+    t9 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, -0.596}, {0.2, -0.654}, {0.4, -0.708}, {0.6, -0.759}, {0.8, -0.759}, {1, -0.759}, {1.2, -0.759}, {1.4, -0.759}, {1.6, -0.759}, {1.8, -0.759}, {2, -0.759}, {2.2, -0.759}, {2.4, -0.759}, {2.6, -0.759}, {2.8, -0.759}, {3, -0.759}, {3.2, -0.759}, {3.4, -0.708}, {3.6, -0.654}, {3.8, -0.596}, {4, -0.596}]}} }
+    t10 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.2, 0}, {0.4, 0}, {0.6, 0}, {0.8, 0}, {1, 0}, {1.2, 0}, {1.4, 0}, {1.6, 0}, {1.8, 0}, {2, 0}, {2.2, 0}, {2.4, 0}, {2.6, 0}, {2.8, 0}, {3, 0}, {3.2, 0}, {3.4, 0}, {3.6, 0}, {3.8, 0}, {4, 0}]}} }
+    t11 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.857}, {0.2, 0.856}, {0.4, 0.849}, {0.6, 0.837}, {0.8, 0.837}, {1, 0.837}, {1.2, 0.837}, {1.4, 0.837}, {1.6, 0.837}, {1.8, 0.837}, {2, 0.837}, {2.2, 0.837}, {2.4, 0.837}, {2.6, 0.837}, {2.8, 0.837}, {3, 0.837}, {3.2, 0.837}, {3.4, 0.849}, {3.6, 0.856}, {3.8, 0.857}, {4, 0.857}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, -0.261}, {0.2, -0.242}, {0.4, -0.221}, {0.6, -0.198}, {0.8, -0.198}, {1, -0.198}, {1.2, -0.198}, {1.4, -0.198}, {1.6, -0.198}, {1.8, -0.198}, {2, -0.198}, {2.2, -0.198}, {2.4, -0.198}, {2.6, -0.198}, {2.8, -0.198}, {3, -0.198}, {3.2, -0.198}, {3.4, -0.221}, {3.6, -0.242}, {3.8, -0.261}, {4, -0.261}]}} }
+    t13 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.2, 0}, {0.4, 0}, {0.6, 0}, {0.8, 0}, {1, 0}, {1.2, 0}, {1.4, 0}, {1.6, 0}, {1.8, 0}, {2, 0}, {2.2, 0}, {2.4, 0}, {2.6, 0}, {2.8, 0}, {3, 0}, {3.2, 0}, {3.4, 0}, {3.6, 0}, {3.8, 0}, {4, 0}]}} }
+    t14 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, -0.596}, {0.2, -0.654}, {0.4, -0.708}, {0.6, -0.759}, {0.8, -0.759}, {1, -0.759}, {1.2, -0.759}, {1.4, -0.759}, {1.6, -0.759}, {1.8, -0.759}, {2, -0.759}, {2.2, -0.759}, {2.4, -0.759}, {2.6, -0.759}, {2.8, -0.759}, {3, -0.759}, {3.2, -0.759}, {3.4, -0.708}, {3.6, -0.654}, {3.8, -0.596}, {4, -0.596}]}} }
+    t15 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.2, 0}, {0.4, 0}, {0.6, 0}, {0.8, 0}, {1, 0}, {1.2, 0}, {1.4, 0}, {1.6, 0}, {1.8, 0}, {2, 0}, {2.2, 0}, {2.4, 0}, {2.6, 0}, {2.8, 0}, {3, 0}, {3.2, 0}, {3.4, 0}, {3.6, 0}, {3.8, 0}, {4, 0}]}} }
+    t16 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.857}, {0.2, 0.856}, {0.4, 0.849}, {0.6, 0.837}, {0.8, 0.837}, {1, 0.837}, {1.2, 0.837}, {1.4, 0.837}, {1.6, 0.837}, {1.8, 0.837}, {2, 0.837}, {2.2, 0.837}, {2.4, 0.837}, {2.6, 0.837}, {2.8, 0.837}, {3, 0.837}, {3.2, 0.837}, {3.4, 0.849}, {3.6, 0.856}, {3.8, 0.857}, {4, 0.857}]}} }
+    t17 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, -0.261}, {0.2, -0.242}, {0.4, -0.221}, {0.6, -0.198}, {0.8, -0.198}, {1, -0.198}, {1.2, -0.198}, {1.4, -0.198}, {1.6, -0.198}, {1.8, -0.198}, {2, -0.198}, {2.2, -0.198}, {2.4, -0.198}, {2.6, -0.198}, {2.8, -0.198}, {3, -0.198}, {3.2, -0.198}, {3.4, -0.221}, {3.6, -0.242}, {3.8, -0.261}, {4, -0.261}]}} }
+    t18 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.2, 0}, {0.4, 0}, {0.6, 0}, {0.8, 0}, {1, 0}, {1.2, 0}, {1.4, 0}, {1.6, 0}, {1.8, 0}, {2, 0}, {2.2, 0}, {2.4, 0}, {2.6, 0}, {2.8, 0}, {3, 0}, {3.2, 0}, {3.4, 0}, {3.6, 0}, {3.8, 0}, {4, 0}]}} }
+  }
+
+  teo_turkey_walk {
+    Clip: {duration: 1}
+    t0 { Track: {component: Position, member: "y", target: "turkey.body", curve: {kind: CurveCatmullRom, keys: [{0, 0.324}, {0.031, 0.326}, {0.062, 0.327}, {0.094, 0.328}, {0.125, 0.328}, {0.156, 0.327}, {0.188, 0.325}, {0.219, 0.322}, {0.25, 0.32}, {0.281, 0.318}, {0.312, 0.317}, {0.344, 0.316}, {0.375, 0.316}, {0.406, 0.317}, {0.438, 0.319}, {0.469, 0.322}, {0.5, 0.324}, {0.531, 0.326}, {0.562, 0.327}, {0.594, 0.328}, {0.625, 0.328}, {0.656, 0.327}, {0.688, 0.325}, {0.719, 0.322}, {0.75, 0.32}, {0.781, 0.318}, {0.812, 0.317}, {0.844, 0.316}, {0.875, 0.316}, {0.906, 0.317}, {0.938, 0.319}, {0.969, 0.322}, {1, 0.324}]}} }
+    t1 { Track: {component: Rotation, member: "z", target: "turkey.body", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.083, 0.03}, {0.167, 0.052}, {0.25, 0.06}, {0.333, 0.052}, {0.417, 0.03}, {0.5, 0}, {0.583, -0.03}, {0.667, -0.052}, {0.75, -0.06}, {0.833, -0.052}, {0.917, -0.03}, {1, 0}]}} }
+    t2 { Track: {component: Rotation, member: "y", target: "turkey.body", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.083, 0.025}, {0.167, 0.043}, {0.25, 0.05}, {0.333, 0.043}, {0.417, 0.025}, {0.5, 0}, {0.583, -0.025}, {0.667, -0.043}, {0.75, -0.05}, {0.833, -0.043}, {0.917, -0.025}, {1, 0}]}} }
+    t3 { Track: {component: Rotation, member: "x", target: "turkey.body.neck", curve: {kind: CurveCatmullRom, keys: [{0, -0.562}, {0.031, -0.507}, {0.062, -0.451}, {0.094, -0.395}, {0.125, -0.339}, {0.156, -0.283}, {0.188, -0.228}, {0.219, -0.172}, {0.25, -0.116}, {0.281, -0.06}, {0.312, -0.004}, {0.344, 0.051}, {0.375, 0.016}, {0.406, -0.135}, {0.438, -0.327}, {0.469, -0.492}, {0.5, -0.562}, {0.531, -0.507}, {0.562, -0.451}, {0.594, -0.395}, {0.625, -0.339}, {0.656, -0.283}, {0.688, -0.228}, {0.719, -0.172}, {0.75, -0.116}, {0.781, -0.06}, {0.812, -0.004}, {0.844, 0.051}, {0.875, 0.016}, {0.906, -0.135}, {0.938, -0.327}, {0.969, -0.492}, {1, -0.562}]}} }
+    t4 { Track: {component: Rotation, member: "x", target: "turkey.body.neck.head", curve: {kind: CurveCatmullRom, keys: [{0, 0.516}, {0.031, 0.468}, {0.062, 0.421}, {0.094, 0.373}, {0.125, 0.326}, {0.156, 0.278}, {0.188, 0.231}, {0.219, 0.184}, {0.25, 0.136}, {0.281, 0.089}, {0.312, 0.041}, {0.344, -0.006}, {0.375, 0.024}, {0.406, 0.152}, {0.438, 0.316}, {0.469, 0.456}, {0.5, 0.516}, {0.531, 0.468}, {0.562, 0.421}, {0.594, 0.373}, {0.625, 0.326}, {0.656, 0.278}, {0.688, 0.231}, {0.719, 0.184}, {0.75, 0.136}, {0.781, 0.089}, {0.812, 0.041}, {0.844, -0.006}, {0.875, 0.024}, {0.906, 0.152}, {0.938, 0.316}, {0.969, 0.456}, {1, 0.516}]}} }
+    t5 { Track: {component: Rotation, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.99}, {0.125, 0.95}, {0.25, 0.91}, {0.375, 0.95}, {0.5, 0.99}, {0.625, 0.95}, {0.75, 0.91}, {0.875, 0.95}, {1, 0.99}]}} }
+    t6 { Track: {component: Scale, member: "x", target: "turkey.body.tail", curve: {kind: CurveCatmullRom, keys: [{0, 0.35}, {1, 0.35}]}} }
+    t7 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, -0.251}, {0.031, -0.289}, {0.062, -0.331}, {0.094, -0.378}, {0.125, -0.432}, {0.156, -0.492}, {0.188, -0.556}, {0.219, -0.621}, {0.25, -0.683}, {0.281, -0.738}, {0.312, -0.784}, {0.344, -0.817}, {0.375, -0.836}, {0.406, -0.84}, {0.438, -0.829}, {0.469, -0.805}, {0.5, -0.769}, {0.531, -0.722}, {0.562, -0.661}, {0.594, -0.576}, {0.625, -1.111}, {0.656, -1.29}, {0.688, -1.376}, {0.719, -1.401}, {0.75, -1.371}, {0.781, -1.29}, {0.812, -1.166}, {0.844, -1.012}, {0.875, -0.845}, {0.906, -0.679}, {0.938, -0.521}, {0.969, -0.378}, {1, -0.251}]}} }
+    t8 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, -0.017}, {0.062, -0.034}, {0.094, -0.052}, {0.125, -0.068}, {0.156, -0.085}, {0.188, -0.097}, {0.219, -0.108}, {0.25, -0.118}, {0.281, -0.116}, {0.312, -0.113}, {0.344, -0.104}, {0.375, -0.086}, {0.406, -0.068}, {0.438, -0.045}, {0.469, -0.022}, {0.5, 0}, {0.531, 0.02}, {0.562, 0.04}, {0.594, 0.056}, {0.625, 0.091}, {0.656, 0.129}, {0.688, 0.163}, {0.719, 0.195}, {0.75, 0.223}, {0.781, 0.217}, {0.812, 0.193}, {0.844, 0.154}, {0.875, 0.107}, {0.906, 0.071}, {0.938, 0.041}, {0.969, 0.018}, {1, 0}]}} }
+    t9 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.858}, {0.031, 0.865}, {0.062, 0.878}, {0.094, 0.9}, {0.125, 0.933}, {0.156, 0.976}, {0.188, 1.022}, {0.219, 1.068}, {0.25, 1.108}, {0.281, 1.133}, {0.312, 1.143}, {0.344, 1.134}, {0.375, 1.102}, {0.406, 1.05}, {0.438, 0.975}, {0.469, 0.879}, {0.5, 0.766}, {0.531, 0.634}, {0.562, 0.48}, {0.594, 0.282}, {0.625, 1.067}, {0.656, 1.332}, {0.688, 1.503}, {0.719, 1.625}, {0.75, 1.705}, {0.781, 1.743}, {0.812, 1.732}, {0.844, 1.673}, {0.875, 1.569}, {0.906, 1.427}, {0.938, 1.256}, {0.969, 1.065}, {1, 0.858}]}} }
+    t10 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, -0.607}, {0.031, -0.576}, {0.062, -0.548}, {0.094, -0.523}, {0.125, -0.503}, {0.156, -0.486}, {0.188, -0.469}, {0.219, -0.45}, {0.25, -0.428}, {0.281, -0.398}, {0.312, -0.362}, {0.344, -0.319}, {0.375, -0.268}, {0.406, -0.211}, {0.438, -0.146}, {0.469, -0.074}, {0.5, 0.003}, {0.531, 0.088}, {0.562, 0.181}, {0.594, 0.293}, {0.625, -0.075}, {0.656, -0.301}, {0.688, -0.51}, {0.719, -0.709}, {0.75, -0.891}, {0.781, -1.049}, {0.812, -1.166}, {0.844, -1.227}, {0.875, -1.224}, {0.906, -1.152}, {0.938, -1.018}, {0.969, -0.833}, {1, -0.607}]}} }
+    t11 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_l.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, 0.017}, {0.062, 0.034}, {0.094, 0.052}, {0.125, 0.068}, {0.156, 0.085}, {0.188, 0.097}, {0.219, 0.108}, {0.25, 0.118}, {0.281, 0.116}, {0.312, 0.113}, {0.344, 0.104}, {0.375, 0.086}, {0.406, 0.068}, {0.438, 0.045}, {0.469, 0.022}, {0.5, 0}, {0.531, -0.02}, {0.562, -0.04}, {0.594, -0.056}, {0.625, -0.091}, {0.656, -0.129}, {0.688, -0.163}, {0.719, -0.195}, {0.75, -0.223}, {0.781, -0.217}, {0.812, -0.193}, {0.844, -0.154}, {0.875, -0.107}, {0.906, -0.071}, {0.938, -0.041}, {0.969, -0.018}, {1, 0}]}} }
+    t12 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, -0.769}, {0.031, -0.722}, {0.062, -0.661}, {0.094, -0.576}, {0.125, -1.111}, {0.156, -1.29}, {0.188, -1.376}, {0.219, -1.401}, {0.25, -1.371}, {0.281, -1.29}, {0.312, -1.166}, {0.344, -1.012}, {0.375, -0.845}, {0.406, -0.679}, {0.438, -0.521}, {0.469, -0.378}, {0.5, -0.251}, {0.531, -0.289}, {0.562, -0.331}, {0.594, -0.378}, {0.625, -0.432}, {0.656, -0.492}, {0.688, -0.556}, {0.719, -0.621}, {0.75, -0.683}, {0.781, -0.738}, {0.812, -0.784}, {0.844, -0.817}, {0.875, -0.836}, {0.906, -0.84}, {0.938, -0.829}, {0.969, -0.805}, {1, -0.769}]}} }
+    t13 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, -0.02}, {0.062, -0.04}, {0.094, -0.056}, {0.125, -0.091}, {0.156, -0.129}, {0.188, -0.163}, {0.219, -0.195}, {0.25, -0.223}, {0.281, -0.217}, {0.312, -0.193}, {0.344, -0.154}, {0.375, -0.107}, {0.406, -0.071}, {0.438, -0.041}, {0.469, -0.018}, {0.5, 0}, {0.531, 0.017}, {0.562, 0.034}, {0.594, 0.052}, {0.625, 0.068}, {0.656, 0.085}, {0.688, 0.097}, {0.719, 0.108}, {0.75, 0.118}, {0.781, 0.116}, {0.812, 0.113}, {0.844, 0.104}, {0.875, 0.086}, {0.906, 0.068}, {0.938, 0.045}, {0.969, 0.022}, {1, 0}]}} }
+    t14 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank", curve: {kind: CurveCatmullRom, keys: [{0, 0.766}, {0.031, 0.634}, {0.062, 0.48}, {0.094, 0.282}, {0.125, 1.067}, {0.156, 1.332}, {0.188, 1.503}, {0.219, 1.625}, {0.25, 1.705}, {0.281, 1.743}, {0.312, 1.732}, {0.344, 1.673}, {0.375, 1.569}, {0.406, 1.427}, {0.438, 1.256}, {0.469, 1.065}, {0.5, 0.858}, {0.531, 0.865}, {0.562, 0.878}, {0.594, 0.9}, {0.625, 0.933}, {0.656, 0.976}, {0.688, 1.022}, {0.719, 1.068}, {0.75, 1.108}, {0.781, 1.133}, {0.812, 1.143}, {0.844, 1.134}, {0.875, 1.102}, {0.906, 1.05}, {0.938, 0.975}, {0.969, 0.879}, {1, 0.766}]}} }
+    t15 { Track: {component: Rotation, member: "x", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0.003}, {0.031, 0.088}, {0.062, 0.181}, {0.094, 0.293}, {0.125, -0.075}, {0.156, -0.301}, {0.188, -0.51}, {0.219, -0.709}, {0.25, -0.891}, {0.281, -1.049}, {0.312, -1.166}, {0.344, -1.227}, {0.375, -1.224}, {0.406, -1.152}, {0.438, -1.018}, {0.469, -0.833}, {0.5, -0.607}, {0.531, -0.576}, {0.562, -0.548}, {0.594, -0.523}, {0.625, -0.503}, {0.656, -0.486}, {0.688, -0.469}, {0.719, -0.45}, {0.75, -0.428}, {0.781, -0.398}, {0.812, -0.362}, {0.844, -0.319}, {0.875, -0.268}, {0.906, -0.211}, {0.938, -0.146}, {0.969, -0.074}, {1, 0.003}]}} }
+    t16 { Track: {component: Rotation, member: "z", target: "turkey.body.leg_r.shank.foot", curve: {kind: CurveCatmullRom, keys: [{0, 0}, {0.031, 0.02}, {0.062, 0.04}, {0.094, 0.056}, {0.125, 0.091}, {0.156, 0.129}, {0.188, 0.163}, {0.219, 0.195}, {0.25, 0.223}, {0.281, 0.217}, {0.312, 0.193}, {0.344, 0.154}, {0.375, 0.107}, {0.406, 0.071}, {0.438, 0.041}, {0.469, 0.018}, {0.5, 0}, {0.531, -0.017}, {0.562, -0.034}, {0.594, -0.052}, {0.625, -0.068}, {0.656, -0.085}, {0.688, -0.097}, {0.719, -0.108}, {0.75, -0.118}, {0.781, -0.116}, {0.812, -0.113}, {0.844, -0.104}, {0.875, -0.086}, {0.906, -0.068}, {0.938, -0.045}, {0.969, -0.022}, {1, 0}]}} }
+  }
+
+  prefab TeoTurkeySkin {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 1}
+    Skin: {rig: teo_turkey_rig, clips: [teo_turkey_idle, teo_turkey_peck, teo_turkey_display, teo_turkey_walk], fade: 0.3}
+  }
+
+  template TeoTurkey {
+    prop seed: f32 = 0
+    prop anim: i32 = 0
+    prop pace: f32 = 0.3
+
+    const size = 0.9 + 0.2 * teo_hash(seed, 5)
+    const pick = teo_hash(seed, 4)
+    const rest: entity = pick < 0.35 ? assets.teo_turkey_idle : (pick < 0.8 ? assets.teo_turkey_peck : assets.teo_turkey_display)
+
+    Ignore
+    body {
+      (IsA, TeoTurkeySkin)
+      Position: {0, 0, 0}
+      Scale: {size, size, size}
+      if anim == 1 {
+        Animator: {clip: assets.teo_turkey_walk, time: teo_hash(seed, 1), speed: pace / (TEO_TURKEY_STRIDE * size)}
+      } else {
+        Animator: {clip: rest, time: teo_hash(seed, 1) * 4, speed: 0.6 + 0.6 * teo_hash(seed, 2)}
+      }
+    }
+  }
+
+  template TeoBirdBody {
+    prop mat: entity = TeoBirdDark
+
+    { (IsA, $mat); Position: {0, 0, 0}; Scale: {0.5, 0.4, 1.3}; Sphere: {radius: 0.1, segments: 6} }
+    { (IsA, $mat); Position: {0, 0, -0.2}; Rotation: {-PI / 2, 0, 0}; Triangle: {0.12, 0.16} }
+    wl {
+      Position: {0, 0, 0}
+      Rotation: {0, 0, 0}
+      { (IsA, $mat); Position: {0.2, 0, 0}; Rotation: {-PI / 2, 0, -PI / 2}; Triangle: {0.16, 0.4} }
+    }
+
+    wr {
+      Position: {0, 0, 0}
+      Rotation: {0, 0, 0}
+      { (IsA, $mat); Position: {-0.2, 0, 0}; Rotation: {-PI / 2, 0, PI / 2}; Triangle: {0.16, 0.4} }
+    }
+  }
+
+  prefab teo_bird_rig { body { Position: {0, 0, 0}; TeoBirdBody: {mat: TeoBirdDark} } }
+  prefab teo_bird_pale_rig { body { Position: {0, 0, 0}; TeoBirdBody: {mat: TeoBirdPale} } }
+  prefab TeoBirdSkin {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 1}
+    Skin: {rig: teo_bird_rig, clips: [teo_flap, teo_soar]}
+  }
+
+  prefab TeoBirdPaleSkin {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 1}
+    Skin: {rig: teo_bird_pale_rig, clips: [teo_flap, teo_soar]}
+  }
+
+  template TeoBird {
+    prop size: f32 = 1
+    prop soar: bool = false
+    prop seed: f32 = 0
+    prop mat: entity = TeoBirdDark
+
+    const skin: entity = mat == TeoBirdPale ? TeoBirdPaleSkin : TeoBirdSkin
+
+    Ignore
+    NoShadow
+    body {
+      (IsA, $skin)
+      Position: {0, 0, 0}
+      Scale: {size, size, size}
+      Animator: {clip: soar ? assets.teo_soar : assets.teo_flap, time: teo_hash(seed, 1) * 0.4, speed: 0.8 + teo_hash(seed, 2) * 0.5}
+    }
+  }
+
+  template TeoFlock {
+    prop count: i32 = 9
+    prop radius: f32 = 30
+    prop speed: f32 = 0.3
+    prop size: f32 = 1
+    prop soar: bool = false
+    prop seed: f32 = 0
+    prop mat: entity = TeoBirdDark
+
+    Ignore
+    AngularVelocity: {0, speed, 0}
+    for i in 0..count {
+      const a = teo_hash(seed + i, 3) * (soar ? 2 * PI : 0.9)
+      const r = radius * (0.8 + 0.4 * teo_hash(seed + i, 4))
+      {
+        Position: {sin(a) * r, (teo_hash(seed + i, 5) - 0.5) * radius * 0.2, cos(a) * r}
+        Rotation: {0, a + PI / 2, soar ? 0.25 : 0.1}
+        TeoBird: {size: size, soar: soar, seed: seed + i, mat: mat}
+      }
+    }
+  }
+
+  template TeoMonolith {
+    { (IsA, TeoBasalt); Position: {0, 0.25, 0}; RoundedBox: {2, 0.5, 1.7, 0.08} }
+    { (IsA, TeoBasalt); Position: {0, 1.1, 0}; RoundedBox: {1.6, 1.2, 1.3, 0.12} }
+    { (IsA, TeoBasalt); Position: {0, 0.62, 0.66}; RoundedBox: {1.5, 0.2, 0.08, 0.03} }
+    for k in 0..5 {
+      { (IsA, TeoBasalt); Position: {(k - 2) * 0.3, 0.86, 0.66}; RoundedBox: {0.2, 0.2, 0.08, 0.03} }
+    }
+
+    { (IsA, TeoBasalt); Position: {-0.36, 1.34, 0.64}; Rotation: {0, 0, -0.3}; RoundedBox: {0.5, 0.22, 0.14, 0.06} }
+    { (IsA, TeoBasalt); Position: {0.36, 1.34, 0.64}; Rotation: {0, 0, 0.3}; RoundedBox: {0.5, 0.22, 0.14, 0.06} }
+    { (IsA, TeoBasalt); Position: {0, 2.05, 0}; RoundedBox: {1.75, 0.7, 1.2, 0.14} }
+    { (IsA, TeoBasalt); Position: {0, 2.7, 0}; RoundedBox: {1.15, 0.66, 1, 0.16} }
+    { (IsA, TeoBasalt); Position: {-0.24, 2.78, 0.5}; Rotation: {PI / 2, 0, 0}; Torus: {radius: 0.11, tube: 0.035, segments: 12, rings: 5} }
+    { (IsA, TeoBasalt); Position: {0.24, 2.78, 0.5}; Rotation: {PI / 2, 0, 0}; Torus: {radius: 0.11, tube: 0.035, segments: 12, rings: 5} }
+    { (IsA, TeoSoot); Position: {-0.24, 2.78, 0.49}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.07, length: 0.04, segments: 10} }
+    { (IsA, TeoSoot); Position: {0.24, 2.78, 0.49}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.07, length: 0.04, segments: 10} }
+    { (IsA, TeoBasalt); Position: {0, 2.66, 0.52}; RoundedBox: {0.12, 0.24, 0.1, 0.04} }
+    { (IsA, TeoSoot); Position: {0, 2.5, 0.5}; RoundedBox: {0.36, 0.07, 0.04, 0.015} }
+    { (IsA, TeoBasalt); Position: {0, 3.18, 0}; RoundedBox: {1.9, 0.36, 1.15, 0.08} }
+    for k in 0..4 {
+      { (IsA, TeoBasalt); Position: {(k - 1.5) * 0.44, 3.18, 0.58}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.13, length: 0.06, segments: 12} }
+    }
+
+    { (IsA, TeoBasalt); Position: {-0.66, 2.7, 0.2}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.2, length: 0.22, segments: 12, smooth: true} }
+    { (IsA, TeoBasalt); Position: {0.66, 2.7, 0.2}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.2, length: 0.22, segments: 12, smooth: true} }
+  }
+
+  template TeoMarker {
+    Ignore
+    { (IsA, TeoBasalt); Position: {0, 0, 0}; Lathe: {profile: teo_marker_p, segments: 18, rings: 30} }
+    { (IsA, TeoBasalt); Position: {0, 2.06, 0}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.44, length: 0.16, segments: 20, smooth: true} }
+    { (IsA, TeoBasalt); Position: {0, 2.06, 0}; Rotation: {PI / 2, 0, 0}; Torus: {radius: 0.42, tube: 0.07, segments: 20, rings: 8} }
+    { (IsA, TeoRed); Position: {0, 2.06, 0}; Rotation: {PI / 2, 0, 0}; Cylinder: {radius: 0.26, length: 0.2, segments: 16, smooth: true} }
+    for k in 0..7 {
+      const a = (k - 3) * 0.42
+      { (IsA, TeoBasalt); Position: {sin(a) * 0.58, 2.06 + cos(a) * 0.58, 0}; Rotation: {0, 0, 0 - a}; Scale: {1, 1, 0.5}; Capsule: {radius: 0.07, length: 0.16, segments: 8, smooth: true} }
+    }
+  }
+
+  template TeoGoods {
+    prop kind: f32 = 0
+    prop seed: f32 = 0
+
+    Ignore
+    { TeoMat: {w: 2.2, d: 1.5}; Position: {} }
+
+    if kind < 0.3 {
+      for i in 0..5 {
+        {
+          Position: {(teo_hash(seed + i, 1) - 0.5) * 1.7, 0.03, (teo_hash(seed + i, 2) - 0.5) * 1.1}
+          TeoJar: {kind: teo_hash(seed + i, 3), size: 0.7 + teo_hash(seed + i, 4) * 0.5}
+        }
+      }
+    } else if kind < 0.65 {
+      for i in 0..5 {
+        {
+          Position: {(teo_hash(seed + i, 1) - 0.5) * 1.7, 0.03, (teo_hash(seed + i, 2) - 0.5) * 1.1}
+          TeoBasket: {kind: teo_hash(seed + i, 3), size: 0.8 + teo_hash(seed + i, 4) * 0.4}
+        }
+      }
+    } else if kind < 0.8 {
+      for i in 0..9 {
+        {
+          (IsA, TeoObsidian)
+          Position: {(i % 3 - 1) * 0.5, 0.09, (floor(i / 3) - 1) * 0.36}
+          Frustum: {radius_bottom: 0.07, radius_top: 0.035, length: 0.14, segments: 6}
+        }
+      }
+    } else {
+      for i in 0..4 {
+        const bolt: entity = i == 0 ? TeoClothRed : (i == 1 ? TeoCotton : (i == 2 ? TeoClothBlue : TeoClothOchre))
+        {
+          (IsA, $bolt)
+          Position: {(i - 1.5) * 0.5, 0.07 + i % 2 * 0.02, 0}
+          Rotation: {0, teo_hash(seed + i, 5) * 0.4, 0}
+          RoundedBox: {0.42, 0.1, 0.9, 0.045}
+        }
+      }
+    }
+  }
+
+  template TeoHut {
+    prop size: f32 = 4.4
+
+    const w = size
+    const d = size * 0.8
+
+    { (IsA, TeoCream); Position: {0, 1.05, 0}; RoundedBox: {w, 2.1, d, 0.1} }
+    {
+      (IsA, TeoThatch)
+      Position: {0, 2.0 + size * 0.2, 0}
+      BeveledPrism: {
+        footprint: [{0 - w / 2 - 0.45, 0 - d / 2 - 0.45}, {w / 2 + 0.45, 0 - d / 2 - 0.45}, {w / 2 + 0.45, d / 2 + 0.45}, {0 - w / 2 - 0.45, d / 2 + 0.45}],
+        depth: size * 0.4,
+        inset: d / 2 + 0.2
+      }
+      Ignore
+    }
+
+    { (IsA, TeoThatch); Position: {0, 2.0 + size * 0.4, 0}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.12, length: w - d + 0.7, segments: 8, smooth: true}; Ignore }
+    { (IsA, TeoSoot); Position: {0, 0.85, d / 2 + 0.01}; Box: {0.8, 1.7, 0.04} }
+    { (IsA, TeoWood); Position: {0, 1.76, d / 2 + 0.03}; Box: {1.1, 0.12, 0.1} }
+    { (IsA, TeoWood); Position: {-0.48, 0.85, d / 2 + 0.03}; Box: {0.1, 1.7, 0.1} }
+    { (IsA, TeoWood); Position: {0.48, 0.85, d / 2 + 0.03}; Box: {0.1, 1.7, 0.1} }
+    for c in 0..4 {
+      { (IsA, TeoWood); Position: {(c % 2 * 2 - 1) * (w / 2 - 0.02), 1.05, (floor(c / 2) * 2 - 1) * (d / 2 - 0.02)}; Cylinder: {radius: 0.07, length: 2.1, segments: 7, smooth: true} }
+    }
+  }
+}

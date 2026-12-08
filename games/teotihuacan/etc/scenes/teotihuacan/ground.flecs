@@ -1,0 +1,161 @@
+using flecs.script
+using flecs.script.math
+using box.material
+using box.texture
+using state
+
+state {
+  export const MAP_ALBEDO: i32 = 0
+  export const MAP_NORMAL: i32 = 1
+  export const MAP_HEIGHT: i32 = 2
+  export const MAP_ORM: i32 = 3
+  export const GROUND_RES: i32 = 1024
+  export const GROUND_MAP_SIZE: f32 = 160
+}
+
+assets {
+  template TeoGrassMap {
+    prop map: i32 = 0
+    prop seed: i32 = 70
+    prop dry: f32 = 0
+
+    warp_n { nodes.Noise: {channels: 3, frequency: 5, octaves: 2, seed: seed} }
+    warp { nodes.Warp: {offset: warp_n, amount_value: 0.05} }
+    tufts { nodes.Noise: {coords: warp, frequency: 48, octaves: 3, fractal: NoiseBillow, seed: seed + 1} }
+    blades { nodes.Noise: {coords: warp, frequency: 320, octaves: 2, seed: seed + 2} }
+    patch { nodes.Noise: {frequency: 6, octaves: 3, seed: seed + 3} }
+    height { nodes.Mix: {a: tufts, b: blades, factor_value: {0.45, 0, 0, 0}} }
+    soil { nodes.Smoothstep: {input: height, edge0_value: {0.34, 0, 0, 0}, edge1_value: {0.2, 0, 0, 0}} }
+
+    if map == MAP_ALBEDO {
+      tone {
+        nodes.Ramp: {
+          input: height,
+          keys: [
+            {0.2, {40 + 34 * dry, 52 + 10 * dry, 18 + 10 * dry}},
+            {0.4, {62 + 46 * dry, 86 + 6 * dry, 28 + 16 * dry}},
+            {0.55, {84 + 52 * dry, 108 + 4 * dry, 36 + 24 * dry}},
+            {0.7, {110 + 54 * dry, 126 + 8 * dry, 46 + 30 * dry}},
+            {0.85, {144 + 46 * dry, 146 + 14 * dry, 70 + 34 * dry}}
+          ]
+        }
+      }
+
+      straw {
+        nodes.Ramp: {input: patch, keys: [{0.35, {230, 245, 225}}, {0.55, {255, 255, 255}}, {0.75, {255, 232, 178}}]}
+      }
+
+      dried { nodes.Multiply: {a: tone, b: straw} }
+      color { nodes.Mix: {a: dried, b_value: {0.13, 0.095, 0.06, 1}, factor: soil} }
+      Graph: {output: color, width: GROUND_RES}
+    } else if map == MAP_NORMAL {
+      bumps { nodes.Normal: {height: height, strength: 2.5} }
+      Graph: {output: bumps, width: GROUND_RES, format: GraphLinear}
+    } else if map == MAP_HEIGHT {
+      Graph: {output: height, width: GROUND_RES, format: GraphSingle}
+    } else {
+      occlusion { nodes.Remap: {input: height, from_min: 0.15, from_max: 0.6, to_min: 0.55, to_max: 1, clamp: true} }
+      orm { nodes.Combine: {r: occlusion, g_value: 0.92, b_value: 0, a_value: 1} }
+      Graph: {output: orm, width: GROUND_RES}
+    }
+  }
+
+  template TeoEarthMap {
+    prop map: i32 = 0
+    prop seed: i32 = 30
+    prop rock: f32 = 0
+
+    warp_n { nodes.Noise: {channels: 3, frequency: 12, octaves: 2, seed: seed} }
+    warp { nodes.Warp: {offset: warp_n, amount_value: 0.01} }
+    soil { nodes.Noise: {coords: warp, frequency: 12, octaves: 6, gain: 0.55, seed: seed + 1} }
+    grit { nodes.Noise: {frequency: 320, octaves: 2, seed: seed + 2} }
+    stones_c { nodes.Cells: {coords: warp, distance: CellsNearest, count: 900, seed: seed + 3} }
+    stone_d { nodes.Split: {input: stones_c, channel: ChannelR} }
+    stone_r { nodes.Split: {input: stones_c, channel: ChannelB} }
+    stone_t { nodes.Split: {input: stones_c, channel: ChannelA} }
+    stone_on { nodes.Step: {input: stone_r, edge_value: {0.86 - 0.7 * rock, 0, 0, 0}} }
+    stone_size { nodes.Remap: {input: stone_t, from_min: 0, from_max: 1, to_min: 0.1, to_max: 0.3} }
+    stone_edge { nodes.Add: {a: stone_size, b_value: {0.06, 0, 0, 0}} }
+    stone_out { nodes.Smoothstep: {input: stone_d, edge0: stone_size, edge1: stone_edge} }
+    stone_in { nodes.Subtract: {a_value: {1, 0, 0, 0}, b: stone_out} }
+    stones { nodes.Multiply: {a: stone_in, b: stone_on} }
+    ground { nodes.Mix: {a: soil, b: grit, factor_value: {0.3, 0, 0, 0}} }
+    ground_low { nodes.Multiply: {a: ground, b_value: {0.5, 0, 0, 0}} }
+    height { nodes.Mix: {a: ground_low, b_value: {0.85, 0, 0, 0}, factor: stones} }
+
+    if map == MAP_ALBEDO {
+      dirt {
+        nodes.Ramp: {
+          input: ground,
+          keys: [
+            {0.25, {150 - 78 * rock, 132 - 74 * rock, 108 - 62 * rock}},
+            {0.45, {172 - 80 * rock, 154 - 78 * rock, 128 - 68 * rock}},
+            {0.6, {190 - 82 * rock, 172 - 80 * rock, 146 - 72 * rock}},
+            {0.8, {206 - 80 * rock, 190 - 80 * rock, 166 - 74 * rock}}
+          ]
+        }
+      }
+
+      stone_color {
+        nodes.Ramp: {
+          input: stone_t,
+          keys: [{0, {92, 78, 72}}, {0.4, {124, 108, 98}}, {0.7, {104, 84, 76}}, {1, {138, 124, 110}}]
+        }
+      }
+
+      color { nodes.Mix: {a: dirt, b: stone_color, factor: stones} }
+      Graph: {output: color, width: GROUND_RES}
+    } else if map == MAP_NORMAL {
+      bumps { nodes.Normal: {height: height, strength: 1.6 + 2 * rock} }
+      Graph: {output: bumps, width: GROUND_RES, format: GraphLinear}
+    } else if map == MAP_HEIGHT {
+      Graph: {output: height, width: GROUND_RES, format: GraphSingle}
+    } else {
+      rough { nodes.Remap: {input: stones, from_min: 0, from_max: 1, to_min: 0.94, to_max: 0.7, clamp: true} }
+      occlusion { nodes.Remap: {input: height, from_min: 0, from_max: 0.5, to_min: 0.7, to_max: 1, clamp: true} }
+      orm { nodes.Combine: {r: occlusion, g: rough, b_value: 0, a_value: 1} }
+      Graph: {output: orm, width: GROUND_RES, format: GraphLinear}
+    }
+  }
+
+  TeoGrassMap teo_scrub_albedo(map: MAP_ALBEDO, seed: 90, dry: 0.75)
+  TeoGrassMap teo_scrub_normal(map: MAP_NORMAL, seed: 90, dry: 0.75)
+  TeoGrassMap teo_scrub_height(map: MAP_HEIGHT, seed: 90, dry: 0.75)
+  TeoGrassMap teo_scrub_orm(map: MAP_ORM, seed: 90, dry: 0.75)
+  TeoGrassMap teo_field_albedo(map: MAP_ALBEDO, dry: 0.12)
+  TeoGrassMap teo_field_normal(map: MAP_NORMAL, dry: 0.12)
+  TeoGrassMap teo_field_height(map: MAP_HEIGHT, dry: 0.12)
+  TeoGrassMap teo_field_orm(map: MAP_ORM, dry: 0.12)
+  TeoEarthMap teo_earth_albedo(map: MAP_ALBEDO)
+  TeoEarthMap teo_earth_normal(map: MAP_NORMAL)
+  TeoEarthMap teo_earth_height(map: MAP_HEIGHT)
+  TeoEarthMap teo_earth_orm(map: MAP_ORM)
+  TeoEarthMap teo_rock_albedo(map: MAP_ALBEDO, seed: 130, rock: 1)
+  TeoEarthMap teo_rock_normal(map: MAP_NORMAL, seed: 130, rock: 1)
+  TeoEarthMap teo_rock_height(map: MAP_HEIGHT, seed: 130, rock: 1)
+  TeoEarthMap teo_rock_orm(map: MAP_ORM, seed: 130, rock: 1)
+
+  teo_scrub {
+    PbrTextures: {albedo: teo_scrub_albedo, normal: teo_scrub_normal, orm: teo_scrub_orm}
+    texture.Transform: {scale_x: 32, scale_y: 32}
+  }
+
+  teo_field {
+    PbrTextures: {albedo: teo_field_albedo, normal: teo_field_normal, orm: teo_field_orm}
+    texture.Transform: {scale_x: 40, scale_y: 40}
+  }
+
+  teo_earth {
+    PbrTextures: {albedo: teo_earth_albedo, normal: teo_earth_normal, orm: teo_earth_orm}
+    texture.Transform: {scale_x: 48, scale_y: 48}
+  }
+
+  teo_rock {
+    PbrTextures: {albedo: teo_rock_albedo, normal: teo_rock_normal, orm: teo_rock_orm}
+    texture.Transform: {scale_x: 20, scale_y: 20}
+  }
+
+  teo_clouds {
+    Gen: {width: 512, seed: 23, layers: [{kind: GenNoise, frequency: 4, octaves: 5, gain: 0.55}]}
+  }
+}

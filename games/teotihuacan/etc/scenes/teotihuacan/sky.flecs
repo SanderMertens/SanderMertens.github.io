@@ -1,0 +1,117 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.material
+using box.light
+using box.effects
+using box.atmosphere
+using state
+using assets
+
+state {
+  export const CLOUD_SIZE: f32 = 6000
+  export const CLOUD_ALTITUDE: f32 = 1900
+  export const CLOUD_THRESHOLD: f32 = 0.6
+  export const CLOUD_VELOCITY_X: f32 = 4
+  export const CLOUD_VELOCITY_Z: f32 = -2.5
+
+  fn teo_sun_elevation(hour: f64) -> f64 {
+    const d = 14.6 * PI / 180
+    const l = LATITUDE * PI / 180
+    const h = (hour - 12) * PI / 12
+    asin(sin(l) * sin(d) + cos(l) * cos(d) * cos(h)) * 180 / PI
+  }
+
+  fn teo_daylight(hour: f64) -> f64 {
+    const t = clamp((teo_sun_elevation(hour) + 6) / 9, 0, 1)
+    t * t * (3 - 2 * t)
+  }
+}
+
+sun {
+  DirectionalLight: {intensity: 3 * PI}
+  Rgb: {255, 249, 236}
+  Cookie: {
+    texture: teo_clouds,
+    size: CLOUD_SIZE,
+    height: CLOUD_ALTITUDE,
+    threshold: CLOUD_THRESHOLD,
+    softness: 0.14,
+    strength: 0.42,
+    velocity: {CLOUD_VELOCITY_X, CLOUD_VELOCITY_Z}
+  }
+}
+
+moon {
+  DirectionalLight: {intensity: 0.4 * PI}
+  Rgb: {190, 210, 255}
+}
+
+sky {
+  Atmosphere: {
+    sun: sun,
+    moon: moon,
+    units_per_km: 1000,
+    sea_level: 0,
+    ground_altitude: 2.28,
+    medium: {
+      rayleigh: {scale_height: 8, scattering_scale: 1},
+      mie: {scale_height: 1.2, anisotropy: 0.78, scattering_scale: 1.5, tint: {255, 238, 216}},
+      ozone_scale: 1,
+      ground_albedo: {96, 92, 66}
+    },
+    night_intensity: 0.03,
+    sun_disk_intensity: 6,
+    sun_radius: 0.6,
+    moon_disk_intensity: 12,
+    moon_radius: 0.6
+  }
+  TimeOfDay: {
+    hour: hour,
+    day_of_year: DAY_OF_YEAR,
+    latitude: LATITUDE,
+    north: NORTH,
+    sun: sun,
+    moon: moon
+  }
+  HeightFog: {
+    density: 0.0005,
+    falloff: 0.012,
+    base_height: 0,
+    max_opacity: 0.22,
+    atmosphere: sky
+  }
+}
+
+cloud_low {
+  CloudLayer: {
+    texture: teo_clouds,
+    size: CLOUD_SIZE,
+    altitude: CLOUD_ALTITUDE,
+    threshold: CLOUD_THRESHOLD,
+    softness: 0.14,
+    density: 0.9,
+    velocity: {CLOUD_VELOCITY_X, CLOUD_VELOCITY_Z}
+  }
+}
+
+cloud_high {
+  CloudLayer: {
+    texture: teo_clouds,
+    size: 18000,
+    altitude: 7500,
+    threshold: 0.68,
+    softness: 0.2,
+    density: 0.4,
+    offset: {900, 400},
+    velocity: {CLOUD_VELOCITY_X * 2, CLOUD_VELOCITY_Z * 2}
+  }
+}
+
+$ {
+  AmbientLight: {
+    sky: {118, 130, 149},
+    ground: {96, 84, 70},
+    intensity: 0.03 + 0.97 * teo_daylight(hour)
+  }
+}

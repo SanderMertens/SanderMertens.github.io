@@ -1,0 +1,189 @@
+using flecs.script
+using flecs.script.math
+using box.material
+using box.texture
+using box.terrain
+using box.render
+using state
+using assets
+
+teotihuacan {
+  land {
+    coords { nodes.Coords: {} }
+    place { nodes.Center: {} }
+    px { nodes.Split: {input: place, channel: ChannelR} }
+    pz { nodes.Split: {input: place, channel: ChannelG} }
+    ax { nodes.Abs: {input: px} }
+    az { nodes.Abs: {input: pz} }
+
+    terraces {
+      nodes.Curve: {input: pz, curve: {keys: [
+        {-4000, 0}, {-598, 0}, {-586, 3}, {-438, 3}, {-426, 6}, {-278, 6}, {-266, 9}, {-86, 9},
+        {-74, 12}, {74, 12}, {86, 16}, {490, 16}, {502, 20}, {778, 20}, {790, 24}, {1300, 24},
+        {2600, 60}
+      ]}}
+    }
+
+    slope {
+      nodes.Curve: {input: pz, curve: {keys: [
+        {-4000, -8}, {-1300, -1}, {-640, 0}, {-600, 1.5}, {800, 22}, {1300, 26}, {2600, 60}
+      ]}}
+    }
+
+    core_x { nodes.Smoothstep: {input: ax, edge0_value: {1150, 0, 0, 0}, edge1_value: {840, 0, 0, 0}} }
+    core_z { nodes.Smoothstep: {input: az, edge0_value: {1560, 0, 0, 0}, edge1_value: {1240, 0, 0, 0}} }
+    core { nodes.Multiply: {a: core_x, b: core_z} }
+    city_h { nodes.Mix: {a: slope, b: terraces, factor: core} }
+
+    river {
+      nodes.Curve: {input: pz, curve: {keys: [
+        {-4000, 0}, {-662, 0}, {-653, -2.4}, {-629, -2.4}, {-620, 0}, {4000, 0}
+      ]}}
+    }
+
+    calm {
+      nodes.Curve: {input: pz, curve: {keys: [
+        {-4000, 1}, {-740, 1}, {-690, 0}, {-590, 0}, {-540, 1}, {4000, 1}
+      ]}}
+    }
+
+    roll_n { nodes.Noise: {frequency: 0.0016, octaves: 4, seed: 21} }
+    roll_c { nodes.Remap: {input: roll_n, from_min: 0, from_max: 1, to_min: -0.4, to_max: 1} }
+    roll_amp { nodes.Remap: {input: core, from_min: 0, from_max: 1, to_min: 1, to_max: 0} }
+    roll_b { nodes.Multiply: {a: roll_c, b: roll_amp} }
+    roll_a { nodes.Multiply: {a: roll_b, b: calm} }
+    roll { nodes.Multiply: {a: roll_a, b_value: {14, 14, 14, 14}} }
+
+    gordo_p { nodes.Center: {x: -700, z: 6400} }
+    gordo_w { nodes.Noise: {channels: 3, frequency: 0.0004, octaves: 3, seed: 31} }
+    gordo_c { nodes.Warp: {coords: gordo_p, offset: gordo_w, amount_value: 1300} }
+    gordo_r { nodes.Length: {input: gordo_c} }
+    gordo_raw {
+      nodes.Curve: {input: gordo_r, curve: {kind: CurveCatmullRom, keys: [
+        {0, 770}, {500, 720}, {1200, 560}, {2100, 360}, {3000, 190}, {3800, 80}, {4500, 18},
+        {4800, 0}, {20000, 0}
+      ]}}
+    }
+
+    gordo { nodes.Max: {a: gordo_raw, b_value: {0, 0, 0, 0}} }
+
+    south_p { nodes.Center: {x: 900, z: -7600} }
+    south_s { nodes.Multiply: {a: south_p, b_value: {0.42, 1, 1, 1}} }
+    south_w { nodes.Noise: {channels: 3, frequency: 0.0005, octaves: 3, seed: 37} }
+    south_c { nodes.Warp: {coords: south_s, offset: south_w, amount_value: 1100} }
+    south_r { nodes.Length: {input: south_c} }
+    south_raw {
+      nodes.Curve: {input: south_r, curve: {kind: CurveCatmullRom, keys: [
+        {0, 520}, {800, 460}, {1800, 300}, {2800, 150}, {3800, 50}, {4600, 8}, {5000, 0},
+        {20000, 0}
+      ]}}
+    }
+
+    south { nodes.Max: {a: south_raw, b_value: {0, 0, 0, 0}} }
+
+    west_p { nodes.Center: {x: 6200, z: 1500} }
+    west_w { nodes.Noise: {channels: 3, frequency: 0.0006, octaves: 2, seed: 41} }
+    west_c { nodes.Warp: {coords: west_p, offset: west_w, amount_value: 900} }
+    west_r { nodes.Length: {input: west_c} }
+    west_raw {
+      nodes.Curve: {input: west_r, curve: {kind: CurveCatmullRom, keys: [
+        {0, 330}, {700, 270}, {1600, 150}, {2600, 50}, {3400, 6}, {3700, 0}, {20000, 0}
+      ]}}
+    }
+
+    west { nodes.Max: {a: west_raw, b_value: {0, 0, 0, 0}} }
+
+    east_p { nodes.Center: {x: -7200, z: -800} }
+    east_w { nodes.Noise: {channels: 3, frequency: 0.0006, octaves: 2, seed: 43} }
+    east_c { nodes.Warp: {coords: east_p, offset: east_w, amount_value: 900} }
+    east_r { nodes.Length: {input: east_c} }
+    east_raw {
+      nodes.Curve: {input: east_r, curve: {kind: CurveCatmullRom, keys: [
+        {0, 380}, {800, 300}, {1900, 160}, {3000, 50}, {3900, 6}, {4300, 0}, {20000, 0}
+      ]}}
+    }
+
+    east { nodes.Max: {a: east_raw, b_value: {0, 0, 0, 0}} }
+
+    hills_a { nodes.Add: {a: gordo, b: south} }
+    hills_b { nodes.Add: {a: west, b: east} }
+    hills { nodes.Add: {a: hills_a, b: hills_b} }
+    crag_n { nodes.Noise: {frequency: 0.0022, octaves: 5, fractal: NoiseRidged, seed: 47} }
+    crag_c { nodes.Remap: {input: crag_n, from_min: 0, from_max: 1, to_min: -0.5, to_max: 0.5} }
+    crag_amp {
+      nodes.Curve: {input: hills, curve: {keys: [{0, 0}, {40, 6}, {200, 50}, {800, 90}]}}
+    }
+
+    crags { nodes.Multiply: {a: crag_c, b: crag_amp} }
+
+    h0 { nodes.Add: {a: city_h, b: river} }
+    h1 { nodes.Add: {a: h0, b: roll} }
+    h2 { nodes.Add: {a: h1, b: hills} }
+    height { nodes.Add: {a: h2, b: crags} }
+
+    steepness { nodes.Slope: {height: height} }
+    rock_w {
+      nodes.Smoothstep: {input: steepness, edge0_value: {0.5, 0, 0, 0}, edge1_value: {0.85, 0, 0, 0}}
+    }
+
+    open { nodes.Subtract: {a_value: {1, 1, 1, 1}, b: rock_w} }
+    town_x { nodes.Smoothstep: {input: ax, edge0_value: {900, 0, 0, 0}, edge1_value: {790, 0, 0, 0}} }
+    town_z { nodes.Smoothstep: {input: az, edge0_value: {1300, 0, 0, 0}, edge1_value: {1190, 0, 0, 0}} }
+    town { nodes.Multiply: {a: town_x, b: town_z} }
+    bank {
+      nodes.Curve: {input: pz, curve: {keys: [
+        {-4000, 0}, {-668, 0}, {-660, 1}, {-622, 1}, {-614, 0}, {4000, 0}
+      ]}}
+    }
+
+    bare { nodes.Max: {a: town, b: bank} }
+    span_x { nodes.Smoothstep: {input: ax, edge0_value: {36, 0, 0, 0}, edge1_value: {28, 0, 0, 0}} }
+    span { nodes.Multiply: {a: span_x, b: bank} }
+    clear { nodes.Remap: {input: span, from_min: 0, from_max: 1, to_min: 1, to_max: 0} }
+    earth_a { nodes.Multiply: {a: bare, b: open} }
+    earth_w { nodes.Multiply: {a: earth_a, b: clear} }
+    paved { nodes.Multiply: {a: earth_a, b: span} }
+    stone_w { nodes.Add: {a: rock_w, b: paved} }
+    rest { nodes.Subtract: {a: open, b: earth_a} }
+    field_n { nodes.Noise: {frequency: 0.004, octaves: 3, seed: 71} }
+    field_low {
+      nodes.Smoothstep: {input: hills, edge0_value: {60, 0, 0, 0}, edge1_value: {10, 0, 0, 0}}
+    }
+
+    field_p {
+      nodes.Smoothstep: {input: field_n, edge0_value: {0.4, 0, 0, 0}, edge1_value: {0.52, 0, 0, 0}}
+    }
+
+    field_a { nodes.Multiply: {a: field_p, b: field_low} }
+    field_w { nodes.Multiply: {a: field_a, b: rest} }
+    scrub_w { nodes.Subtract: {a: rest, b: field_w} }
+    masks { nodes.Combine: {r: scrub_w, g: field_w, b: earth_w, a: stone_w} }
+
+    Terrain: {
+      height: height,
+      masks: masks,
+      tile_size: 32,
+      resolution: 65,
+      levels: 9,
+      lod_distance: 128,
+      extent: TERRAIN_EXTENT,
+      min_height: GROUND_MIN,
+      max_height: GROUND_MAX,
+      budget: 24,
+      query_spacing: 0.5,
+      query_radius: QUERY_RADIUS,
+      query_hold: 600
+    }
+
+    texture.Blend: {
+      layers: [teo_scrub, teo_field, teo_earth, teo_rock],
+      heights: [teo_scrub_height, teo_field_height, teo_earth_height, teo_rock_height],
+      contrast: 6,
+      variation: 0.4
+    }
+
+    texture.Mapping: {mode: MappingWorld, size: GROUND_MAP_SIZE, blend: 0.15}
+    Rgb: {226, 218, 204}
+    PbrMaterial: {roughness: 0.96}
+  }
+}

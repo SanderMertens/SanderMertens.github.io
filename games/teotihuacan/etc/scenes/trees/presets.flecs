@@ -1,0 +1,348 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.mesh
+using trees
+
+// The presets of the tree generator: the props of a Tree for a species at maturity, with a seed
+// to vary it and an age to grow it young. Age is the fraction of the mature height: 1 a mature
+// tree, about 0.4 a young tree, 0.1 a sapling. A younger tree has a thinner trunk for its
+// height, its crown reaching further down, fewer branches, the finest level of a sapling left
+// out, and smaller leaf cards.
+//
+// A scene can give a preset its own bark and leaf materials, such as materials that follow its
+// seasons and weather, its own stiffness and flutter in the wind and fewer levels of detail.
+trees {
+  // Radius of the trunk of a tree of an age over that of a mature one: trunks thicken faster
+  // than they grow tall
+  fn tree_age_radius(age: f64) -> f64 {
+    pow(age, 1.3)
+  }
+
+  // Branches of a level at an age, from count at maturity
+  fn tree_age_count(count: f64, age: f64) -> f64 {
+    round(count * (0.35 + 0.65 * age))
+  }
+
+  // Branches of the finest level at an age: none on a sapling
+  fn tree_age_fine(count: f64, age: f64) -> f64 {
+    age < 0.25 ? 0 : tree_age_count(count, age)
+  }
+
+  // The size of a leaf card at an age, from size at maturity
+  fn tree_age_leaf(size: f64, age: f64) -> f64 {
+    size * (0.5 + 0.5 * age)
+  }
+
+  // The crown base at an age: a young tree keeps its lower branches
+  fn tree_age_base(base: f64, age: f64) -> f64 {
+    base * (0.25 + 0.75 * age)
+  }
+
+  // European beech: a tall, smooth grey bole with a fluted foot under a dense dome of
+  // ascending limbs, the twigs in flat, layered sprays
+  template TreeBeech {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop bark_material: entity = TreeBarkBeech
+    prop leaf_material: entity = TreeLeafBeech
+    prop stiffness: f32 = 0.5
+    prop flutter: f32 = 0.07
+    prop flutter_frequency: f32 = 2.6
+    prop sway_branch: f32 = 0.14
+    prop branch_frequency: f32 = 0.4
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: 24 * age, radius: 0.42 * tree_age_radius(age), taper: 0.85, bend: 0.02,
+      flutes: 7, flare: 0.18, bark_material: bark_material,
+      b1: {count: tree_age_count(30, age), start: 0.3, end: 0.96, distribution: Spiral,
+        down: 0.95, down_end: 0.45, length: 0.48, length_end: 0.2, gravity: 0.015, light: 0.02,
+        noise: 0.1, curve: 0.35, kink: 0.06},
+      b2: {count: tree_age_count(8, age), start: 0.2, distribution: Alternate, down: 0.8,
+        down_end: 0.6, length: 0.5, length_end: 0.3, gravity: 0.06, light: 0.04, noise: 0.2,
+        curve: 0.3, kink: 0.14},
+      b3: {count: tree_age_fine(7, age), start: 0.15, distribution: Alternate, down: 0.8,
+        down_end: 0.6, length: 0.34, length_end: 0.22, gravity: 0.05, light: 0.15, noise: 0.3,
+        curve: 0.25, kink: 0.24},
+      crown: Ellipsoid, crown_base: tree_age_base(0.26, age), crown_top: 1.04, crown_width: 0.36,
+      leaf_material: leaf_material, leaf_size: tree_age_leaf(0.9, age), leaf_count: 4,
+      leaf_start: 0.2, leaf_angle: 0.6, leaf_orientation: FaceUp, leaf_tilt: 0.35,
+      crown_shape: Ellipsoid, crown_normals: 0.7, occlusion: 0.75, stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+
+  // Pedunculate oak: a short, massive trunk that splits into heavy, crooked limbs spreading in
+  // a broad, irregular crown of lobed leaves
+  template TreeOak {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop bark_material: entity = TreeBarkOak
+    prop leaf_material: entity = TreeLeafOak
+    prop stiffness: f32 = 0.65
+    prop flutter: f32 = 0.07
+    prop flutter_frequency: f32 = 2.4
+    prop sway_branch: f32 = 0.11
+    prop branch_frequency: f32 = 0.35
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: 21 * age, radius: 0.6 * tree_age_radius(age), taper: 0.88, bend: 0.06,
+      flutes: 5, flare: 0.22, bark_material: bark_material,
+      b1: {count: tree_age_count(16, age), start: 0.22, end: 0.9, distribution: Spiral,
+        down: 1.2, down_end: 0.7, length: 0.66, length_end: 0.3, gravity: 0.01, light: 0.02,
+        noise: 0.35, curve: 0.25, kink: 0.16},
+      b2: {count: tree_age_count(8, age), start: 0.15, distribution: Alternate, down: 0.9,
+        down_end: 0.7, length: 0.5, length_end: 0.3, gravity: 0.03, light: 0.05, noise: 0.5,
+        curve: 0.2, kink: 0.26},
+      b3: {count: tree_age_fine(7, age), start: 0.15, distribution: Alternate, down: 0.8,
+        down_end: 0.6, length: 0.34, length_end: 0.22, gravity: 0.04, light: 0.1, noise: 0.6,
+        curve: 0.15, kink: 0.32},
+      crown: Ellipsoid, crown_base: tree_age_base(0.2, age), crown_top: 1.06, crown_width: 0.48,
+      leaf_material: leaf_material, leaf_size: tree_age_leaf(0.8, age), leaf_count: 4,
+      leaf_start: 0.25, leaf_angle: 0.7, leaf_orientation: FaceOut, leaf_tilt: 0.5,
+      crown_shape: Ellipsoid, crown_normals: 0.65, occlusion: 0.75, stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+
+  // Silver birch: a slender white trunk, a light, narrow crown of thin ascending limbs and
+  // twigs that hang in long tresses of small leaves
+  template TreeBirch {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop bark_material: entity = TreeBarkBirch
+    prop leaf_material: entity = TreeLeafBirch
+    prop stiffness: f32 = 0.3
+    prop flutter: f32 = 0.1
+    prop flutter_frequency: f32 = 3
+    prop sway_branch: f32 = 0.2
+    prop branch_frequency: f32 = 0.5
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: 19 * age, radius: 0.2 * tree_age_radius(age), taper: 0.88, bend: 0.03,
+      lean: 0.04, bark_material: bark_material,
+      b1: {count: tree_age_count(30, age), start: 0.35, end: 0.97, distribution: Spiral,
+        down: 0.8, down_end: 0.45, length: 0.34, length_end: 0.14, gravity: 0.02, light: 0.02,
+        noise: 0.15, curve: 0.3, kink: 0.05},
+      b2: {count: tree_age_count(8, age), start: 0.15, distribution: Alternate, down: 0.9,
+        down_end: 0.7, length: 0.5, length_end: 0.35, gravity: 0.15, light: 0, noise: 0.3,
+        curve: -0.2, kink: 0.12},
+      b3: {count: tree_age_fine(6, age), start: 0.1, distribution: Alternate, down: 0.6,
+        down_end: 0.5, length: 0.6, length_end: 0.45, gravity: 0.5, light: 0, noise: 0.3,
+        kink: 0.15},
+      crown: Ellipsoid, crown_base: tree_age_base(0.32, age), crown_top: 1.04, crown_width: 0.22,
+      leaf_material: leaf_material, leaf_size: tree_age_leaf(0.6, age), leaf_count: 5,
+      leaf_start: 0.1, leaf_angle: 0.4, leaf_orientation: Along, leaf_tilt: 0.3,
+      crown_shape: Ellipsoid, crown_normals: 0.6, occlusion: 0.6, stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+
+  // Norway spruce: a straight trunk under a narrow, pointed cone of whorled branches that sweep
+  // down and turn up at their ends, their side shoots hanging in curtains of short needles
+  template TreeSpruce {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop bark_material: entity = TreeBarkSpruce
+    prop leaf_material: entity = TreeNeedleSpruce
+    prop stiffness: f32 = 0.7
+    prop flutter: f32 = 0.03
+    prop flutter_frequency: f32 = 2
+    prop sway_branch: f32 = 0.08
+    prop branch_frequency: f32 = 0.3
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: 28 * age, radius: 0.36 * tree_age_radius(age), taper: 0.95, bend: 0.01,
+      flutes: 5, flare: 0.12, bark_material: bark_material,
+      b1: {count: tree_age_count(170, age), start: 0.06, end: 0.98, distribution: Whorled,
+        whorl: 5, down: 1.75, down_end: 1.0, length: 0.27, length_end: 0.05, gravity: 0.08,
+        light: 0.06, noise: 0.05, curve: -0.25, curve_back: 0.45, kink: 0.04},
+      b2: {count: tree_age_count(10, age), start: 0.15, distribution: Alternate, down: 1.1,
+        down_end: 0.8, length: 0.4, length_end: 0.25, gravity: 0.35, light: 0, noise: 0.15,
+        kink: 0.1},
+      b3: {count: 0},
+      crown: Cone, crown_base: 0.03, crown_top: 1.02, bark_drop: 0.05,
+      crown_width: tree_age_base(0.15, age) + 0.04, needles: true,
+      leaf_material: leaf_material, leaf_levels: 2, leaf_start: 0.05, needle_style: Spruce,
+      needle_cards: 3, needle_width: 0.7, needle_droop: 0.25, crown_shape: Density,
+      crown_normals: 0.6, occlusion: 0.75, stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+
+  // Silver fir: a tall column of level, flat sprays of branches with flat needles in two rows,
+  // its crown blunter at the top than a spruce's, on smooth grey bark
+  template TreeFir {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop bark_material: entity = TreeBarkFir
+    prop leaf_material: entity = TreeNeedleFir
+    prop stiffness: f32 = 0.75
+    prop flutter: f32 = 0.03
+    prop flutter_frequency: f32 = 2
+    prop sway_branch: f32 = 0.07
+    prop branch_frequency: f32 = 0.3
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: 30 * age, radius: 0.4 * tree_age_radius(age), taper: 0.95, bend: 0.01,
+      flutes: 5, flare: 0.12, bark_material: bark_material,
+      b1: {count: tree_age_count(190, age), start: 0.08, end: 0.98, distribution: Whorled,
+        whorl: 4, down: 1.6, down_end: 1.2, length: 0.24, length_end: 0.07, gravity: 0.03,
+        light: 0.03, noise: 0.05, curve: -0.15, curve_back: 0.3, kink: 0.03},
+      b2: {count: tree_age_count(16, age), start: 0.08, distribution: Opposite, down: 1.1,
+        down_end: 0.85, length: 0.48, length_end: 0.3, gravity: 0.03, light: 0, noise: 0.1,
+        kink: 0.08},
+      b3: {count: 0},
+      crown: Cylinder, crown_base: 0.05, crown_top: 1.02, bark_drop: 0.05,
+      crown_width: tree_age_base(0.13, age) + 0.04, needles: true, leaf_material: leaf_material,
+      leaf_levels: 2, leaf_start: 0.05, needle_style: Fir, needle_cards: 4, needle_width: 0.9,
+      needle_droop: 0.05, crown_shape: Density, crown_normals: 0.6, occlusion: 0.75,
+      stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+
+  // Scots pine: a long, leaning, bare bole, orange toward the top, under a flat, open crown of
+  // crooked, upturned limbs with brushes of long needles at the ends of the shoots
+  template TreePine {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop bark_material: entity = TreeBarkPine
+    prop leaf_material: entity = TreeNeedlePine
+    prop stiffness: f32 = 0.6
+    prop flutter: f32 = 0.03
+    prop flutter_frequency: f32 = 2
+    prop sway_branch: f32 = 0.09
+    prop branch_frequency: f32 = 0.32
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: 24 * age, radius: 0.32 * tree_age_radius(age), taper: 0.88, bend: 0.04,
+      lean: 0.06, bark_material: bark_material,
+      b1: {count: tree_age_count(30, age), start: tree_age_base(0.55, age), end: 0.98,
+        distribution: Whorled, whorl: 4, down: 1.3, down_end: 0.8, length: 0.5,
+        length_end: 0.24, gravity: 0.01, light: 0.06, noise: 0.4, curve: 0.3, kink: 0.18},
+      b2: {count: tree_age_count(9, age), start: 0.2, distribution: Alternate, down: 0.9,
+        down_end: 0.7, length: 0.45, length_end: 0.3, gravity: 0.01, light: 0.15, noise: 0.4,
+        curve: 0.2, kink: 0.2},
+      b3: {count: tree_age_fine(5, age), start: 0.2, distribution: Alternate, down: 0.7,
+        down_end: 0.6, length: 0.45, length_end: 0.35, gravity: 0, light: 0.2, noise: 0.4,
+        kink: 0.2},
+      crown: Ellipsoid, crown_base: tree_age_base(0.5, age), crown_top: 1.02, crown_width: 0.32,
+      leaf_material: leaf_material, leaf_size: tree_age_leaf(0.55, age), leaf_count: 7,
+      leaf_per_node: 3, leaf_start: 0.4, leaf_angle: 0.55, leaf_orientation: Along,
+      leaf_tilt: 0.4, card: Cross, crown_shape: Ellipsoid, crown_normals: 0.6, occlusion: 0.65,
+      stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+
+  // Weeping willow: a short, stout trunk with ascending limbs, from which long, thin whips of
+  // narrow leaves hang straight down to the ground
+  template TreeWillow {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop bark_material: entity = TreeBarkWillow
+    prop leaf_material: entity = TreeLeafWillow
+    prop stiffness: f32 = 0.25
+    prop flutter: f32 = 0.12
+    prop flutter_frequency: f32 = 2.8
+    prop sway_branch: f32 = 0.22
+    prop branch_frequency: f32 = 0.45
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: 13 * age, radius: 0.45 * tree_age_radius(age), taper: 0.8, bend: 0.06,
+      lean: 0.05, flutes: 4, flare: 0.2, bark_material: bark_material,
+      b1: {count: tree_age_count(12, age), start: 0.25, end: 0.95, distribution: Spiral,
+        down: 0.85, down_end: 0.5, length: 0.62, length_end: 0.35, gravity: 0.03, light: 0.02,
+        noise: 0.25, curve: 0.4, kink: 0.08},
+      b2: {count: tree_age_count(8, age), start: 0.15, distribution: Alternate, down: 0.8,
+        down_end: 0.6, length: 0.5, length_end: 0.4, gravity: 0.2, light: 0, noise: 0.3,
+        curve: -0.3, kink: 0.1},
+      b3: {count: tree_age_fine(8, age), start: 0.15, distribution: Alternate, down: 0.5,
+        down_end: 0.4, length: 1.3, length_end: 1.0, gravity: 1.2, light: 0, noise: 0.15},
+      crown: None, leaf_material: leaf_material, leaf_size: tree_age_leaf(0.7, age),
+      leaf_count: 6, leaf_start: 0.05, leaf_angle: 0.25, leaf_orientation: Along, leaf_tilt: 0.2,
+      crown_shape: Density, crown_normals: 0.5, occlusion: 0.6, stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+
+  // A dead snag: a broken, leaning trunk of grey wood without bark, with short stubs of dead
+  // limbs and a few bare twigs left on them. A snag that broke off lower than its age grew it
+  // has a height of its own; bend and lean 0 stand it straight, and bark_extra merges a Mesh
+  // node into its bark, such as its fallen top (Tree)
+  template TreeSnag {
+    prop seed: i32 = 1
+    prop age: f32 = 1
+    prop height: f32 = 0
+    prop bend: f32 = 0.03
+    prop lean: f32 = 0.05
+    prop bark_extra: entity = 0
+    prop bark_material: entity = TreeBarkDead
+    prop leaf_material: entity = TreeTwigDead
+    prop stiffness: f32 = 1
+    prop flutter: f32 = 0.01
+    prop flutter_frequency: f32 = 2
+    prop sway_branch: f32 = 0
+    prop branch_frequency: f32 = 0.4
+    prop lods: i32 = 4
+    prop leaf_lod_skip: i32 = 0
+    prop leaf_lod_flat: i32 = 0
+
+    Tree tree(
+      seed: seed, height: height > 0 ? height : 11 * age, radius: 0.36 * tree_age_radius(age),
+      taper: 0.55, bend: bend, lean: lean, flutes: 5, flare: 0.15, bark_material: bark_material,
+      bark_extra: bark_extra,
+      b1: {count: tree_age_count(12, age), start: 0.2, end: 0.95, distribution: Spiral,
+        down: 1.3, down_end: 0.9, length: 0.3, length_end: 0.12, gravity: 0, light: 0,
+        noise: 0.3, curve: 0.2, kink: 0.25},
+      b2: {count: tree_age_count(4, age), start: 0.3, distribution: Alternate, down: 0.9,
+        down_end: 0.8, length: 0.45, length_end: 0.35, gravity: 0.05, light: 0, noise: 0.4,
+        kink: 0.3},
+      b3: {count: 0},
+      crown: None, leaf_material: leaf_material, leaf_size: tree_age_leaf(1.1, age), leaf_count: 2,
+      leaf_start: 0.5, leaf_angle: 0.4, leaf_orientation: Along, leaf_tilt: 0.2, card: Quad,
+      crown_shape: Density, crown_normals: 0.3, occlusion: 0.4, stiffness: stiffness,
+      flutter: flutter, flutter_frequency: flutter_frequency, sway_branch: sway_branch,
+      branch_frequency: branch_frequency, lods: lods,
+      leaf_lod_skip: leaf_lod_skip, leaf_lod_flat: leaf_lod_flat
+    ) { Position: {0, 0, 0} }
+  }
+}

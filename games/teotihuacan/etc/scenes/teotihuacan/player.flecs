@@ -1,0 +1,79 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.camera
+using box.input
+using box.controllers
+using box.world
+using box.terrain
+using state
+
+state {
+  export mut start_e: f64 = START_E
+  export mut start_n: f64 = START_N
+  export mut start_y: f64 = 40
+  export mut start_lift: f64 = 0
+  export mut start_yaw: f32 = PI
+  export mut start_pitch: f32 = 0.05
+}
+
+walk_keys {
+  Forward { Action: {description: "Walk forward"}; Binding: {key: W} }
+  Back { Action: {description: "Walk back"}; Binding: {key: S} }
+  Left { Action: {description: "Walk left"}; Binding: {key: A} }
+  Right { Action: {description: "Walk right"}; Binding: {key: D} }
+  Fast { Action: {description: "Run while held"}; Binding: {key: ShiftLeft} }
+  Look { Action: {description: "Turn with the cursor while held"}; Binding: {key: MouseRight} }
+  Jump { Action: {description: "Jump"}; Binding: {key: Space} }
+  Crouch { Action: {description: "Crouch while held"}; Binding: {key: CtrlLeft} }
+  TurnLeft { Action: {description: "Turn left while held"}; Binding: {key: Left} }
+  TurnRight { Action: {description: "Turn right while held"}; Binding: {key: Right} }
+  TurnUp { Action: {description: "Look up while held"}; Binding: {key: Up} }
+  TurnDown { Action: {description: "Look down while held"}; Binding: {key: Down} }
+}
+
+player {
+  Position: {0 - start_e, start_y, start_n}
+  Rotation: {start_pitch, start_yaw, 0}
+  Camera: {fov: 64, near_: 0.1, far_: VIEW_FAR}
+  WorldFocus
+
+  if flying {
+    CameraController: {speed: FLY_SPEED, boost: 6}
+  } else if started {
+    FirstPersonController: {
+      speed: WALK_SPEED,
+      run_speed: RUN_SPEED,
+      eye: EYE,
+      ground: GROUND_MIN - 100,
+      actions: walk_keys
+    }
+  }
+}
+
+overview { Position: {-300, 260, -1500}; Rotation: {-0.32, PI + 0.12, 0}; Camera: {fov: 55, near_: 1, far_: VIEW_FAR} }
+
+async {
+  await next_frame()
+  while !box.terrain.resident(teotihuacan.land, 0 - state.start_e, state.start_n) {
+    await next_frame()
+  }
+
+  state.start_y = box.terrain.height(teotihuacan.land, 0 - state.start_e, state.start_n) + EYE + 0.4 +
+    state.start_lift
+  state.started = true
+}
+
+async {
+  while true {
+    await on.pressed(state.actions.time_forward)
+    state.hour = state.hour >= 23.5 ? state.hour - 23.5 : state.hour + 0.5
+  }
+}
+
+async {
+  while true {
+    await on.pressed(state.actions.time_back)
+    state.hour = state.hour < 0.5 ? state.hour + 23.5 : state.hour - 0.5
+  }
+}

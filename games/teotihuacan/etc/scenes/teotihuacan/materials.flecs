@@ -1,0 +1,265 @@
+using flecs.script
+using flecs.script.math
+using box.geometry
+using box.material
+using box.texture
+
+assets {
+  teo_plaster_h {
+    Gen: {width: 1024, seed: 5, layers: [
+      {kind: GenNoise, frequency: 4, octaves: 7, gain: 0.6, amount: 1},
+      {kind: GenNoise, frequency: 90, octaves: 3, amount: 0.16},
+      {kind: GenCells, count: 5, distance: GenEdge, edge: 0.006, amount: -0.2},
+      {kind: GenNoise, frequency: 22, octaves: 4, amount: 0.22, seed: 3},
+      {kind: GenBlocks, courses: 28, per_course: 1, gap: 0.004, softness: 0.012, amount: 0.05, seed: 7}
+    ]}
+  }
+
+  teo_plaster_a {
+    Gen: {source: teo_plaster_h, output: GenAlbedo, colors: [
+      {0, {96, 76, 62}}, {0.14, {132, 108, 90}}, {0.2, {198, 186, 168}}, {0.42, {228, 222, 210}},
+      {0.66, {246, 242, 236}}, {1, {255, 255, 255}}
+    ]}
+  }
+
+  teo_plaster_n { Gen: {source: teo_plaster_h, output: GenNormal, strength: 2.2} }
+
+  teo_roof_h {
+    Gen: {width: 1024, seed: 41, layers: [
+      {kind: GenNoise, frequency: 3, octaves: 7, gain: 0.62, amount: 1},
+      {kind: GenNoise, frequency: 70, octaves: 3, amount: 0.2},
+      {kind: GenCells, count: 9, distance: GenEdge, edge: 0.008, amount: -0.26},
+      {kind: GenCells, count: 6, distance: GenNearest, amount: 0.25, seed: 9}
+    ]}
+  }
+
+  teo_roof_a {
+    Gen: {source: teo_roof_h, output: GenAlbedo, colors: [
+      {0, {84, 72, 60}}, {0.16, {138, 122, 102}}, {0.3, {186, 172, 150}}, {0.55, {220, 210, 190}},
+      {0.8, {236, 228, 212}}, {1, {250, 246, 236}}
+    ]}
+  }
+
+  teo_roof_n { Gen: {source: teo_roof_h, output: GenNormal, strength: 2} }
+
+  teo_masonry_h {
+    Gen: {width: 512, seed: 9, layers: [
+      {kind: GenBlocks, courses: 12, per_course: 7, gap: 0.05, jitter: 0.5, stagger: 0.5,
+        amount: 0.7, id_amount: 0.3},
+      {kind: GenNoise, frequency: 40, octaves: 4, amount: 0.3}
+    ]}
+  }
+
+  teo_masonry_a {
+    Gen: {source: teo_masonry_h, output: GenAlbedo, colors: [
+      {0, {58, 46, 42}}, {0.3, {104, 78, 70}}, {0.6, {148, 112, 98}}, {1, {188, 160, 142}}
+    ]}
+  }
+
+  teo_masonry_n { Gen: {source: teo_masonry_h, output: GenNormal, strength: 3} }
+
+  teo_floor_h {
+    Gen: {width: 1024, seed: 15, layers: [
+      {kind: GenBlocks, courses: 5, per_course: 4, gap: 0.004, softness: 0.007, jitter: 0.12, stagger: 0.5,
+        amount: 0.3, id_amount: 0.2},
+      {kind: GenNoise, frequency: 2, octaves: 8, gain: 0.62, amount: 0.9},
+      {kind: GenNoise, frequency: 90, octaves: 3, amount: 0.12},
+      {kind: GenCells, count: 26, distance: GenEdge, edge: 0.01, amount: -0.16, seed: 4}
+    ]}
+  }
+
+  teo_floor_a {
+    Gen: {source: teo_floor_h, output: GenAlbedo, colors: [
+      {0, {70, 58, 48}}, {0.16, {118, 100, 82}}, {0.32, {170, 150, 124}}, {0.5, {204, 188, 162}},
+      {0.72, {228, 216, 194}}, {1, {246, 240, 226}}
+    ]}
+  }
+
+  teo_floor_n { Gen: {source: teo_floor_h, output: GenNormal, strength: 2} }
+
+  teo_stucco_h {
+    Gen: {width: 1024, seed: 27, layers: [
+      {kind: GenBlocks, courses: 34, per_course: 17, gap: 0.01, jitter: 0.45, stagger: 0.5,
+        amount: 0.14, id_amount: 0.2},
+      {kind: GenNoise, frequency: 3, octaves: 7, gain: 0.62, amount: 1},
+      {kind: GenNoise, frequency: 70, octaves: 4, gain: 0.6, amount: 0.5},
+      {kind: GenNoise, frequency: 14, octaves: 3, amount: 0.3, seed: 6}
+    ]}
+  }
+
+  teo_stucco_a {
+    Gen: {source: teo_stucco_h, output: GenAlbedo, colors: [
+      {0, {46, 28, 24}}, {0.14, {80, 54, 46}}, {0.24, {92, 32, 27}}, {0.5, {114, 38, 31}},
+      {0.74, {130, 48, 40}}, {0.9, {152, 86, 70}}, {1, {190, 150, 130}}
+    ]}
+  }
+
+  teo_stucco_n { Gen: {source: teo_stucco_h, output: GenNormal, strength: 2.6} }
+
+  teo_wood_h {
+    Gen: {width: 256, seed: 51, layers: [
+      {kind: GenBlocks, courses: 1, per_course: 14, gap: 0.01, jitter: 0.4, amount: 0.5, id_amount: 0.5},
+      {kind: GenNoise, frequency: 30, octaves: 3, amount: 0.3}
+    ]}
+  }
+
+  teo_wood_a { Gen: {source: teo_wood_h, output: GenAlbedo, colors: [{0, {96, 66, 44}}, {0.5, {176, 140, 104}}, {1, {232, 208, 176}}]} }
+  teo_wood_n { Gen: {source: teo_wood_h, output: GenNormal, strength: 2} }
+
+  teo_thatch_h {
+    Gen: {width: 512, seed: 53, layers: [
+      {kind: GenBlocks, courses: 6, per_course: 60, gap: 0.006, jitter: 0.5, stagger: 0.37, amount: 0.6, id_amount: 0.5},
+      {kind: GenNoise, frequency: 6, octaves: 4, amount: 0.3}
+    ]}
+  }
+
+  teo_thatch_a { Gen: {source: teo_thatch_h, output: GenAlbedo, colors: [{0, {70, 56, 34}}, {0.4, {168, 146, 96}}, {1, {248, 236, 196}}]} }
+  teo_thatch_n { Gen: {source: teo_thatch_h, output: GenNormal, strength: 3} }
+
+  teo_weave_h {
+    Gen: {width: 256, seed: 55, layers: [
+      {kind: GenBlocks, courses: 8, per_course: 8, gap: 0.03, softness: 0.08, tones: 2, tone_order: GenToneChecker,
+        amount: 0.6, tone_amount: 0.3, id_amount: 0.1},
+      {kind: GenNoise, frequency: 40, octaves: 2, amount: 0.15}
+    ]}
+  }
+
+  teo_weave_a { Gen: {source: teo_weave_h, output: GenAlbedo, colors: [{0, {84, 66, 40}}, {0.45, {186, 164, 116}}, {1, {250, 240, 208}}]} }
+  teo_weave_n { Gen: {source: teo_weave_h, output: GenNormal, strength: 3} }
+
+  teo_grain_h {
+    Gen: {width: 256, seed: 57, layers: [
+      {kind: GenCells, count: 220, distance: GenNearest, amount: -0.8, id_amount: 0.3},
+      {kind: GenNoise, frequency: 8, octaves: 2, amount: 0.2}
+    ]}
+  }
+
+  teo_grain_a { Gen: {source: teo_grain_h, output: GenAlbedo, colors: [{0, {70, 70, 70}}, {0.5, {190, 190, 190}}, {1, {255, 255, 255}}]} }
+  teo_grain_n { Gen: {source: teo_grain_h, output: GenNormal, strength: 4} }
+  teo_pot_orange_a { Path: {path: "etc/scenes/teotihuacan/textures/pot_orange.png"} }
+  teo_pot_painted_a { Path: {path: "etc/scenes/teotihuacan/textures/pot_painted.png"} }
+  teo_pot_brown_a { Path: {path: "etc/scenes/teotihuacan/textures/pot_brown.png"} }
+
+  prefab TeoWhite {
+    Rgb: {238, 230, 214}
+    PbrMaterial: {roughness: 0.9}
+    PbrTextures: {albedo: teo_plaster_a, normal: teo_plaster_n}
+    texture.Mapping: {mode: MappingWorld, size: 6}
+  }
+
+  prefab TeoRed : TeoWhite { Rgb: {142, 46, 36} }
+  prefab TeoPink : TeoWhite { Rgb: {216, 150, 128} }
+  prefab TeoOchre : TeoWhite { Rgb: {212, 164, 76} }
+  prefab TeoGreen : TeoWhite { Rgb: {70, 142, 108} }
+  prefab TeoBlue : TeoWhite { Rgb: {84, 136, 160} }
+  prefab TeoFloor {
+    Rgb: {226, 212, 190}
+    PbrMaterial: {roughness: 0.85}
+    PbrTextures: {albedo: teo_floor_a, normal: teo_floor_n}
+    texture.Mapping: {mode: MappingWorld, size: 9}
+  }
+
+  prefab TeoShade : TeoWhite { Rgb: {150, 132, 112} }
+  prefab TeoCream : TeoWhite { Rgb: {232, 214, 186} }
+  prefab TeoRoof {
+    Rgb: {232, 222, 204}
+    PbrMaterial: {roughness: 0.95}
+    PbrTextures: {albedo: teo_roof_a, normal: teo_roof_n}
+    texture.Mapping: {mode: MappingWorld, size: 10}
+  }
+  prefab TeoBlush : TeoWhite { Rgb: {226, 190, 170} }
+
+  prefab TeoRedBody {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 1}
+    PbrTextures: {albedo: teo_stucco_a, normal: teo_stucco_n}
+    texture.Mapping: {mode: MappingWorld, size: 14}
+  }
+
+  prefab TeoRedDeep : TeoWhite { Rgb: {96, 32, 28} }
+  prefab TeoRedWorn : TeoWhite { Rgb: {186, 110, 90} }
+
+  prefab TeoStone {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 0.95}
+    PbrTextures: {albedo: teo_masonry_a, normal: teo_masonry_n}
+    texture.Mapping: {mode: MappingWorld, size: 4}
+  }
+
+  prefab TeoWood {
+    Rgb: {150, 108, 72}
+    PbrMaterial: {roughness: 0.85}
+    PbrTextures: {albedo: teo_wood_a, normal: teo_wood_n}
+    texture.Mapping: {mode: MappingObject, size: 0.9}
+  }
+
+  prefab TeoThatch {
+    Rgb: {214, 186, 120}
+    PbrMaterial: {roughness: 1}
+    PbrTextures: {albedo: teo_thatch_a, normal: teo_thatch_n}
+    texture.Mapping: {mode: MappingObject, size: 1.2}
+  }
+
+  prefab TeoWeave {
+    Rgb: {226, 200, 138}
+    PbrMaterial: {roughness: 1}
+    PbrTextures: {albedo: teo_weave_a, normal: teo_weave_n}
+    texture.Mapping: {mode: MappingObject, size: 0.5}
+  }
+
+  prefab TeoClay { Rgb: {176, 100, 64}; PbrMaterial: {roughness: 0.7} }
+  prefab TeoPotOrange { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 0.6}; PbrTextures: {albedo: teo_pot_orange_a} }
+  prefab TeoPotPainted { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 0.75}; PbrTextures: {albedo: teo_pot_painted_a} }
+  prefab TeoPotBrown { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 0.45}; PbrTextures: {albedo: teo_pot_brown_a} }
+  prefab TeoGrain {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 0.85}
+    PbrTextures: {albedo: teo_grain_a, normal: teo_grain_n}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  prefab TeoObsidian { Rgb: {30, 34, 32}; PbrMaterial: {roughness: 0.25} }
+  teo_mural_serpent_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_serpent.png"} }
+  teo_mural_water_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_water.png"} }
+  teo_mural_fret_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_fret.png"} }
+  teo_mural_birds_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_birds.png"} }
+  teo_mural_storm_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_storm_god.png"} }
+  teo_mural_jaguar_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_jaguar.png"} }
+  teo_mural_discs_red_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_discs_red.png"} }
+  teo_mural_discs_ochre_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_discs_ochre.png"} }
+  teo_frieze_scroll_a { Path: {path: "etc/scenes/teotihuacan/textures/frieze_scroll.png"} }
+  teo_frieze_drops_a { Path: {path: "etc/scenes/teotihuacan/textures/frieze_drops.png"} }
+  teo_dado_red_a { Path: {path: "etc/scenes/teotihuacan/textures/dado_red.png"} }
+  teo_mural_procession_a { Path: {path: "etc/scenes/teotihuacan/textures/mural_procession.png"} }
+  teo_cloth_red_a { Path: {path: "etc/scenes/teotihuacan/textures/cloth_red.png"} }
+  teo_cloth_ochre_a { Path: {path: "etc/scenes/teotihuacan/textures/cloth_ochre.png"} }
+  teo_cloth_blue_a { Path: {path: "etc/scenes/teotihuacan/textures/cloth_blue.png"} }
+
+  prefab TeoMural { Rgb: {255, 255, 255}; PbrMaterial: {roughness: 0.88} }
+  prefab TeoMuralSerpent : TeoMural { PbrTextures: {albedo: teo_mural_serpent_a} }
+  prefab TeoMuralWater : TeoMural { PbrTextures: {albedo: teo_mural_water_a} }
+  prefab TeoMuralFret : TeoMural { PbrTextures: {albedo: teo_mural_fret_a} }
+  prefab TeoMuralBirds : TeoMural { PbrTextures: {albedo: teo_mural_birds_a} }
+  prefab TeoMuralStorm : TeoMural { PbrTextures: {albedo: teo_mural_storm_a} }
+  prefab TeoMuralJaguar : TeoMural { PbrTextures: {albedo: teo_mural_jaguar_a} }
+  prefab TeoMuralDiscsRed : TeoMural { PbrTextures: {albedo: teo_mural_discs_red_a} }
+  prefab TeoMuralDiscsOchre : TeoMural { PbrTextures: {albedo: teo_mural_discs_ochre_a} }
+  prefab TeoFriezeScroll : TeoMural { PbrTextures: {albedo: teo_frieze_scroll_a} }
+  prefab TeoFriezeDrops : TeoMural { PbrTextures: {albedo: teo_frieze_drops_a} }
+  prefab TeoDadoRed : TeoMural { PbrTextures: {albedo: teo_dado_red_a} }
+  prefab TeoMuralProcession : TeoMural { PbrTextures: {albedo: teo_mural_procession_a} }
+  prefab TeoClothRed : TeoMural { PbrTextures: {albedo: teo_cloth_red_a}; PbrMaterial: {roughness: 1} }
+  prefab TeoClothOchre : TeoMural { PbrTextures: {albedo: teo_cloth_ochre_a}; PbrMaterial: {roughness: 1} }
+  prefab TeoClothBlue : TeoMural { PbrTextures: {albedo: teo_cloth_blue_a}; PbrMaterial: {roughness: 1} }
+  prefab TeoFlowerRed { Rgb: {214, 60, 70}; PbrMaterial: {roughness: 0.8} }
+  prefab TeoFlowerGold { Rgb: {240, 176, 40}; PbrMaterial: {roughness: 0.8} }
+  prefab TeoFlowerWhite { Rgb: {244, 238, 226}; PbrMaterial: {roughness: 0.8} }
+  prefab TeoSkin { Rgb: {150, 100, 70}; PbrMaterial: {roughness: 0.8} }
+  prefab TeoHair { Rgb: {28, 22, 20}; PbrMaterial: {roughness: 0.7} }
+  prefab TeoCotton { Rgb: {236, 228, 210}; PbrMaterial: {roughness: 1} }
+  prefab TeoEmber {
+    Rgb: {255, 120, 40}
+    PbrMaterial: {roughness: 1}
+    Emissive: {strength: 3, color: {255, 110, 40}}
+  }
+}

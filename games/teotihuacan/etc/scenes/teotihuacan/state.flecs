@@ -1,0 +1,158 @@
+using flecs.script
+using flecs.script.math
+using box.input
+
+state {
+  export const EYE: f32 = 1.62
+  export const WALK_SPEED: f32 = 3.2
+  export const RUN_SPEED: f32 = 9
+  export const FLY_SPEED: f32 = 45
+
+  export const LATITUDE: f32 = 19.69
+  export const NORTH: f32 = 15.5
+  export const DAY_OF_YEAR: f32 = 225
+  export const START_HOUR: f32 = 16.4
+
+  export const AVENUE: f32 = 22
+  export const VIEW_FAR: f32 = 30000
+
+  export const GROUND_MIN: f32 = -12
+  export const GROUND_MAX: f32 = 900
+  export const TERRAIN_EXTENT: f32 = 12288
+  export const QUERY_RADIUS: f32 = 128
+
+  export const MOON_N: f32 = 1050
+  export const SUN_E: f32 = 255
+  export const SUN_N: f32 = 295
+  export const RIVER_N: f32 = -641
+  export const CIUDADELA_E: f32 = 225
+  export const CIUDADELA_N: f32 = -920
+  export const FSP_E: f32 = 312
+
+  export const START_E: f32 = 0
+  export const START_N: f32 = -700
+
+  export mut flying: bool = false
+  export mut started: bool = false
+  export mut hour: f32 = START_HOUR
+
+  fn teo_zone(x: f64, z: f64) -> f64 {
+    x > 46 && x < 332 && z > -1032 && z < -828 ? 2 :
+      ((abs(x) < 74 && z > 826 && z < 902 && x * x + (z - 872) * (z - 872) > 256) || (abs(x) < 33 && z > 794 && z < 827) ? 3 :
+      (x < -42 && x > -134 && z > 212 && z < 378 && (x + 66) * (x + 66) + (z - 295) * (z - 295) > 225 ? 4 :
+      (x < -104 && x > -244 && z > -1030 && z < -810 && (x + 180) * (x + 180) + (z + 920) * (z + 920) > 256 ? 5 : 0)))
+  }
+
+  fn teo_zone_y(zone: f64) -> f64 {
+    zone == 3 ? 24.05 : (zone == 4 ? 16.05 : 0.05)
+  }
+
+  fn teo_hash(i: f64, seed: f64) -> f64 {
+    const v = sin(i * 12.9898 + seed * 78.233 + 4.1414) * 43758.5453
+    v - floor(v)
+  }
+
+  fn teo_ramp(n: f64, at: f64, rise: f64) -> f64 {
+    rise * clamp((n - at + 6) / 12, 0, 1)
+  }
+
+  fn teo_ground(n: f64) -> f64 {
+    teo_ramp(n, -592, 3) + teo_ramp(n, -432, 3) + teo_ramp(n, -272, 3) + teo_ramp(n, -80, 3) +
+      teo_ramp(n, 80, 4) + teo_ramp(n, 496, 4) + teo_ramp(n, 784, 4)
+  }
+
+  fn teo_hit(e0: f64, n0: f64, e1: f64, n1: f64, a0: f64, b0: f64, a1: f64, b1: f64) -> bool {
+    e0 < a1 && e1 > a0 && n0 < b1 && n1 > b0
+  }
+
+  fn teo_on_ramp(n0: f64, n1: f64, at: f64) -> bool {
+    n0 < at + 7 && n1 > at - 7
+  }
+
+  fn teo_ramps(n0: f64, n1: f64) -> bool {
+    teo_on_ramp(n0, n1, -592) || teo_on_ramp(n0, n1, -432) || teo_on_ramp(n0, n1, -272) ||
+      teo_on_ramp(n0, n1, -80) || teo_on_ramp(n0, n1, 80) || teo_on_ramp(n0, n1, 496) ||
+      teo_on_ramp(n0, n1, 784)
+  }
+
+  fn teo_monuments(e0: f64, n0: f64, e1: f64, n1: f64) -> bool {
+    teo_hit(e0, n0, e1, n1, -58, -1300, 58, 1300) ||
+      teo_hit(e0, n0, e1, n1, 58, -586, 190, -438) ||
+      teo_hit(e0, n0, e1, n1, -190, -426, -58, -278) ||
+      teo_hit(e0, n0, e1, n1, 58, -266, 190, -86) ||
+      teo_hit(e0, n0, e1, n1, -190, -74, -58, 74) ||
+      teo_hit(e0, n0, e1, n1, 36, 96, 452, 494) ||
+      teo_hit(e0, n0, e1, n1, -266, 512, -58, 708) ||
+      teo_hit(e0, n0, e1, n1, 144, 552, 356, 768) ||
+      teo_hit(e0, n0, e1, n1, -124, 790, 124, 1136) ||
+      teo_hit(e0, n0, e1, n1, -188, 800, -124, 876) ||
+      teo_hit(e0, n0, e1, n1, 20, -1126, 430, -714) ||
+      teo_hit(e0, n0, e1, n1, -406, -1106, -20, -754) ||
+      teo_hit(e0, n0, e1, n1, -2000, -942, 2000, -898) ||
+      teo_hit(e0, n0, e1, n1, -2000, -672, 2000, -612)
+  }
+
+  fn teo_stair_clear(n: f64, at: f64, length: f64, half: f64) -> f64 {
+    const count = max(1, floor(length / 44))
+    const pitch = length / count
+    const i = clamp(round((n - at) / pitch + (count - 1) / 2), 0, count - 1)
+    const c = at + (i - (count - 1) / 2) * pitch
+    abs(n - c) >= half ? n : (n < c ? c - half : c + half)
+  }
+
+  fn teo_avenue_clear(x: f64, n: f64) -> f64 {
+    const a = teo_stair_clear(n, -1172, 84, 6.6)
+    const b = teo_stair_clear(a, -512, 144, 6.6)
+    const c = teo_stair_clear(b, -352, 144, 6.6)
+    const d = teo_stair_clear(c, -176, 176, 6.6)
+    const e = teo_stair_clear(d, 0, 144, 6.6)
+    const f = x > 0 ? teo_stair_clear(e, -711, 80, 6.6) : teo_stair_clear(e, -920, 40, 24)
+    const g = x > 0 ? teo_stair_clear(f, 288, 396, 6.6) : teo_stair_clear(f, 640, 268, 6.6)
+    x > 0 ? teo_stair_clear(g, 742, 66, 6.6) : g
+  }
+
+  fn teo_standard_fits(x: f64, z: f64) -> bool {
+    teo_zone(x - 2, z - 2) == teo_zone(x, z) && teo_zone(x + 2, z + 2) == teo_zone(x, z) &&
+      !teo_hit(x - 1.5, z - 1.5, x + 1.5, z + 1.5, -166, 252, -84, 338) &&
+      !teo_hit(x - 1.5, z - 1.5, x + 1.5, z + 1.5, -114, -944, -100, -896)
+  }
+
+  fn teo_blocked(e0: f64, n0: f64, e1: f64, n1: f64) -> bool {
+    teo_monuments(e0, n0, e1, n1) || teo_ramps(n0, n1)
+  }
+
+  fn teo_density(e: f64, n: f64) -> f64 {
+    const fe = clamp((abs(e) - 610) / 220, 0, 1)
+    const fn_ = clamp((abs(n) - 1040) / 170, 0, 1)
+    1 - 0.9 * max(fe, fn_)
+  }
+
+  actions {
+    toggle_fly {
+      Action: {description: "Switch between walking and flying"}
+      Binding: {key: F}
+    }
+
+    time_forward {
+      Action: {description: "Move the time of day forward while held"}
+      Binding: {key: T}
+    }
+
+    time_back {
+      Action: {description: "Move the time of day back while held"}
+      Binding: {key: R}
+    }
+
+    toggle_hud {
+      Action: {description: "Hide or show the guide"}
+      Binding: {key: H}
+    }
+  }
+}
+
+async {
+  while true {
+    await on.pressed(state.actions.toggle_fly)
+    state.flying = !state.flying
+  }
+}

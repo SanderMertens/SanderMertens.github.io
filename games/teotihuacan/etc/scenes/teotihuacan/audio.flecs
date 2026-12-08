@@ -1,0 +1,244 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.audio
+using box.audio.synth
+using state
+using assets
+
+assets {
+  teo_verb {
+    Bus: {output: master, kind: ChannelReturn, effects: [teo_verb]}
+    Reverb: {decay: 2.6, damping: 0.5, predelay: 0.04, size: 0.85}
+  }
+
+  teo_bed { Bus: {output: master, volume: 0.6} }
+  teo_far {
+    Bus: {output: master, volume: 0.9, effects: [teo_far], sends: [{bus: teo_verb, level: 0.5}]}
+    box.audio.Filter: {kind: LowPass, cutoff: 3200}
+  }
+
+  teo_wild { Bus: {output: master, kind: ChannelSfx, volume: 0.9, sends: [{bus: teo_verb, level: 0.2}]} }
+
+  prefab TeoWindSound {
+    Output: {bus: teo_bed}
+    Sound: {seed: 11, drift: 10}
+    Envelope: {attack: 0.02, sustain: 1, hold: 59.96, release: 0.02}
+    Filter: {kind: BandPass, cutoff: 520, resonance: 0.12}
+    air { Oscillator: {wave: Noise, color: NoisePink, level: 0.5} }
+    hiss { Oscillator: {wave: Noise, color: NoiseBrown, level: 0.4} }
+    gust { Lfo: {wave: LfoSine, rate: 0.07, random_phase: true, cutoff: 0.9, amplitude: 0.45} }
+    eddy { Lfo: {wave: LfoRandom, rate: 0.31, random_phase: true, cutoff: 0.4, amplitude: 0.2} }
+  }
+
+  prefab TeoRiverSound {
+    Output: {bus: teo_bed}
+    Sound: {seed: 21}
+    Envelope: {attack: 0.02, sustain: 1, hold: 59.96, release: 0.02}
+    Filter: {kind: BandPass, cutoff: 1500, resonance: 0.15}
+    pour { Oscillator: {wave: Noise, color: NoisePink, level: 0.5} }
+    splash { Oscillator: {wave: Noise, level: 0.12} }
+    babble { Lfo: {wave: LfoTriangle, rate: 2.3, random_phase: true, cutoff: 0.35, amplitude: 0.2} }
+  }
+
+  prefab TeoMurmurSound {
+    Output: {bus: teo_far}
+    Sound: {seed: 31, drift: 30}
+    Envelope: {attack: 0.05, sustain: 1, hold: 59.9, release: 0.05}
+    Filter: {kind: Formant, vowel: 0.4, resonance: 0.35}
+    voices { Oscillator: {wave: Noise, color: NoisePink, level: 0.55} }
+    low {
+      Oscillator: {wave: Saw, frequency: 142, level: 0.1}
+      Unison: {voices: 5, detune: 90, width: 1}
+    }
+
+    talk { Lfo: {wave: LfoRandom, rate: 3.7, random_phase: true, vowel: 0.9, amplitude: 0.35} }
+    swell { Lfo: {wave: LfoSine, rate: 0.11, random_phase: true, amplitude: 0.3} }
+  }
+
+  prefab TeoFireSound {
+    Output: {bus: teo_wild}
+    Spatial: {min_distance: 2, max_distance: 30, cutoff: 1200}
+    Sound: {seed: 41, pitch_variance: 0.4, level_variance: 0.5}
+    Envelope: {attack: 0.001, decay: 0.035}
+    Filter: {kind: HighPass, cutoff: 1800}
+    snap { Oscillator: {wave: Noise, level: 0.5} }
+  }
+
+  prefab TeoSparrow {
+    Output: {bus: teo_wild}
+    Spatial: {min_distance: 5, max_distance: 110, cutoff: 2500}
+    Sound: {seed: 51, pitch_variance: 0.14, level_variance: 0.25}
+    Envelope: {attack: 0.01, decay: 0.05, sustain: 0.6, hold: 0.07, release: 0.05}
+    tone { Oscillator: {wave: Sine, frequency: 3100, frequency_end: 3900, sweep: 0.09, level: 0.22} }
+    warble { Lfo: {wave: LfoSine, rate: 27, pitch: 60} }
+  }
+
+  prefab TeoDove {
+    Output: {bus: teo_wild}
+    Spatial: {min_distance: 4, max_distance: 120, cutoff: 1200}
+    Sound: {seed: 52, pitch_variance: 0.04, level_variance: 0.15}
+    Envelope: {attack: 0.06, decay: 0.08, sustain: 0.7, hold: 0.24, release: 0.22}
+    Filter: {kind: LowPass, cutoff: 1300}
+    hoo { Oscillator: {wave: Sine, frequency: 610, frequency_end: 540, sweep: 0.4, level: 0.35} }
+  }
+
+  prefab TeoTurkey {
+    Output: {bus: teo_wild}
+    Spatial: {min_distance: 4, max_distance: 90, cutoff: 1500}
+    Sound: {seed: 53, pitch_variance: 0.08, level_variance: 0.2}
+    Envelope: {attack: 0.01, decay: 0.05, sustain: 0.7, hold: 0.5, release: 0.08}
+    Filter: {kind: BandPass, cutoff: 1100, resonance: 0.4}
+    gobble { Oscillator: {wave: Saw, frequency: 520, frequency_end: 380, sweep: 0.5, level: 0.3} }
+    rattle { Lfo: {wave: LfoSquare, rate: 17, amplitude: 0.85} }
+  }
+
+  prefab TeoDog {
+    Output: {bus: teo_far}
+    Spatial: {min_distance: 6, max_distance: 220, cutoff: 900}
+    Sound: {seed: 54, pitch_variance: 0.1, level_variance: 0.3}
+    Envelope: {attack: 0.008, decay: 0.09, sustain: 0.3, hold: 0.04, release: 0.06}
+    Filter: {kind: Formant, vowel: 0.1, resonance: 0.5}
+    FilterEnvelope: {attack: 0.01, decay: 0.12, vowel: 1.2}
+    bark { Oscillator: {wave: Saw, frequency: 430, frequency_end: 300, sweep: 0.12, level: 0.5} }
+    rasp { Oscillator: {wave: Noise, level: 0.12} }
+  }
+
+  prefab TeoDrum {
+    Output: {bus: teo_far}
+    Spatial: {min_distance: 15, max_distance: 600, cutoff: 500}
+    Sound: {seed: 71, pitch_variance: 0.01, level_variance: 0.15}
+    Envelope: {attack: 0.003, decay: 0.5}
+    PitchEnvelope: {amount: 7, decay: 0.05}
+    skin { Oscillator: {wave: Sine, frequency: 82, level: 0.9} }
+    slap { Oscillator: {wave: Noise, color: NoiseBrown, level: 0.12} }
+  }
+
+  prefab TeoConch {
+    Output: {bus: teo_far}
+    Spatial: {min_distance: 30, max_distance: 1800, cutoff: 700}
+    Sound: {seed: 81, pitch_variance: 0.01}
+    Envelope: {attack: 0.5, decay: 0.3, sustain: 0.8, hold: 2.4, release: 1.4}
+    Filter: {kind: LowPass, cutoff: 900, resonance: 0.3}
+    horn {
+      Oscillator: {wave: Saw, frequency: 196, level: 0.4}
+      Unison: {voices: 3, detune: 14, width: 0.6}
+    }
+
+    swell { Lfo: {wave: LfoSine, rate: 0.5, cutoff: 0.5} }
+  }
+
+  template TeoFluteNote {
+    prop frequency: f32 = 880
+    prop seed: i32 = 1
+
+    Output: {bus: teo_far}
+    Spatial: {min_distance: 12, max_distance: 520, cutoff: 1400}
+    Sound: {seed: seed, pitch_variance: 0.004, level_variance: 0.2}
+    Envelope: {attack: 0.09, decay: 0.2, sustain: 0.75, hold: 0.9, release: 0.5}
+    Filter: {kind: LowPass, cutoff: 2600}
+    pipe { Oscillator: {wave: Sine, frequency: frequency, level: 0.3} }
+    over { Oscillator: {wave: Triangle, frequency: frequency * 2, level: 0.05} }
+    breath { Oscillator: {wave: Noise, color: NoisePink, level: 0.035} }
+    vibrato { Lfo: {wave: LfoSine, rate: 4.6, delay: 0.3, fade: 0.4, pitch: 14} }
+  }
+
+  teo_flute_a { TeoFluteNote: {frequency: 587.3, seed: 61} }
+  teo_flute_b { TeoFluteNote: {frequency: 659.3, seed: 62} }
+  teo_flute_c { TeoFluteNote: {frequency: 784, seed: 63} }
+  teo_flute_d { TeoFluteNote: {frequency: 880, seed: 64} }
+  teo_flute_e { TeoFluteNote: {frequency: 1046.5, seed: 65} }
+}
+
+player {
+  // ambience {
+  //   Position: {0, 2, 0}
+  //   wind { Source: {sound: TeoWindSound, loop: true, volume: 0.22} }
+  //   sparrows {
+  //     box.audio.Emitter: {
+  //       sound: TeoSparrow, interval_min: 0.6, interval_max: 5, shape: EmitterDisc, radius: 70,
+  //       volume_min: 0.3 * teo_daylight(hour), volume_max: 0.9 * teo_daylight(hour), pitch_min: 0.85,
+  //       pitch_max: 1.2, max_active: 3, seed: 5
+  //     }
+  //   }
+
+  //   doves {
+  //     box.audio.Emitter: {
+  //       sound: TeoDove, interval_min: 5, interval_max: 16, shape: EmitterDisc, radius: 60,
+  //       volume_min: 0.3 * teo_daylight(hour), volume_max: 0.7 * teo_daylight(hour), max_active: 2, seed: 6
+  //     }
+  //   }
+
+  //   yards {
+  //     box.audio.Emitter: {
+  //       sound: TeoTurkey, interval_min: 9, interval_max: 30, shape: EmitterDisc, radius: 80,
+  //       volume_min: 0.2 * teo_daylight(hour), volume_max: 0.5 * teo_daylight(hour), max_active: 1, seed: 7
+  //     }
+  //   }
+
+  //   dogs {
+  //     box.audio.Emitter: {
+  //       sound: TeoDog, interval_min: 7, interval_max: 26, shape: EmitterDisc, radius: 180,
+  //       volume_min: 0.2, volume_max: 0.6, pitch_min: 0.8, pitch_max: 1.2, max_active: 2, seed: 8
+  //     }
+  //   }
+  // }
+}
+
+// teotihuacan {
+//   sound {
+//     river {
+//       Position: {0, -1, RIVER_N}
+//       Source: {sound: TeoRiverSound, loop: true, volume: 0.5}
+//       Spatial: {min_distance: 8, max_distance: 110, cutoff: 800}
+//     }
+
+//     market {
+//       Position: {200, 2, -930}
+//       Source: {sound: TeoMurmurSound, loop: true, volume: 0.36 * teo_daylight(hour)}
+//       Spatial: {min_distance: 60, max_distance: 420, cutoff: 500}
+//     }
+
+//     moon_crowd {
+//       Position: {0, 26, 860}
+//       Source: {sound: TeoMurmurSound, loop: true, volume: 0.2 * teo_daylight(hour)}
+//       Spatial: {min_distance: 30, max_distance: 260, cutoff: 500}
+//     }
+
+//     moon_flutes {
+//       Position: {0, 30, 930}
+//       a { box.audio.Emitter: {sound: assets.teo_flute_a, interval_min: 5, interval_max: 13, volume_min: 0.4, volume_max: 0.8, seed: 21} }
+//       b { box.audio.Emitter: {sound: assets.teo_flute_b, interval_min: 6, interval_max: 17, volume_min: 0.4, volume_max: 0.8, seed: 22} }
+//       c { box.audio.Emitter: {sound: assets.teo_flute_c, interval_min: 4, interval_max: 11, volume_min: 0.4, volume_max: 0.8, seed: 23} }
+//       d { box.audio.Emitter: {sound: assets.teo_flute_d, interval_min: 7, interval_max: 19, volume_min: 0.4, volume_max: 0.8, seed: 24} }
+//       e { box.audio.Emitter: {sound: assets.teo_flute_e, interval_min: 11, interval_max: 29, volume_min: 0.3, volume_max: 0.6, seed: 25} }
+//     }
+
+//     serpent_flutes {
+//       Position: {-250, 12, -920}
+//       a { box.audio.Emitter: {sound: assets.teo_flute_a, interval_min: 7, interval_max: 16, volume_min: 0.4, volume_max: 0.8, seed: 31} }
+//       c { box.audio.Emitter: {sound: assets.teo_flute_c, interval_min: 5, interval_max: 14, volume_min: 0.4, volume_max: 0.8, seed: 32} }
+//       d { box.audio.Emitter: {sound: assets.teo_flute_d, interval_min: 9, interval_max: 23, volume_min: 0.4, volume_max: 0.8, seed: 33} }
+//     }
+
+//     sun_drum {
+//       Position: {-110, 34, 295}
+//       box.audio.Emitter: {sound: TeoDrum, interval_min: 1.5, interval_max: 1.5, volume_min: 0.6, volume_max: 0.9, seed: 41}
+//     }
+
+//     sun_conch {
+//       Position: {-240, 82, 295}
+//       box.audio.Emitter: {sound: TeoConch, interval_min: 50, interval_max: 110, volume_min: 0.6, volume_max: 0.9, seed: 42}
+//     }
+
+//     for i in 0..5 {
+//       const x = i == 0 ? 0 : (i == 1 ? 66 : (i == 2 ? 180 : (i == 3 ? 23 : -23)))
+//       const y = i == 0 ? 27 : (i == 1 ? 19 : (i == 2 ? 3 : 2))
+//       const z = i == 0 ? 872 : (i == 1 ? 295 : (i == 2 ? -920 : -592))
+//       {
+//         Position: {0 - x, y, z}
+//         box.audio.Emitter: {sound: TeoFireSound, interval_min: 0.05, interval_max: 0.5, volume_min: 0.2, volume_max: 0.7, max_active: 3, seed: 90 + i}
+//       }
+//     }
+//   }
+// }

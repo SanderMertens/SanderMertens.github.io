@@ -1,0 +1,196 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using state
+using assets
+
+assets {
+  template TeoRow {
+    prop length: f32 = 140
+    prop depth: f32 = 30
+    prop seed: f32 = 0
+    prop tall: f32 = 0
+
+    const count = max(1, floor(length / 44))
+    const pitch = length / count
+
+    { (IsA, TeoFloor); Position: {0, -0.45, 0}; Box: {length, 1, depth + 4} }
+
+    for i in 0..count {
+      const k = seed + i * 3.7
+      const tiers = 2 + floor(teo_hash(k, 1) * 2 + tall)
+      const style = teo_hash(k, 2)
+      const panel: entity = style < 0.55 ? TeoRed : (style < 0.8 ? TeoOchre : TeoPink)
+      {
+        Position: {(i - (count - 1) / 2) * pitch, 0, 0}
+        TeoPlatform: {
+          w: pitch - 5 - 6 * teo_hash(k, 3),
+          d: depth,
+          tiers: tiers,
+          tier_h: 1.9 + 0.5 * teo_hash(k, 4),
+          stair_w: 6 + 3 * teo_hash(k, 5),
+          temple: teo_hash(k, 6) < 0.75,
+          panel: panel,
+          mural: teo_hash(k, 8) < 0.2 ? TeoMuralSerpent : (teo_hash(k, 8) < 0.36 ? TeoMuralFret :
+            (teo_hash(k, 8) < 0.48 ? TeoMuralWater : (teo_hash(k, 8) < 0.62 ? TeoMuralJaguar : 0))),
+          accent: teo_hash(k, 7) < 0.6 ? TeoGreen : TeoOchre
+        }
+      }
+    }
+  }
+
+  template TeoAltar {
+    prop size: f32 = 12
+    prop h: f32 = 1.6
+    prop panel: entity = TeoRed
+
+    { TeoTier: {w: size, d: size, h: h, panel: panel}; Position: {} }
+    for k in 0..4 {
+      {
+        Rotation: {0, k * PI / 2, 0}
+        s { Position: {0, 0, size / 2 - teo_tier_inset(h) + teo_tier_proj(h) + 0.02}; TeoStair: {width: size * 0.34, height: h, alfarda: 0.6} }
+      }
+    }
+  }
+
+  template TeoWalls {
+    prop w: f32 = 100
+    prop d: f32 = 100
+    prop h: f32 = 4
+    prop gate: f32 = 8
+    prop wall: entity = TeoWhite
+
+    const seg = (w - gate) / 2
+    { (IsA, $wall); Position: {0, h / 2, 0 - d / 2}; Box: {w, h, 0.9} }
+    { (IsA, $wall); Position: {w / 2, h / 2, 0}; Box: {0.9, h, d} }
+    { (IsA, $wall); Position: {0 - w / 2, h / 2, 0}; Box: {0.9, h, d} }
+    { (IsA, TeoRed); Position: {0, 0.6, 0 - d / 2}; Box: {w + 0.1, 1.2, 1} }
+    { (IsA, TeoRed); Position: {w / 2, 0.6, 0}; Box: {1, 1.2, d + 0.1} }
+    { (IsA, TeoRed); Position: {0 - w / 2, 0.6, 0}; Box: {1, 1.2, d + 0.1} }
+
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      { (IsA, $wall); Position: {sign * (gate / 2 + seg / 2), h / 2, d / 2}; Box: {seg, h, 0.9} }
+      { (IsA, TeoRed); Position: {sign * (gate / 2 + seg / 2), 0.6, d / 2}; Box: {seg, 1.2, 1} }
+      { (IsA, TeoRed); Position: {sign * (gate / 2 + 0.6), h / 2 + 0.3, d / 2}; Box: {1.3, h + 0.6, 1.3} }
+    }
+  }
+
+  template TeoTriad {
+    prop w: f32 = 140
+    prop d: f32 = 124
+    prop scale: f32 = 1
+    prop seed: f32 = 0
+
+    const main_h = 3 * scale
+    const side_h = 2.5 * scale
+
+    { (IsA, TeoFloor); Position: {0, -0.05, 0}; Box: {w - 4, 0.2, d - 4} }
+    { TeoWalls: {w: w, d: d, gate: 12}; Position: {} }
+
+    main {
+      Position: {0, 0, 0 - d / 2 + 6 + 22 * scale}
+      TeoPlatform: {
+        w: 44 * scale, d: 40 * scale, tiers: 4, tier_h: main_h, berm: 1.1 * scale, stair_w: 11 * scale,
+        panel: teo_hash(seed, 1) < 0.5 ? TeoRed : TeoOchre
+      }
+    }
+
+    for side in 0..2 {
+      const sign = side * 2 - 1
+      {
+        Position: {sign * (w / 2 - 6 - 15 * scale), 0, d * 0.08}
+        Rotation: {0, 0 - sign * PI / 2, 0}
+        TeoPlatform: {w: 34 * scale, d: 28 * scale, tiers: 3, tier_h: side_h, stair_w: 8 * scale}
+      }
+
+      {
+        Position: {sign * (w / 2 - 22), 0, d / 2 - 14}
+        Rotation: {0, PI, 0}
+        TeoPlatform: {w: 28, d: 18, tiers: 1, tier_h: 1.6, stair_w: 6, wall: TeoWhite, accent: TeoRed}
+      }
+
+      {
+        Position: {sign * (w / 2 - 20), 0, 0 - d / 2 + 16}
+        TeoPlatform: {w: 26, d: 20, tiers: 2, tier_h: 1.7, stair_w: 6}
+      }
+    }
+
+    { TeoAltar: {size: 9 * scale, h: 1.4}; Position: {0, 0, d * 0.12} }
+  }
+
+  template TeoQuad {
+    prop w: f32 = 200
+    prop d: f32 = 200
+
+    { (IsA, TeoFloor); Position: {0, -0.05, 0}; Box: {w - 4, 0.2, d - 4} }
+    { TeoWalls: {w: w, d: d, gate: 10, h: 4.6}; Position: {} }
+
+    for k in 0..4 {
+      {
+        Rotation: {0, k * PI / 2, 0}
+        p {
+          Position: {0, 0, 0 - 52}
+          TeoPlatform: {
+            w: 36, d: 30, tiers: 3, tier_h: 2.6, stair_w: 9,
+            panel: k % 2 == 0 ? TeoRed : TeoOchre
+          }
+        }
+
+        hall {
+          Position: {68, 0, 0 - 68}
+          TeoPlatform: {w: 40, d: 34, tiers: 1, tier_h: 1.5, stair_w: 8, wall: TeoWhite, accent: TeoRed}
+        }
+      }
+    }
+
+    { TeoPlatform: {w: 20, d: 20, tiers: 2, tier_h: 1.8, stair_w: 6}; Position: {0, 0, 0} }
+  }
+
+  template TeoPalace {
+    prop size: f32 = 56
+
+    const half = size / 2
+    const H = 4.6
+    const court = 16
+
+    { (IsA, TeoFloor); Position: {0, 0.6, 0}; Box: {size, 1.2, size} }
+    { TeoStair: {width: 12, height: 1.2, alfarda: 1}; Position: {0, 0, half + 0.02} }
+
+    for k in 0..4 {
+      {
+        Rotation: {0, k * PI / 2, 0}
+        hall {
+          Position: {0, 1.2, 0 - (court / 2 + 4 + 5)}
+          TeoTemple: {w: 20, d: 9, h: 4, pillars: 2, accent: TeoOchre}
+        }
+
+        corner { (IsA, TeoWhite); Position: {half - 7, 1.2 + H / 2, 0 - half + 7}; Box: {13.6, H, 13.6} }
+        corner_roof { (IsA, TeoRoof); Position: {half - 7, 1.2 + H + 0.15, 0 - half + 7}; Box: {14, 0.3, 14} }
+        corner_dado { (IsA, TeoRed); Position: {half - 7, 1.8, 0 - half + 7}; Box: {13.7, 1.2, 13.7} }
+
+        for i in 0..4 {
+          {
+            (IsA, TeoOchre)
+            Position: {(i - 1.5) * 4.2, 1.2 + 1.5, 0 - court / 2}
+            Box: {0.8, 3, 0.8}
+          }
+
+          { (IsA, TeoRed); Position: {(i - 1.5) * 4.2, 1.2 + 0.4, 0 - court / 2}; Box: {0.86, 0.8, 0.86} }
+          { (IsA, TeoObsidian); Position: {(i - 1.5) * 4.2, 1.2 + 2.1, 0 - court / 2 + 0.41}; Box: {0.3, 0.3, 0.04} }
+        }
+
+        lintel { (IsA, TeoRed); Position: {0, 1.2 + 3.3, 0 - court / 2}; Box: {court + 1.6, 0.6, 1} }
+        roof { (IsA, TeoRoof); Position: {0, 1.2 + 3.75, 0 - court / 2 - 2}; Box: {court + 1.6, 0.3, 5} }
+        for i in 0..9 {
+          { (IsA, TeoWhite); Position: {(i - 4) * 1.9, 1.2 + 4.3, 0 - court / 2 + 0.3}; Box: {1, 0.8, 0.25} }
+        }
+      }
+    }
+
+    { (IsA, TeoStone); Position: {0, 1.2 + 0.25, 0}; Box: {1.6, 0.5, 1.6} }
+  }
+}

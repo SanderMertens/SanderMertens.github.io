@@ -1,0 +1,292 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.world
+using box.spatial
+using state
+using assets
+
+assets {
+  template TeoHuehuetl {
+    prop size: f32 = 1
+    prop tone: f32 = 0
+
+    Ignore
+    Scale: {size, size, size}
+    { (IsA, TeoWood); Position: {0, 0, 0}; Lathe: {profile: teo_drum_p, segments: 16, rings: 16} }
+    { (IsA, TeoRed); Position: {0, 0.5, 0}; Torus: {radius: 0.212, tube: 0.02, segments: 16, rings: 6} }
+    { (IsA, TeoHide); Position: {0, 0.86, 0}; Cylinder: {radius: 0.225, length: 0.02, segments: 16, smooth: true} }
+    { (IsA, TeoThatch); Position: {0, 0.82, 0}; Torus: {radius: 0.226, tube: 0.014, segments: 16, rings: 5} }
+  }
+
+  template TeoMusicians {
+    prop seed: f32 = 0
+
+    { Position: {0, 0, 0}; TeoHuehuetl: {size: 1} }
+    { Position: {0.9, 0, 0.2}; TeoHuehuetl: {size: 0.75} }
+    { Position: {0, 0, 0.5}; TeoPerson: {seed: seed + 1, anim: 3} }
+    { Position: {0.9, 0, 0.66}; TeoPerson: {seed: seed + 2, anim: 3} }
+    { Position: {-0.9, 0, 0.3}; Rotation: {0, 0.5, 0}; TeoPerson: {seed: seed + 3, anim: 4} }
+    { Position: {1.8, 0, 0.4}; Rotation: {0, -0.5, 0}; TeoPerson: {seed: seed + 4, anim: 4} }
+    { (IsA, TeoPotBrown); Position: {-1.2, 0, -0.5}; Lathe: {profile: teo_gourd_p, segments: 10, rings: 12} }
+    { Position: {0.4, 0, -1.6}; TeoMat: {w: 2.2, d: 1.2} }
+  }
+
+  template TeoOffering {
+    prop seed: f32 = 0
+
+    Ignore
+    { Position: {0, 0, 0}; TeoMat: {w: 1.6, d: 1.2} }
+    { (IsA, TeoPotOrange); Position: {0, 0, 0}; Scale: {0.42, 0.42, 0.42}; Lathe: {profile: teo_censer_p, segments: 14, rings: 20} }
+    { Position: {0, 0.4, 0}; TeoSmoke: {amount: 0.22, seed: floor(seed * 3) + 2} }
+    for i in 0..8 {
+      const hue = teo_hash(seed + i, 3)
+      const bloom: entity = hue < 0.4 ? TeoFlowerGold : (hue < 0.7 ? TeoFlowerRed : TeoFlowerWhite)
+      {
+        (IsA, $bloom)
+        Position: {cos(i * 0.8) * (0.4 + hue * 0.25), 0.07, sin(i * 0.8) * (0.3 + hue * 0.2)}
+        Sphere: {radius: 0.07, segments: 6}
+      }
+    }
+
+    { (IsA, TeoMaizeYellow); Position: {0.55, 0.08, -0.35}; Rotation: {0, 0.6, PI / 2}; Capsule: {radius: 0.04, length: 0.16, segments: 7, smooth: true} }
+    { (IsA, TeoMaizeYellow); Position: {0.6, 0.08, -0.25}; Rotation: {0, 0.2, PI / 2}; Capsule: {radius: 0.04, length: 0.16, segments: 7, smooth: true} }
+    { Position: {-0.5, 0.02, -0.3}; TeoJar: {kind: 0.7, size: 0.6} }
+    { Position: {0.2, 0, 1}; TeoPerson: {seed: seed + 1, sit: true, anim: 3} }
+    { Position: {-0.7, 0, 1.1}; Rotation: {0, -0.3, 0}; TeoPerson: {seed: seed + 2, sit: true, anim: 1} }
+  }
+
+  template TeoRest {
+    prop seed: f32 = 0
+
+    Ignore
+    for i in 0..3 {
+      const x = i * 0.7 - 0.7
+      { (IsA, TeoWood); Position: {x - 0.17, 0.42, 0.06}; Rotation: {-0.2, 0, 0}; Cylinder: {radius: 0.018, length: 0.86, segments: 6} }
+      { (IsA, TeoWood); Position: {x + 0.17, 0.42, 0.06}; Rotation: {-0.2, 0, 0}; Cylinder: {radius: 0.018, length: 0.86, segments: 6} }
+      { (IsA, TeoWeave); Position: {x, 0.36, -0.12}; Rotation: {-0.2, 0, 0}; RoundedBox: {0.42, 0.54, 0.3, 0.08} }
+      { (IsA, TeoThatch); Position: {x, 0.36, -0.12}; Rotation: {-0.2, 0, PI / 2}; Scale: {1, 1, 0.75}; Torus: {radius: 0.29, tube: 0.012, segments: 10, rings: 4} }
+      { (IsA, TeoCotton); Position: {x, 0.72, -0.2}; Rotation: {-0.2, 0, 0}; RoundedBox: {0.4, 0.22, 0.28, 0.09} }
+    }
+
+    { Position: {-0.6, 0, -1}; Rotation: {0, PI + 0.3, 0}; TeoPerson: {seed: seed + 1, sit: true, anim: 1} }
+    { Position: {0.4, 0, -1.2}; Rotation: {0, PI - 0.4, 0}; TeoPerson: {seed: seed + 2, sit: true, anim: 1} }
+    { Position: {1.4, 0, -0.6}; Rotation: {0, 2, 0}; TeoPerson: {seed: seed + 3, anim: 1} }
+    { Position: {1.2, 0.02, 0.3}; TeoJar: {kind: 0.2, size: 0.9} }
+  }
+
+  template TeoCircle {
+    prop seed: f32 = 0
+    prop count: i32 = 6
+
+    for i in 0..count {
+      const a = i * 2 * PI / count + teo_hash(seed + i, 1) * 0.4
+      const r = 1.2 + teo_hash(seed + i, 2) * 0.5
+      {
+        Position: {cos(a) * r, 0, sin(a) * r}
+        Rotation: {0, PI / 2 - a, 0}
+        TeoPerson: {seed: seed + i * 1.7, anim: 1}
+      }
+    }
+
+    { Position: {0, 0, 0}; Rotation: {0, teo_hash(seed, 3) * 6, 0}; TeoPerson: {seed: seed + 31, anim: 3} }
+  }
+
+  template TeoFamily {
+    prop seed: f32 = 0
+
+    { Position: {0, 0, 0}; TeoMat: {w: 2.2, d: 1.5} }
+    { Position: {1.9, 0, 0.5}; Rotation: {0, 0.5, 0}; TeoMat: {w: 1.6, d: 1.1} }
+    { Position: {-0.5, 0.03, 0}; Rotation: {0, 1.2, 0}; TeoPerson: {seed: seed + 1, sit: true, anim: 1} }
+    { Position: {0.5, 0.03, 0.2}; Rotation: {0, -1.4, 0}; TeoPerson: {seed: seed + 2, sit: true, anim: 3} }
+    { Position: {1.9, 0.03, 0.5}; Rotation: {0, 3.4, 0}; TeoPerson: {seed: seed + 3, sit: true, anim: 1} }
+    { Position: {0.9, 0, -1.1}; Rotation: {0, 2.6, 0}; TeoPerson: {seed: seed + 4, anim: 1} }
+    { Position: {0, 0.03, -0.45}; TeoBasket: {kind: teo_hash(seed, 5)} }
+    { Position: {-1.4, 0.02, 0.5}; TeoJar: {kind: teo_hash(seed, 6), size: 0.9} }
+    { Position: {0, 0.03, 0.5}; TeoBasket: {kind: teo_hash(seed, 7), size: 0.7} }
+  }
+
+  template TeoMarketStall {
+    prop seed: f32 = 0
+    prop level: i32 = 0
+
+    const tone = teo_hash(seed, 1)
+    const cloth: entity = tone < 0.3 ? TeoCanopyWhite : (tone < 0.55 ? TeoCanopyOchre : (tone < 0.8 ? TeoCanopyRed : TeoCanopyBlue))
+    const ware = teo_hash(seed, 2)
+    const heap: entity = ware < 0.2 ? TeoMaizeYellow : (ware < 0.36 ? TeoChili : (ware < 0.5 ? TeoBean :
+      (ware < 0.64 ? TeoTomato : (ware < 0.78 ? TeoCacao : TeoCotton))))
+
+    Ignore
+    for i in 0..2 {
+      for j in 0..2 {
+        { (IsA, TeoWood); Position: {(i * 2 - 1) * 2.3, 1.15 + j * 0.12, (j * 2 - 1) * 1.4}; Cylinder: {radius: 0.05, length: 2.3 + j * 0.24, segments: 7, smooth: true} }
+      }
+
+      { (IsA, TeoWood); Position: {0, 2.27 + i * 0.24, (i * 2 - 1) * 1.4}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.03, length: 4.7, segments: 6, smooth: true} }
+    }
+
+    const lean = atan2(0.24, 2.8)
+    { (IsA, $cloth); Position: {0, 2.44, 0}; Rotation: {0 - lean, 0, 0}; Scale: {4.9, 1, 2.9 / cos(lean)} }
+    { (IsA, TeoWeave); Position: {0, 0.03, 0}; Box: {4.2, 0.05, 2.4} }
+
+    if level == 0 {
+      for k in 0..4 {
+        { (IsA, TeoWeave); Position: {k * 1.1 - 1.65, 0.05, 0.6}; Scale: {1.3, 1, 1.3}; Lathe: {profile: teo_basket_p, segments: 14, rings: 12} }
+        { (IsA, $heap); Position: {k * 1.1 - 1.65, 0.3, 0.6}; Scale: {1.34, 1.4, 1.34}; Lathe: {profile: teo_heap_p, segments: 12, rings: 8} }
+      }
+
+      if ware < 0.5 {
+        for k in 0..3 {
+          { Position: {k * 1.2 - 1.2, 0.05, -0.3}; TeoBasket: {kind: teo_hash(seed + k, 3), size: 1.1} }
+        }
+      } else if ware < 0.8 {
+        for k in 0..4 {
+          { Position: {k * 0.9 - 1.4, 0.05, -0.3 + (k % 2) * 0.3}; TeoJar: {kind: teo_hash(seed + k, 3), size: 0.8 + teo_hash(seed + k, 4) * 0.5} }
+        }
+      } else {
+        for k in 0..4 {
+          {
+            Position: {k * 0.9 - 1.35, 0.1 + (k % 2) * 0.03, -0.3}
+            Rotation: {0, teo_hash(seed + k, 5) * 0.4, 0}
+            RoundedBox: {0.7, 0.14, 1, 0.04}
+            Rgb: {120 + 110 * teo_hash(seed + k, 6), 60 + 150 * teo_hash(seed + k, 7), 50 + 90 * teo_hash(seed + k, 8)}
+          }
+        }
+      }
+
+      { (IsA, TeoWood); Position: {0, 1.8, -1.4}; Rotation: {0, 0, PI / 2}; Cylinder: {radius: 0.03, length: 4.6, segments: 6, smooth: true} }
+      for k in 0..5 {
+        { (IsA, $heap); Position: {k * 0.8 - 1.6, 1.78, -1.4}; Rotation: {0, k * 1.3, 0}; Lathe: {profile: teo_ristra_p, segments: 8, rings: 14} }
+      }
+
+      { Position: {-0.8, 0.05, -1}; Rotation: {0, PI, 0}; TeoPerson: {seed: seed + 5, sit: true, anim: 1} }
+      if tone < 0.6 {
+        { Position: {1, 0.05, -1}; Rotation: {0, PI + 0.4, 0}; TeoPerson: {seed: seed + 6, sit: true, anim: 3} }
+      }
+
+      const buyers = floor(teo_hash(seed, 9) * 3.4)
+      for k in 0..buyers {
+        {
+          Position: {(teo_hash(seed + k, 10) - 0.5) * 3.6, 0, 1.7 + teo_hash(seed + k, 11) * 0.6}
+          Rotation: {0, (teo_hash(seed + k, 12) - 0.5) * 1.2, 0}
+          TeoPerson: {seed: seed + 20 + k, anim: 1}
+        }
+      }
+    }
+  }
+
+  template TeoBustle {
+    prop cell_x: i32 = 0
+    prop cell_z: i32 = 0
+    prop level: i32 = 0
+    prop size: f32 = 32
+
+    const x0 = cell_x * size
+    const z0 = cell_z * size
+    const seed = cell_x * 23.3 + cell_z * 71.9
+
+    for i in 0..5 {
+      for j in 0..4 {
+        const lx = 3.2 + i * 6.4
+        const lz = 4 + j * 8
+        const q = seed + i * 3.1 + j * 17.7
+        if teo_zone(x0 + lx, z0 + lz) == 2 && teo_hash(q, 1) < 0.88 {
+          { Position: {lx, 0.05, lz}; Rotation: {0, (j % 2) * PI, 0}; TeoMarketStall: {seed: q, level: level} }
+        }
+      }
+    }
+
+    const picks = level == 0 ? 24 : 0
+    for i in 0..picks {
+      const q = seed + i * 5.3
+      const lx = teo_hash(q, 21) * size
+      const lz = teo_hash(q, 22) * size
+      const zone = teo_zone(x0 + lx, z0 + lz)
+      const y = teo_zone_y(zone)
+      const kind = teo_hash(q, 23)
+      const turn = teo_hash(q, 24) * 6.28
+      if zone >= 3 {
+        if kind < 0.2 {
+          { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoFamily: {seed: q} }
+        } else if kind < 0.42 {
+          { Position: {lx, y, lz}; TeoCircle: {seed: q, count: 4 + floor(kind * 12)} }
+        } else if kind < 0.56 {
+          { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoOffering: {seed: q} }
+        } else if kind < 0.68 {
+          { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoVendor: {seed: q} }
+        } else if kind < 0.78 {
+          { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoRest: {seed: q} }
+        } else if kind < 0.84 {
+          { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoMusicians: {seed: q} }
+        } else if kind < 0.9 {
+          if teo_standard_fits(x0 + lx, z0 + lz) {
+            { Position: {lx, y, lz}; TeoStandard: {kind: kind * 9, height: 4.2} }
+          }
+        } else {
+          { Position: {lx, y, lz}; TeoCrowd: {count: 5, radius: 2.4, seed: q, seated: 0.2} }
+        }
+      }
+    }
+
+    if cell_x == 0 || cell_x == -1 {
+      const sign = cell_x == 0 ? 1 : -1
+      for band in 0..2 {
+        for j in 0..5 {
+          const lz = 3.2 + j * 6.4 + band * 3
+          const wz = z0 + lz
+          const q = seed + j * 7.7 + band * 131.3
+          const kind = teo_hash(q, 41)
+          const off = band == 0 ? 6.9 + (teo_hash(q, 42) - 0.5) * 2.6 : 12 + (teo_hash(q, 42) - 0.5) * 1.6
+          const lx = cell_x == 0 ? off : size - off
+          const y = teo_ground(wz) + 0.06
+          const turn = sign * PI / 2 + (teo_hash(q, 43) - 0.5)
+          const inside = wz > -1190 && wz < 776 && (wz < -664 || wz > -618)
+          const flat = !teo_ramps(wz - 2.5, wz + 2.5)
+          if inside && flat && level == 0 {
+            if kind < 0.16 {
+              { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoFamily: {seed: q} }
+            } else if kind < 0.34 {
+              { Position: {lx, y, lz}; TeoCircle: {seed: q, count: 3 + floor(kind * 10)} }
+            } else if kind < 0.46 {
+              { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoRest: {seed: q} }
+            } else if kind < 0.56 {
+              { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoOffering: {seed: q} }
+            } else if kind < 0.62 {
+              { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoMusicians: {seed: q} }
+            } else if kind < 0.72 {
+              { Position: {lx, y, lz}; Rotation: {0, turn, 0}; TeoVendor: {seed: q} }
+            } else if kind < 0.8 {
+              { Position: {lx, y, lz}; TeoStandard: {kind: kind * 7, height: 4.4} }
+            }
+          } else if inside && level == 0 {
+            for p in 0..3 {
+              const px = cell_x == 0 ? teo_hash(q + p, 46) * 19 : size - teo_hash(q + p, 46) * 19
+              const pz = lz + (teo_hash(q + p, 47) - 0.5) * 5
+              {
+                Position: {px, teo_ground(z0 + pz) + 0.1, pz}
+                Rotation: {0, teo_hash(q + p, 48) * 6.28, 0}
+                TeoPerson: {seed: q + p * 3.3, sit: teo_hash(q + p, 49) < 0.4, anim: 1}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+teotihuacan {
+  bustle {
+    ChunkGrid: {
+      template: TeoBustle,
+      cell_size: {32, 0, 32},
+      levels: [150, 520],
+      hysteresis: 10,
+      budget: 6,
+      budget_ms: 2,
+      extent: [12, 0, 40]
+    }
+  }
+}

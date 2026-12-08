@@ -1,0 +1,75 @@
+using flecs.script
+using flecs.script.math
+using box.view
+using box.effects
+using box.light
+using box.world
+using state
+
+view {
+  occlusion { Gtao: {radius: 0.8, final_value_power: 1.8, quality: GtaoHigh} }
+  bloom { Bloom: {intensity: 0.1, threshold: 1.3, threshold_softness: 0.5} }
+  exposure {
+    AutoExposure: {
+      min_log_luma: -10.8,
+      low_percentile: 0.1,
+      high_percentile: 0.7,
+      exposure_compensation: 0.1,
+      max_exposure: 20
+    }
+  }
+
+  film { Tonemap: {auto_exposure: exposure, operator_: TonyMcMapface} }
+  grade {
+    ColorGrading: {temperature: 0.0, tint: 0, contrast: 1.06, saturation: 1, vibrance: 1}
+  }
+
+  edges { Smaa: {} }
+
+  View: {
+    camera: player,
+    clear: {enabled: true, color: {120, 140, 160, 255}},
+    lighting: {
+      enabled: true,
+      baked: false,
+      reflections: true,
+      atmosphere: true,
+      environment: {source: sky, intensity: 1, background: false}
+    },
+    lod: {levels: 4, distances: [0, 40, 90, 200]},
+    shadows: {
+      enabled: true,
+      cascades: 4,
+      resolution: 2048,
+      interval: [1, 2, 4, 8],
+      max_distance: 420,
+      split_lambda: 0.88,
+      filter_size: 5,
+      fade: 0.2,
+      blend: 0.15,
+      min_caster_texels: 6
+    },
+    effects: [
+      {effect: occlusion},
+      {effect: sky},
+      {effect: bloom},
+      {effect: film},
+      {effect: grade},
+      {effect: edges}
+    ]
+  }
+}
+
+$ {
+  // ReflectionBake: {
+  //   resolution: 128,
+  //   budget_ms: 1,
+  //   scene_probe: true,
+  //   scene_probe_height: 2.4,
+  //   follow_focus: true,
+  //   follow_distance: 24,
+  //   follow_radius: QUERY_RADIUS,
+  //   environment: sky,
+  //   light_threshold: 4
+  // }
+}
