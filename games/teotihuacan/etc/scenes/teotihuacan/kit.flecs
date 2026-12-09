@@ -5,6 +5,7 @@ using box.geometry
 using box.material
 using box.texture
 using box.spatial
+using box.types
 using state
 using assets
 
@@ -24,6 +25,24 @@ state {
 
   fn teo_stair_run(h: f64) -> f64 {
     ceil(h / STEP_RISE) * STEP_TREAD
+  }
+
+  fn teo_parapet_spans(length: f32, edge: f32, openings: vec3[]) -> vec2[] {
+    mut spans: vec2[] = []
+    mut start: f32 = 0 - length / 2
+    for o in openings.filter((o) -> { o.x == edge && o.z > 0 }).sort((o) -> { o.y }) {
+      if o.y - o.z / 2 > start {
+        spans.push({start, o.y - o.z / 2})
+      }
+
+      start = max(start, o.y + o.z / 2)
+    }
+
+    if length / 2 > start {
+      spans.push({start, length / 2})
+    }
+
+    spans
   }
 }
 
@@ -144,15 +163,15 @@ assets {
       for i in 0..n {
         {
           (IsA, $mat)
-          Position: {0, i * r, (n - i - 1) * tread}
-          Box: {width, 2 * r, 2 * tread}
+          Position: {0, i * r, (n - i - 0.5) * tread}
+          Box: {width, 2 * r, tread}
         }
       }
     }
 
     {
       (IsA, $mat)
-      Position: {0, height / 2 - 0.3 * cos(a), run / 2 - 0.3 * sin(a)}
+      Position: {0, height / 2 - 0.33 * cos(a), run / 2 - 0.33 * sin(a)}
       Rotation: {a, 0, 0}
       Box: {width - 0.04, 0.6, len}
     }
@@ -188,7 +207,7 @@ assets {
     const base = 0.4
 
     { (IsA, TeoFloor); Position: {0, base / 2, 0}; Box: {w + 1.2, base, d + 1.2} }
-    { Position: {0, 0, d / 2 + 0.62}; TeoStair: {width: door + 1, height: base, alfarda: 0, mat: trim} }
+    { Position: {0, 0, d / 2 + 0.6}; TeoStair: {width: door + 1, height: base, alfarda: 0, mat: trim} }
     { (IsA, $wall); Position: {0, base + h / 2, 0 - d / 2 + t / 2}; Box: {w, h, t} }
 
     for side in 0..2 {
@@ -308,6 +327,7 @@ assets {
     prop wall: entity = TeoRed
     prop accent: entity = TeoGreen
     prop mural: entity = 0
+    prop openings: vec3[] = []
 
     const s = teo_tier_inset(tier_h) + berm
     const height = tiers * tier_h
@@ -323,19 +343,34 @@ assets {
 
     if stair_w > 0 {
       {
-        Position: {0, 0, top_d / 2 + teo_tier_proj(tier_h) + 0.02}
+        Position: {0, 0, top_d / 2 + teo_tier_proj(tier_h)}
         TeoStair: {width: stair_w, height: height, alfarda: min(1.6, stair_w * 0.16), rail: frame, cap: panel}
       }
     }
 
     { (IsA, TeoFloor); Position: {0, height + 0.02, 0}; Box: {top_w + teo_tier_proj(tier_h), 0.05, top_d + teo_tier_proj(tier_h)} }
     if !temple && top_w > 20 && top_d > 20 {
-      for side in 0..2 {
-        const sign = side * 2 - 1
-        { (IsA, $frame); Position: {sign * (top_w / 2 - 0.2), height + 0.3, 0}; Box: {0.5, 0.5, top_d} }
-        { (IsA, $panel); Position: {sign * (top_w / 2 - 0.2), height + 0.62, 0}; Box: {0.56, 0.14, top_d} }
-        { (IsA, $frame); Position: {0, height + 0.3, sign * (top_d / 2 - 0.2)}; Box: {top_w, 0.5, 0.5} }
-        { (IsA, $panel); Position: {0, height + 0.62, sign * (top_d / 2 - 0.2)}; Box: {top_w, 0.14, 0.56} }
+      const stair: vec3[] = [{0, 0, stair_w > 0 ? stair_w + 2 * min(1.6, stair_w * 0.16) : 0}]
+      const cuts = openings + stair
+      for edge in 0..4 {
+        const sign = edge % 2 == 0 ? 1 : -1
+        for s in teo_parapet_spans(edge < 2 ? top_w : top_d - 0.9, edge, cuts) {
+          const c = (s.x + s.y) / 2
+          if edge < 2 {
+            { (IsA, $frame); Position: {c, height + 0.3, sign * (top_d / 2 - 0.2)}; Box: {s.y - s.x, 0.5, 0.5} }
+          } else {
+            { (IsA, $frame); Position: {sign * (top_w / 2 - 0.2), height + 0.3, c}; Box: {0.5, 0.5, s.y - s.x} }
+          }
+        }
+
+        for s in teo_parapet_spans(edge < 2 ? top_w : top_d - 0.96, edge, cuts) {
+          const c = (s.x + s.y) / 2
+          if edge < 2 {
+            { (IsA, $panel); Position: {c, height + 0.62, sign * (top_d / 2 - 0.2)}; Box: {s.y - s.x, 0.14, 0.56} }
+          } else {
+            { (IsA, $panel); Position: {sign * (top_w / 2 - 0.2), height + 0.62, c}; Box: {0.56, 0.14, s.y - s.x} }
+          }
+        }
       }
     }
 
