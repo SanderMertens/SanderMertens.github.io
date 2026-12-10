@@ -1,5 +1,5 @@
 (function () {
-  var VERSION = '39da17e46d4b';
+  var VERSION = 'dcca54a1c4b0';
   var ENGINE = 'boxweb';
   var WASM_SIZE = 14590878;
   var script = document.currentScript;
