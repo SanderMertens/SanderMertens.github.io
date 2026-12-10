@@ -1,7 +1,7 @@
 (function () {
-  var VERSION = '7e3ec0ba13bc';
+  var VERSION = '4e3caa72ac15';
   var ENGINE = 'boxweb';
-  var WASM_SIZE = 14030155;
+  var WASM_SIZE = 14572424;
   var script = document.currentScript;
   var base = script.src.substring(0, script.src.lastIndexOf('/') + 1);
   var game = window.BOX_GAME;
@@ -122,7 +122,7 @@
         fail('The WebGPU device was lost.', info.message);
       }
     });
-    var args = [game.scene];
+    var args = [game.scene].concat(game.args || []);
     if (location.hash.length > 1) {
       decodeURIComponent(location.hash.slice(1)).split(' ').forEach(function (a) {
         if (a.length) {
