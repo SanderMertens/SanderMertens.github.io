@@ -1,0 +1,568 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+using box.mesh
+
+vegetation {
+  bark_h { Gen: {width: 512, seed: 61, layers: [{kind: GenCells, count: 16, squash: 0.15, distance: GenEdge, edge: 0.35, amount: 0.6, id_amount: 0.2}, {kind: GenNoise, frequency: 6, octaves: 2, amount: 0.15}]} }
+  bark { Gen: {source: bark_h, output: GenAlbedo, colors: [{0, {58, 36, 26}}, {0.5, {112, 76, 50}}, {1, {166, 122, 80}}]} }
+  bark_n { Gen: {source: bark_h, output: GenNormal, strength: 2} }
+
+  birch_h { Gen: {width: 512, seed: 62, layers: [{kind: GenCells, count: 24, squash: 6, distance: GenNearest, amount: 0.8}, {kind: GenNoise, frequency: 5, octaves: 2, amount: 0.15}]} }
+  birch { Gen: {source: birch_h, output: GenAlbedo, colors: [{0, {52, 42, 40}}, {0.14, {84, 72, 64}}, {0.24, {222, 212, 190}}, {1, {248, 240, 222}}]} }
+  birch_n { Gen: {source: birch_h, output: GenNormal, strength: 1} }
+
+  leaf_h { Gen: {width: 512, seed: 63, layers: [{kind: GenCells, count: 14, distance: GenNearest, amount: -0.5, id_amount: 0.3}, {kind: GenNoise, frequency: 3, octaves: 2, amount: 0.35}]} }
+  leaf { Gen: {source: leaf_h, output: GenAlbedo, colors: [{0, {160, 170, 190}}, {0.45, {222, 226, 210}}, {1, {255, 246, 196}}]} }
+  leaf_n { Gen: {source: leaf_h, output: GenNormal, strength: 0.8} }
+
+  needle_h { Gen: {width: 512, seed: 64, layers: [{kind: GenCells, count: 30, squash: 0.4, distance: GenNearest, amount: -0.5, id_amount: 0.3}, {kind: GenNoise, frequency: 3, octaves: 2, amount: 0.3}]} }
+  needle { Gen: {source: needle_h, output: GenAlbedo, colors: [{0, {156, 168, 190}}, {0.5, {218, 224, 212}}, {1, {255, 244, 200}}]} }
+  needle_n { Gen: {source: needle_h, output: GenNormal, strength: 0.8} }
+
+  rock_h { Gen: {width: 512, seed: 65, layers: [{kind: GenNoise, frequency: 3, octaves: 3, amount: 0.7}, {kind: GenCells, count: 12, distance: GenNearest, amount: 0.2, id_amount: 0.15}]} }
+  rock { Gen: {source: rock_h, output: GenAlbedo, colors: [{0, {92, 88, 102}}, {0.4, {136, 130, 132}}, {0.75, {176, 168, 154}}, {1, {208, 198, 172}}]} }
+  rock_n { Gen: {source: rock_h, output: GenNormal, strength: 1.2} }
+
+  prefab Bark {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 0.95}
+    PbrTextures: {albedo: bark, normal: bark_n}
+  }
+
+  prefab BarkBirch : Bark {
+    PbrTextures: {albedo: birch, normal: birch_n}
+  }
+
+  prefab BarkPine : Bark {
+    Rgb: {236, 176, 140}
+  }
+
+  prefab BarkCherry : Bark {
+    Rgb: {206, 164, 150}
+  }
+
+  prefab Foliage {
+    PbrMaterial: {roughness: 0.9}
+    PbrTextures: {albedo: leaf, normal: leaf_n}
+    VertexOcclusion: {channel: 7, strength: 1}
+  }
+
+  prefab LeavesOak : Foliage { Rgb: {74, 148, 40} }
+  prefab LeavesBirch : Foliage { Rgb: {138, 186, 48} }
+  prefab LeavesFruit : Foliage { Rgb: {96, 164, 46} }
+  prefab LeavesBush : Foliage { Rgb: {66, 140, 46} }
+  prefab LeavesHedge : Foliage {
+    Rgb: {58, 128, 44}
+    texture.Mapping: {mode: MappingObject, size: 1.2, blend: 0}
+  }
+
+  prefab Needles : Foliage {
+    Rgb: {40, 118, 72}
+    PbrTextures: {albedo: needle, normal: needle_n}
+  }
+
+  prefab NeedlesPine : Needles { Rgb: {56, 132, 64} }
+
+  prefab Apples {
+    Rgb: {222, 42, 28}
+    PbrMaterial: {roughness: 0.4}
+  }
+
+  prefab Stone {
+    Rgb: {255, 255, 255}
+    PbrMaterial: {roughness: 0.9}
+    PbrTextures: {albedo: rock, normal: rock_n}
+    texture.Mapping: {mode: MappingObject, size: 2, blend: 0}
+  }
+
+  prefab GrassBlades {
+    Rgb: {98, 160, 50}
+    PbrMaterial: {roughness: 0.85}
+  }
+
+  prefab PetalsWhite { Rgb: {255, 250, 236}; PbrMaterial: {roughness: 0.6} }
+  prefab PetalsYellow { Rgb: {255, 200, 24}; PbrMaterial: {roughness: 0.6} }
+  prefab PetalsRed { Rgb: {232, 36, 28}; PbrMaterial: {roughness: 0.6} }
+  prefab PetalsBlue { Rgb: {64, 104, 240}; PbrMaterial: {roughness: 0.6} }
+
+  prefab ClumpSphere { IcoSphere: {segments: 2, radius: 0.5, smooth: true} }
+  prefab ClumpCoarse { IcoSphere: {segments: 1, radius: 0.5, smooth: true} }
+  prefab FruitSphere { IcoSphere: {segments: 0, radius: 0.5, smooth: true} }
+  prefab PetalSphere { IcoSphere: {segments: 1, radius: 0.5, smooth: true} }
+  prefab RockSphere { IcoSphere: {segments: 3, radius: 1, smooth: true} }
+  prefab CoreSphere { IcoSphere: {segments: 2, radius: 1, smooth: true} }
+  prefab CoreBox { Box: {1, 1, 1} }
+  prefab TierProfile {
+    Path2D: {start: {0, 0.02}, segments: [
+      {kind: CubicBezier, end: {1, 0.16}, control1: {0.55, -0.1}, control2: {1.04, -0.1}},
+      {kind: CubicBezier, end: {0, 1}, control1: {0.92, 0.42}, control2: {0.3, 0.62}}
+    ]}
+  }
+  prefab Tier { Lathe: {profile: TierProfile, segments: 14, rings: 10} }
+  prefab TierCoarse { Lathe: {profile: TierProfile, segments: 9, rings: 6} }
+  prefab BladeProfile {
+    Path2D: {start: {-1, 0}, closed: true, segments: [
+      {kind: CubicBezier, end: {1, 0}, control1: {-0.5, 0.3}, control2: {0.5, 0.3}},
+      {kind: CubicBezier, end: {-1, 0}, control1: {0.5, 0.05}, control2: {-0.5, 0.05}}
+    ]}
+  }
+  prefab Disc { Cylinder: {segments: 10, radius: 1, length: 0.02} }
+
+  template Broadleaf {
+    prop seed: i32 = 1
+    prop height: f32 = 8
+    prop radius: f32 = 0.25
+    prop lean: f32 = 0.03
+    prop twist: f32 = 0.5
+    prop flutes: i32 = 5
+    prop flare: f32 = 0.5
+    prop crown: f32 = 1
+    prop crown_base: f32 = 0.3
+    prop crown_width: f32 = 0.4
+    prop limbs: i32 = 6
+    prop limb_down: f32 = 0.9
+    prop limb_length: f32 = 0.45
+    prop limb_curve: f32 = 0.3
+    prop shoots: i32 = 3
+    prop shoot_length: f32 = 0.45
+    prop shoot_gravity: f32 = 0.03
+    prop clump_size: f32 = 2.5
+    prop clumps: i32 = 1
+    prop clump_squash: f32 = 0.85
+    prop clump_mesh: entity = ClumpSphere
+    prop bark_sides: i32 = 10
+    prop bark_material: entity = Bark
+    prop leaf_material: entity = LeavesOak
+    prop fruit_material: entity = 0
+    prop fruits: i32 = 0
+    prop stiffness: f32 = 0.5
+    prop lods: i32 = 3
+
+    const rng: flecs.script.math.Rng = {seed: seed}
+    const yaw = rng.f(6.28)
+    const s = seed * 16
+    const crown_r = height * crown_width * crown
+    const crown_bottom = height * crown_base
+    const crown_h = (height * 1.05 - crown_bottom) * 0.5
+    const sway = height * 0.0028 * (1.4 - stiffness)
+
+    trunk {
+      nodes.Stem: {
+        direction: {sin(lean) * cos(yaw), cos(lean), sin(lean) * sin(yaw)},
+        length: height * 0.8, segments: 8, radius: radius, taper: 0.75,
+        noise: 0.1, noise_frequency: 0.3, twist: twist, seed: s
+      }
+    }
+
+    limbs_c {
+      nodes.Branches: {
+        curves: trunk, count: limbs, start: crown_base, end: 0.95, distribution: Spiral,
+        down_angle: limb_down, down_angle_change: -0.4, length: limb_length,
+        length_curve: [1, 1, 0.9, 0.7, 0.45], taper: 0.75, segments: 6, gravity: 0.02,
+        phototropism: 0.06, noise: 0.12, curve: limb_curve, curve_variation: 0.06,
+        angle_variation: 0.15, roll_variation: 0.4, length_variation: 0.2, seed: s + 1
+      }
+    }
+
+    shoots_c {
+      nodes.Branches: {
+        curves: limbs_c, count: shoots, start: 0.35, end: 0.95, distribution: Alternate,
+        down_angle: 0.8, down_angle_change: -0.2, length: shoot_length,
+        length_curve: [1, 0.9, 0.8, 0.65, 0.5], taper: 0.75, segments: 4, gravity: shoot_gravity,
+        phototropism: 0.1, noise: 0.2, curve_variation: 0.1, angle_variation: 0.25,
+        roll_variation: 0.6, length_variation: 0.3, seed: s + 2
+      }
+    }
+
+    shaped {
+      nodes.Prune: {
+        curves: shoots_c, shape: Ellipsoid, center: {0, crown_bottom + crown_h, 0},
+        size: {crown_r, crown_h, crown_r}, level: 1, shorten: true, lod_drop: -1
+      }
+    }
+
+    piped {
+      nodes.PipeModel: {curves: shaped, exponent: 2.6, tip_length: 0.5, min_radius: 0.03, lod_drop: 0.06}
+    }
+
+    bark_mesh {
+      nodes.Tube: {
+        curves: piped, sides: bark_sides, v_scale: 0.4, square_uv: true, thin: 0.3, rings: 0.75,
+        flutes: flutes, flute_depth: flare, flute_height: height * 0.14
+      }
+    }
+
+    clump_src { nodes.Shape: {entity: clump_mesh} }
+    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.07, frequency: 1.6, octaves: 1, seed: s + 5} }
+    clump_soft { nodes.Normals: {mesh: clump_lumpy} }
+    clump_full { nodes.Transform: {input: clump_soft, position: {0, 0.4, 0}, scale: {1, 1, clump_squash}} }
+    clump_far_src { nodes.Shape: {entity: ClumpCoarse} }
+    clump_far_soft { nodes.Normals: {mesh: clump_far_src} }
+    clump_far { nodes.Transform: {input: clump_far_soft, position: {0, 0.4, 0}, scale: {1.05, 1.05, clump_squash}} }
+    clump { nodes.Detail: {levels: [clump_full, clump_far]} }
+
+    clump_points {
+      nodes.Leaves: {
+        curves: piped, placement: Twigs, count: clumps, start: 0.45, angle: 0.5,
+        orientation: FaceOut, tilt: 0.3, bank: 0.3, size: clump_size, size_tip: 0.85,
+        size_variation: 0.25, seed: s + 9
+      }
+    }
+
+    clump_cards { nodes.Cards: {points: clump_points, mesh: clump, flutter: 0.3} }
+
+    crowned { nodes.Crown: {mesh: clump_cards, shape: Ellipsoid, normals: 0.6, occlusion: 0.6} }
+
+    bark {
+      (IsA, $bark_material)
+      Position: {0, 0, 0}
+      Graph: {output: bark_mesh, levels: lods}
+      WindSway: {bend: sway, height: height, base: 0, pivots: true, branch: 0.05, branch_frequency: 0.4}
+    }
+
+    foliage {
+      (IsA, $leaf_material)
+      Position: {0, 0, 0}
+      Graph: {output: crowned, levels: lods}
+      WindSway: {
+        bend: sway, height: height, base: 0, flutter: 0.02, flutter_frequency: 1.5,
+        pivots: true, branch: 0.05, branch_frequency: 0.4, foliage: true
+      }
+    }
+
+    if fruit_material != 0 {
+      fruit_src { nodes.Shape: {entity: FruitSphere} }
+      fruit_points { nodes.PointsOnMesh: {mesh: clump_cards, count: fruits, min_spacing: 0.35, seed: s + 11} }
+      fruit_sized { nodes.Jitter: {points: fruit_points, scale_min: 0.17, scale_max: 0.22, seed: s + 12} }
+      fruit_mesh { nodes.InstanceOnPoints: {points: fruit_sized, instance: fruit_src} }
+
+      fruit {
+        (IsA, $fruit_material)
+        Position: {0, 0, 0}
+        Graph: {output: fruit_mesh, levels: lods}
+      }
+    }
+  }
+
+  template Conifer {
+    prop seed: i32 = 1
+    prop height: f32 = 10
+    prop crown: f32 = 1
+    prop tiers: i32 = 6
+    prop tier_start: f32 = 0.1
+    prop tier_width: f32 = 0.42
+    prop tier_tip: f32 = 0.3
+    prop radius: f32 = 0.3
+    prop lean: f32 = 0.03
+    prop bark_material: entity = BarkPine
+    prop leaf_material: entity = Needles
+    prop lods: i32 = 3
+
+    const rng: flecs.script.math.Rng = {seed: seed}
+    const yaw = rng.f(6.28)
+    const s = seed * 16
+    const sway = height * 0.0028 * 0.8
+
+    trunk {
+      nodes.Stem: {
+        direction: {sin(lean) * cos(yaw), cos(lean), sin(lean) * sin(yaw)},
+        length: height * 0.8, segments: 8, radius: radius, taper: 0.9, noise: 0.04,
+        noise_frequency: 0.3, twist: 0.4, seed: s
+      }
+    }
+
+    bark_mesh {
+      nodes.Tube: {
+        curves: trunk, sides: 9, v_scale: 0.4, square_uv: true, flutes: 4, flute_depth: 0.45,
+        flute_height: height * 0.1
+      }
+    }
+
+    tier_src { nodes.Shape: {entity: Tier} }
+    tier_lumpy { nodes.Displace: {mesh: tier_src, amount: 0.05, frequency: 2.2, octaves: 1, seed: s + 5} }
+    tier_full { nodes.Normals: {mesh: tier_lumpy} }
+    tier_far_src { nodes.Shape: {entity: TierCoarse} }
+    tier_far { nodes.Normals: {mesh: tier_far_src} }
+    tier { nodes.Detail: {levels: [tier_full, tier_far]} }
+
+    tier_points {
+      nodes.Leaves: {
+        curves: trunk, placement: Levels, level: 0, count: tiers, per_node: 1,
+        start: tier_start, end: 0.9, angle: 0, orientation: Along, tilt: 0.06, bank: 0.06,
+        size: height * tier_width * crown, size_tip: tier_tip, size_variation: 0.08,
+        seed: s + 9, lod_keep: -1
+      }
+    }
+
+    tiers_mesh { nodes.Cards: {points: tier_points, mesh: tier, flutter: 0.2} }
+    crowned { nodes.Crown: {mesh: tiers_mesh, shape: Ellipsoid, normals: 0.3, occlusion: 0.5} }
+
+    bark {
+      (IsA, $bark_material)
+      Position: {0, 0, 0}
+      Graph: {output: bark_mesh, levels: lods}
+      WindSway: {bend: sway, height: height, base: 0}
+    }
+
+    foliage {
+      (IsA, $leaf_material)
+      Position: {0, 0, 0}
+      Graph: {output: crowned, levels: lods}
+      WindSway: {bend: sway, height: height, base: 0, flutter: 0.01, flutter_frequency: 1.5, pivots: true, foliage: true}
+    }
+  }
+
+  template Oak {
+    prop seed: i32 = 1
+    prop height: f32 = 8
+    prop crown: f32 = 1
+
+    Broadleaf tree(
+      seed: seed, height: height, radius: height * 0.065, crown: crown, crown_base: 0.3,
+      crown_width: 0.52, limbs: 6, limb_down: 1.0, limb_length: 0.55, limb_curve: 0.35,
+      shoots: 3, shoot_length: 0.45, clump_size: height * 0.36, clumps: 1, stiffness: 0.7
+    ) { Position: {0, 0, 0} }
+  }
+
+  template Birch {
+    prop seed: i32 = 1
+    prop height: f32 = 9
+    prop crown: f32 = 1
+
+    Broadleaf tree(
+      seed: seed, height: height, radius: height * 0.036, lean: 0.06, twist: 0.2, flutes: 3,
+      flare: 0.35, crown: crown, crown_base: 0.36, crown_width: 0.27, limbs: 8, limb_down: 0.55,
+      limb_length: 0.32, limb_curve: -0.2, shoots: 2, shoot_length: 0.55, shoot_gravity: 0.2,
+      clump_size: height * 0.22, clumps: 1, clump_squash: 0.8, bark_sides: 8,
+      bark_material: BarkBirch, leaf_material: LeavesBirch, stiffness: 0.35
+    ) { Position: {0, 0, 0} }
+  }
+
+  template FruitTree {
+    prop seed: i32 = 1
+    prop height: f32 = 4.2
+    prop crown: f32 = 1
+    prop fruits: i32 = 36
+
+    Broadleaf tree(
+      seed: seed, height: height, radius: height * 0.06, lean: 0.08, twist: 0.8, crown: crown,
+      crown_base: 0.32, crown_width: 0.48, limbs: 5, limb_down: 0.85, limb_length: 0.6,
+      limb_curve: 0.3, shoots: 4, shoot_length: 0.5, clump_size: height * 0.42, clumps: 1,
+      bark_sides: 8, bark_material: BarkCherry, leaf_material: LeavesFruit,
+      fruit_material: Apples, fruits: fruits, stiffness: 0.6
+    ) { Position: {0, 0, 0} }
+  }
+
+  template Spruce {
+    prop seed: i32 = 1
+    prop height: f32 = 10
+    prop crown: f32 = 1
+    prop tiers: i32 = 7
+    prop lods: i32 = 3
+
+    Conifer tree(
+      seed: seed, height: height, crown: crown, tiers: tiers, tier_start: 0.06, tier_width: 0.44,
+      tier_tip: 0.28, radius: height * 0.03, lean: 0.01, bark_material: Bark,
+      leaf_material: Needles, lods: lods
+    ) { Position: {0, 0, 0} }
+  }
+
+  template Pine {
+    prop seed: i32 = 1
+    prop height: f32 = 10
+    prop crown: f32 = 1
+
+    Conifer tree(
+      seed: seed, height: height, crown: crown, tiers: 5, tier_start: 0.3, tier_width: 0.34,
+      tier_tip: 0.38, radius: height * 0.035, lean: 0.05, bark_material: BarkPine,
+      leaf_material: NeedlesPine
+    ) { Position: {0, 0, 0} }
+  }
+
+  template Bush {
+    prop seed: i32 = 1
+    prop height: f32 = 1.2
+    prop width: f32 = 1.6
+    prop clumps: i32 = 7
+    prop leaf_material: entity = LeavesBush
+    prop lods: i32 = 3
+
+    const s = seed * 16
+
+    core_src { nodes.Shape: {entity: CoreSphere} }
+    core_lumpy { nodes.Displace: {mesh: core_src, amount: 0.12, frequency: 1, octaves: 1, seed: s} }
+    core { nodes.Transform: {input: core_lumpy, position: {0, height * 0.42, 0}, scale: {width * 0.38, height * 0.42, width * 0.35}} }
+    clump_points { nodes.PointsOnMesh: {mesh: core, count: clumps, min_spacing: width * 0.25, seed: s + 1} }
+    clump_sized { nodes.Jitter: {points: clump_points, spin: 3.14, tilt: 0.4, scale_min: width * 0.5, scale_max: width * 0.68, seed: s + 2} }
+    clump_src { nodes.Shape: {entity: ClumpSphere} }
+    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.06, frequency: 1.6, octaves: 1, seed: s + 3} }
+    clump_soft { nodes.Normals: {mesh: clump_lumpy} }
+    clump { nodes.Transform: {input: clump_soft, position: {0, 0.1, 0}, scale: {1, 0.9, 1}} }
+    clump_cards { nodes.Cards: {points: clump_sized, mesh: clump, flutter: 0.2} }
+    all { nodes.Merge: {inputs: [core, clump_cards]} }
+    cut { nodes.Cut: {mesh: all, position: {0, 0.02, 0}, normal: {0, -1, 0}} }
+    crowned { nodes.Crown: {mesh: cut, shape: Ellipsoid, normals: 0.55, occlusion: 0.55} }
+
+    foliage {
+      (IsA, $leaf_material)
+      Position: {0, 0, 0}
+      Graph: {output: crowned, levels: lods}
+      WindSway: {bend: 0.004, height: height, base: 0, flutter: 0.015, flutter_frequency: 1.5}
+    }
+  }
+
+  template Hedge {
+    prop seed: i32 = 1
+    prop length: f32 = 3
+    prop height: f32 = 1.1
+    prop depth: f32 = 0.8
+    prop leaf_material: entity = LeavesHedge
+    prop lods: i32 = 3
+
+    const s = seed * 16
+
+    core_src { nodes.Shape: {entity: CoreBox} }
+    core_fine { nodes.Subdivide: {mesh: core_src, levels: 3} }
+    core { nodes.Transform: {input: core_fine, position: {0, height * 0.48, 0}, scale: {length * 0.94, height * 0.94, depth * 0.9}} }
+    core_lumpy { nodes.Displace: {mesh: core, amount: 0.1, frequency: 1.5, octaves: 1, seed: s} }
+    core_soft { nodes.Normals: {mesh: core_lumpy} }
+    clump_points { nodes.PointsOnMesh: {mesh: core, count: length * 4, min_spacing: 0.5, seed: s + 1} }
+    clump_sized { nodes.Jitter: {points: clump_points, spin: 3.14, tilt: 0.3, scale_min: 0.5, scale_max: 0.66, seed: s + 2} }
+    clump_src { nodes.Shape: {entity: ClumpSphere} }
+    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.06, frequency: 1.6, octaves: 1, seed: s + 3} }
+    clump_soft { nodes.Normals: {mesh: clump_lumpy} }
+    clump { nodes.Transform: {input: clump_soft, scale: {1, 0.7, 1}} }
+    clump_cards { nodes.Cards: {points: clump_sized, mesh: clump, flutter: 0.15} }
+    all { nodes.Merge: {inputs: [core_soft, clump_cards]} }
+    cut { nodes.Cut: {mesh: all, position: {0, 0.02, 0}, normal: {0, -1, 0}} }
+    crowned { nodes.Crown: {mesh: cut, shape: Ellipsoid, normals: 0.35, occlusion: 0.5} }
+
+    foliage {
+      (IsA, $leaf_material)
+      Position: {0, 0, 0}
+      Graph: {output: crowned, levels: lods}
+    }
+  }
+
+  template Rock {
+    prop seed: i32 = 1
+    prop size: f32 = 1
+    prop flatness: f32 = 0.3
+    prop roughness: f32 = 0.5
+
+    const rng: flecs.script.math.Rng = {seed: seed}
+    const sy = (0.8 + rng.f(0.25)) * (1 - flatness * 0.6)
+    const sz = 0.75 + rng.f(0.2)
+    const yaw = rng.f(6.28)
+    const half = size * 0.5
+    const a0 = rng.f(6.28)
+    const bed = sy * 0.6
+
+    sphere { nodes.Shape: {entity: RockSphere} }
+    shaped { nodes.Transform: {input: sphere, scale: {1, sy, sz}} }
+    lumps { nodes.Displace: {mesh: shaped, amount: 0.22, frequency: 0.7, octaves: 2, seed: seed} }
+    detail { nodes.Displace: {mesh: lumps, amount: 0.02 + roughness * 0.03, frequency: 1.6, octaves: 2, seed: seed + 101} }
+    joint0 { nodes.Cut: {mesh: detail, position: {cos(a0) * 0.85, 0, sin(a0) * 0.85}, normal: {cos(a0), 0.3, sin(a0)}, relief: 0.02, frequency: 2, seed: seed + 1} }
+    bedded { nodes.Cut: {mesh: joint0, position: {0, 0 - bed, 0}, normal: {0, -1, 0}} }
+    shaded { nodes.Normals: {mesh: bedded, angle: 1.1} }
+    placed { nodes.Transform: {input: shaded, position: {0, (bed - 0.03) * half, 0}, rotation: {0, yaw, 0}, scale: {half, half, half}} }
+
+    stone {
+      (IsA, Stone)
+      Position: {0, 0, 0}
+      Graph: {output: placed}
+    }
+  }
+
+  template Grass {
+    prop seed: i32 = 1
+    prop height: f32 = 0.6
+    prop radius: f32 = 0.18
+    prop blades: i32 = 30
+    prop blade_material: entity = GrassBlades
+
+    const s = seed * 16
+
+    disc_src { nodes.Shape: {entity: Disc} }
+    disc { nodes.Transform: {input: disc_src, scale: {radius, 1, radius}} }
+    roots { nodes.PointsOnMesh: {mesh: disc, count: blades, vertical: true, seed: s} }
+    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: 0.6, scale_min: 0.55, scale_max: 1.05, seed: s + 1} }
+    stems {
+      nodes.Stem: {
+        points: splayed, length: height, segments: 5, radius: 0.03, taper: 0.97,
+        noise: 0.4, noise_frequency: 1.5, gravitropism: -1.4, seed: s + 2
+      }
+    }
+    blade_path { nodes.Path: {path: BladeProfile, steps: 2} }
+    blades_mesh { nodes.Tube: {curves: stems, profile: blade_path, lod_sides: -1} }
+
+    blades_shape {
+      (IsA, $blade_material)
+      Position: {0, 0, 0}
+      Graph: {output: blades_mesh, levels: 2}
+      WindSway: {bend: 0.01, height: height, base: 0, pivots: true, branch: 0.12, branch_frequency: 0.8}
+    }
+  }
+
+  template Flowers {
+    prop seed: i32 = 1
+    prop height: f32 = 0.45
+    prop radius: f32 = 0.2
+    prop flowers: i32 = 9
+    prop petal_material: entity = PetalsWhite
+
+    const s = seed * 16
+
+    disc_src { nodes.Shape: {entity: Disc} }
+    disc { nodes.Transform: {input: disc_src, scale: {radius, 1, radius}} }
+    roots { nodes.PointsOnMesh: {mesh: disc, count: flowers, vertical: true, seed: s} }
+    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: 0.3, scale_min: 0.65, scale_max: 1, seed: s + 1} }
+    stalks {
+      nodes.Stem: {
+        points: splayed, length: height, segments: 4, radius: 0.012, taper: 0.4,
+        noise: 0.4, noise_frequency: 2, gravitropism: 0.3, seed: s + 2
+      }
+    }
+    stalks_mesh { nodes.Tube: {curves: stalks, sides: 3, lod_sides: -1} }
+
+    blade_roots { nodes.PointsOnMesh: {mesh: disc, count: flowers * 2, vertical: true, seed: s + 3} }
+    blade_splayed { nodes.Jitter: {points: blade_roots, spin: 3.14, tilt: 0.6, scale_min: 0.35, scale_max: 0.65, seed: s + 4} }
+    blades {
+      nodes.Stem: {
+        points: blade_splayed, length: height, segments: 4, radius: 0.028, taper: 0.97,
+        noise: 0.4, noise_frequency: 2, gravitropism: -2, seed: s + 5
+      }
+    }
+    blade_path { nodes.Path: {path: BladeProfile, steps: 2} }
+    blades_mesh { nodes.Tube: {curves: blades, profile: blade_path, lod_sides: -1} }
+    green { nodes.Merge: {inputs: [stalks_mesh, blades_mesh]} }
+
+    head_points {
+      nodes.Leaves: {
+        curves: stalks, placement: Tips, count: 1, angle: 1.5, orientation: FaceUp,
+        size: 0.11, size_variation: 0.25, seed: s + 6
+      }
+    }
+    head_src { nodes.Shape: {entity: PetalSphere} }
+    head { nodes.Transform: {input: head_src, position: {0, 0, 0.12}, scale: {1, 1, 0.55}} }
+    heads { nodes.Cards: {points: head_points, mesh: head, flutter: 0.5} }
+
+    leaves_shape {
+      (IsA, GrassBlades)
+      Position: {0, 0, 0}
+      Graph: {output: green, levels: 2}
+      WindSway: {bend: 0.01, height: height, base: 0, pivots: true, branch: 0.12, branch_frequency: 0.8}
+    }
+
+    petals_shape {
+      (IsA, $petal_material)
+      Position: {0, 0, 0}
+      Graph: {output: heads, levels: 2}
+      WindSway: {bend: 0.01, height: height, base: 0, pivots: true, branch: 0.12, branch_frequency: 0.8, foliage: true}
+    }
+  }
+}

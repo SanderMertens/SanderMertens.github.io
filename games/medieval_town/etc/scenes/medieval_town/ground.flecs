@@ -1,0 +1,1805 @@
+using box.transform
+using box.material
+using box.texture
+using box.terrain
+using box.geometry
+
+moat_wave_h {
+  Gen: {width: 256, height: 256, seed: 7, layers: [{kind: GenNoise, frequency: 5, octaves: 4, amount: 1}]}
+}
+
+moat_wave_n { Gen: {source: moat_wave_h, output: GenNormal, strength: 2.5} }
+
+prefab v2_ground_MoatWater {
+  Rgb: {255, 255, 255}
+  PbrMaterial: {roughness: 0.05}
+  Water: {shallow_color: {78, 140, 120}, deep_color: {30, 62, 58}, depth: 2, visibility: 1.8,
+    refraction: 0.015, foam_width: 0.1, ripple_scale: 2.3, ripple_velocity: {0.01, 0.006}}
+  PbrTextures: {normal: moat_wave_n}
+  box.material.texture.Mapping: {mode: MappingWorld, size: 3}
+  box.material.texture.Scroll: {velocity: {0.015, 0.004}}
+}
+
+prefab v2_ground_RiverWater {
+  Rgb: {255, 255, 255}
+  PbrMaterial: {roughness: 0.05}
+  Water: {shallow_color: {74, 168, 170}, deep_color: {26, 70, 96}, depth: 2.5, visibility: 2.4,
+    refraction: 0.015, foam_width: 0.35, ripple_scale: 2.3, ripple_velocity: {0.01, 0.05}}
+}
+
+v2_terrain {
+  cliff_rock {
+    uv { nodes.Coords: {} }
+    grid { nodes.Multiply: {a: uv, b_value: {4, 4, 1, 1}} }
+    cell { nodes.Floor: {input: grid} }
+    local { nodes.Fract: {input: grid} }
+    half { nodes.Multiply: {a: cell, b_value: {0.5, 0.5, 0, 0}} }
+    high { nodes.Floor: {input: half} }
+    twice { nodes.Multiply: {a: high, b_value: {2, 2, 0, 0}} }
+    low { nodes.Subtract: {a: cell, b: twice} }
+    fx { nodes.Split: {input: local, channel: ChannelR} }
+    fy { nodes.Split: {input: local, channel: ChannelG} }
+    top_left { nodes.Split: {input: low, channel: ChannelR} }
+    top_right { nodes.Split: {input: high, channel: ChannelR} }
+    bottom_left { nodes.Split: {input: low, channel: ChannelG} }
+    bottom_right { nodes.Split: {input: high, channel: ChannelG} }
+    top { nodes.Mix: {a: top_left, b: top_right, factor: fx} }
+    bottom { nodes.Mix: {a: bottom_left, b: bottom_right, factor: fx} }
+    corners { nodes.Mix: {a: top, b: bottom, factor: fy} }
+    ragged { nodes.Noise: {coords: grid, frequency: 12, octaves: 4, seed: 81} }
+    shift {
+      nodes.Remap: {
+        input: ragged, from_min: 0, from_max: 1, to_min: -0.44, to_max: 0.44
+      }
+    }
+
+    edge { nodes.Add: {a: corners, b: shift} }
+    cover {
+      nodes.Smoothstep: {
+        input: edge, edge0_value: {0.46, 0, 0, 0}, edge1_value: {0.54, 0, 0, 0}
+      }
+    }
+
+    mud { nodes.Noise: {coords: grid, frequency: 14, octaves: 5, seed: 82} }
+    ooze { nodes.Noise: {coords: grid, frequency: 40, octaves: 4, seed: 83} }
+    wet { nodes.Noise: {coords: uv, frequency: 3, octaves: 3, seed: 84} }
+    pool { nodes.Smoothstep: {input: wet, edge0_value: {0.8, 0, 0, 0}, edge1_value: {0.86, 0, 0, 0}} }
+    moss { nodes.Smoothstep: {
+        input: mud,
+        edge0_value: {x: 0.56},
+        edge1_value: {x: 0.7}
+      } }
+    ground { nodes.Mix: {a: mud, b: ooze, factor_value: {0.35, 0, 0, 0}} }
+    dark { nodes.Remap: {input: ground, from_min: 0, from_max: 1, to_min: 0.15, to_max: 0.6} }
+    green { nodes.Mix: {a: dark, b_value: {0.75, 0, 0, 0}, factor: moss} }
+    shade { nodes.Mix: {a: green, b_value: {0.95, 0, 0, 0}, factor: pool} }
+    color {
+      nodes.Ramp: {
+        input: shade, keys: [
+          {position: 0.1, color: {r: 96, g: 92, b: 84}},
+          {position: 0.35, color: {r: 138, g: 132, b: 120}},
+          {position: 0.55, color: {r: 172, g: 164, b: 148}},
+          {position: 0.75, color: {r: 118, g: 124, b: 90}},
+          {position: 0.95, color: {r: 88, g: 84, b: 78}}
+        ]
+      }
+    }
+    dry { nodes.Remap: {input: pool, from_min: 0, from_max: 1, to_min: 1, to_max: 0} }
+    relief { nodes.Multiply: {a: ground, b: dry} }
+    height { nodes.Multiply: {a: relief, b_value: {0.8, 0, 0, 0}} }
+    bumps { nodes.Normal: {height: height, strength: 9} }
+
+    opaque { nodes.Multiply: {a: color, b_value: {1, 1, 1, 0}} }
+    alpha { nodes.Combine: {a: cover} }
+    tinted { nodes.Add: {a: opaque, b: alpha} }
+    cliff_rock_albedo { Graph: {output: tinted, width: 512} }
+    cliff_rock_normal { Graph: {output: bumps, width: 512, format: GraphLinear} }
+    PbrTextures: {albedo: cliff_rock_albedo, normal: cliff_rock_normal}
+  }
+
+  height_image { Path: {path: "etc/scenes/medieval_town/terrain_height.png"} }
+  center { nodes.Center: {x: -224, z: -224} }
+  uv { nodes.Multiply: {a: center, b_value: {0.00223214, 0.00223214, 1, 1}} }
+  sampled { nodes.Image: {texture: height_image, coords: uv, address: AddressClamp, linear: true} }
+  high { nodes.Split: {input: sampled, channel: ChannelG} }
+  low { nodes.Split: {input: sampled, channel: ChannelB} }
+  high_m { nodes.Multiply: {a: high, b_value: {31.875486, 31.875486, 31.875486, 31.875486}} }
+  low_m { nodes.Multiply: {a: low, b_value: {0.124514, 0.124514, 0.124514, 0.124514}} }
+  sum { nodes.Add: {a: high_m, b: low_m} }
+  height { nodes.Add: {a: sum, b_value: {-8, -8, -8, -8}} }
+  Position: {0, 0, 0}
+  Rgb: {255, 255, 255}
+  PbrMaterial: {roughness: 0.95}
+  Terrain: {height: height, tile_size: 32, resolution: 65, levels: 5, lod_distance: 160,
+    extent: 224, min_height: -10, max_height: 30, budget: 96}
+  TileTerrain: {
+    size: 2,
+    kinds: [{".", grass_2}, {":", dirt_path}, {"#", cobble_2}, {",", dirt_lane},
+      {";", square_paving}, {"~", moat_mud}, {"^", cliff_rock}],
+    tiles: image_tiles("etc/scenes/medieval_town/ground_index.png", ".:#,;~^")
+  }
+}
+
+v2_water {
+  moat_outline {
+    Path2D: {start: {99.39, 79.48}, closed: true, segments: [
+        {kind: Line, end: {72.20, 76.00}},
+        {kind: Line, end: {47.42, 91.18}},
+        {kind: Line, end: {18.57, 98.42}},
+        {kind: Line, end: {-4.28, 100.51}},
+        {kind: Line, end: {-30.55, 95.50}},
+        {kind: Line, end: {-58.91, 91.33}},
+        {kind: Line, end: {-86.00, 78.86}},
+        {kind: Line, end: {-106.88, 57.91}},
+        {kind: Line, end: {-118.48, 30.68}},
+        {kind: Line, end: {-120.51, -5.80}},
+        {kind: Line, end: {-121.45, -24.30}},
+        {kind: Line, end: {-115.20, -51.37}},
+        {kind: Line, end: {-99.53, -76.46}},
+        {kind: Line, end: {-75.36, -92.19}},
+        {kind: Line, end: {-46.77, -100.40}},
+        {kind: Line, end: {-14.54, -106.47}},
+        {kind: Line, end: {16.22, -109.52}},
+        {kind: Line, end: {40.63, -102.03}},
+        {kind: Line, end: {53.45, -107.34}},
+        {kind: Line, end: {46.55, -120.66}},
+        {kind: Line, end: {41.97, -116.97}},
+        {kind: Line, end: {17.38, -124.48}},
+        {kind: Line, end: {-16.66, -121.33}},
+        {kind: Line, end: {-50.23, -115.00}},
+        {kind: Line, end: {-81.64, -105.81}},
+        {kind: Line, end: {-110.27, -86.94}},
+        {kind: Line, end: {-129.00, -57.23}},
+        {kind: Line, end: {-136.35, -26.10}},
+        {kind: Line, end: {-135.49, -5.00}},
+        {kind: Line, end: {-133.12, 33.92}},
+        {kind: Line, end: {-119.32, 66.29}},
+        {kind: Line, end: {-94.60, 91.14}},
+        {kind: Line, end: {-63.29, 105.67}},
+        {kind: Line, end: {-33.05, 110.30}},
+        {kind: Line, end: {-5.12, 115.49}},
+        {kind: Line, end: {21.23, 113.18}},
+        {kind: Line, end: {53.18, 105.02}},
+        {kind: Line, end: {75.60, 90.60}},
+        {kind: Line, end: {97.21, 94.32}}
+    ]}
+  }
+  moat_profile { Profile2D: {outer: moat_outline} }
+  moat : v2_ground_MoatWater {
+    Position: {0, -1.20, 0}
+    box.light.PlanarReflection: {resolution: 0.5, distortion: 0.04}
+    ProfileExtrusion: {profile: moat_profile, depth: 0.02, cap_end: true}
+  }
+  river_outline {
+    Path2D: {start: {139.18, -226.00}, closed: true, segments: [
+        {kind: Line, end: {129.22, -172.18}},
+        {kind: Line, end: {119.17, -126.93}},
+        {kind: Line, end: {113.05, -81.03}},
+        {kind: Line, end: {111.00, -40.27}},
+        {kind: Line, end: {111.01, -0.55}},
+        {kind: Line, end: {107.11, 38.42}},
+        {kind: Line, end: {100.25, 73.65}},
+        {kind: Line, end: {93.03, 103.14}},
+        {kind: Line, end: {95.18, 141.99}},
+        {kind: Line, end: {107.36, 182.79}},
+        {kind: Line, end: {117.27, 226.44}},
+        {kind: Line, end: {138.73, 221.56}},
+        {kind: Line, end: {128.64, 177.21}},
+        {kind: Line, end: {116.82, 138.01}},
+        {kind: Line, end: {114.97, 104.86}},
+        {kind: Line, end: {121.75, 78.35}},
+        {kind: Line, end: {128.89, 41.58}},
+        {kind: Line, end: {132.99, 0.55}},
+        {kind: Line, end: {133.00, -39.73}},
+        {kind: Line, end: {134.95, -78.97}},
+        {kind: Line, end: {140.83, -123.07}},
+        {kind: Line, end: {150.78, -167.82}},
+        {kind: Line, end: {160.82, -222.00}}
+    ]}
+  }
+  river_profile { Profile2D: {outer: river_outline} }
+  river : v2_ground_RiverWater {
+    Position: {0, -3.00, 0}
+    ProfileExtrusion: {profile: river_profile, depth: 0.02, cap_end: true}
+  }
+}
+
+prefab townv2_Windmill {
+  tower {
+    box.transform.Position: {0, 4.5, 0}
+    box.geometry.Frustum: {length: 9, radius_bottom: 2.6, radius_top: 1.7, smooth: false, segments: 8}
+    box.material.Rgb: {216, 204, 176}
+    box.material.PbrTextures: {albedo: plaster, normal: plaster_n}
+    box.material.texture.Mapping: {mode: MappingObject, size: 2}
+  }
+  cap {
+    box.material.PbrTextures: {albedo: prop_thatch, normal: prop_thatch_n}
+    box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+    box.transform.Position: {0, 10.4, 0}
+    box.geometry.Cone: {length: 2.8, radius: 2.1, smooth: false, segments: 8}
+    box.material.Rgb: {74, 58, 44}
+  }
+  sails {
+    box.transform.Position: {0, 8.6, 2.3}
+    box.transform.Rotation: {z: 0.785398}
+    blade_a {
+      box.transform.Position: {x: 0, y: 0, z: 0}
+      box.geometry.Box: {x: 0.22, y: 14, z: 0.1892}
+      box.material.Rgb: {150, 116, 84}
+      box.material.PbrTextures: {albedo: wood, normal: wood_n}
+      box.material.texture.Mapping: {mode: MappingObject}
+    }
+    blade_b {
+      box.transform.Position: {0, 0, 0}
+      box.geometry.Box: {14, 0.22, 0.22}
+      box.material.Rgb: {150, 116, 84}
+      box.material.PbrTextures: {albedo: wood, normal: wood_n}
+      box.material.texture.Mapping: {mode: MappingObject}
+    }
+    box.movement.AngularVelocity: {x: 0, y: 0, z: 0.6}
+    sail_cloth {
+      box.transform.Position: {0, 0, 0}
+      up {
+        box.transform.Position: {0.62, 4.1, -0.06}
+        box.transform.Rotation: {0, 0, 0}
+        cloth {
+          box.material.PbrTextures: {albedo: prop_cloth, normal: prop_cloth_n}
+          box.material.texture.Mapping: {mode: MappingFit, size: 0.5}
+          box.transform.Position: {0, 0, 0}
+          box.geometry.Box: {1, 5.4, 0.03}
+          box.material.Rgb: {226, 214, 188}
+          box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        }
+        bar_1 {
+          box.transform.Position: {x: 0, y: -2, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_2 {
+          box.transform.Position: {x: 0, y: -0.7, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_3 {
+          box.transform.Position: {x: 0, y: 0.6, z: 0.0323}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_4 {
+          box.transform.Position: {x: 0, y: 1.9, z: 0.0323}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        edge {
+          box.transform.Position: {x: 0.5, y: 0.0077, z: 0.04}
+          box.geometry.Box: {x: 0.06, y: 5.3846, z: 0.05}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+      }
+      left {
+        box.transform.Position: {-4.1, 0.62, -0.06}
+        box.transform.Rotation: {0, 0, 1.5708}
+        cloth {
+          box.material.PbrTextures: {albedo: prop_cloth, normal: prop_cloth_n}
+          box.material.texture.Mapping: {mode: MappingFit, size: 0.5}
+          box.transform.Position: {x: 0, y: -0.0077, z: 0}
+          box.geometry.Box: {x: 1, y: 5.3846, z: 0.03}
+          box.material.Rgb: {226, 214, 188}
+          box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        }
+        bar_1 {
+          box.transform.Position: {x: 0, y: -2, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_2 {
+          box.transform.Position: {x: 0, y: -0.7, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_3 {
+          box.transform.Position: {x: 0, y: 0.6, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_4 {
+          box.transform.Position: {x: 0, y: 1.9, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        edge {
+          box.transform.Position: {x: 0.5077, y: 0, z: 0.0323}
+          box.geometry.Box: {x: 0.0754, y: 5.4, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+      }
+      down {
+        box.transform.Position: {-0.62, -4.1, -0.06}
+        box.transform.Rotation: {0, 0, 3.1416}
+        cloth {
+          box.material.PbrTextures: {albedo: prop_cloth, normal: prop_cloth_n}
+          box.material.texture.Mapping: {mode: MappingFit, size: 0.5}
+          box.transform.Position: {0, 0, 0}
+          box.geometry.Box: {1, 5.4, 0.03}
+          box.material.Rgb: {226, 214, 188}
+          box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        }
+        bar_1 {
+          box.transform.Position: {x: 0, y: -2, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_2 {
+          box.transform.Position: {x: 0, y: -0.7, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_3 {
+          box.transform.Position: {x: 0, y: 0.6, z: 0.0323}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_4 {
+          box.transform.Position: {x: 0, y: 1.9, z: 0.0323}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        edge {
+          box.transform.Position: {x: 0.5, y: -0.0077, z: 0.04}
+          box.geometry.Box: {x: 0.06, y: 5.3846, z: 0.05}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+      }
+      right {
+        box.transform.Position: {4.1, -0.62, -0.06}
+        box.transform.Rotation: {0, 0, -1.5708}
+        cloth {
+          box.material.PbrTextures: {albedo: prop_cloth, normal: prop_cloth_n}
+          box.material.texture.Mapping: {mode: MappingFit, size: 0.5}
+          box.transform.Position: {x: 0, y: 0.0077, z: 0}
+          box.geometry.Box: {x: 1, y: 5.3846, z: 0.03}
+          box.material.Rgb: {226, 214, 188}
+          box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        }
+        bar_1 {
+          box.transform.Position: {x: 0, y: -2, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_2 {
+          box.transform.Position: {x: 0, y: -0.7, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_3 {
+          box.transform.Position: {x: 0, y: 0.6, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        bar_4 {
+          box.transform.Position: {x: 0, y: 1.9, z: 0.0477}
+          box.geometry.Box: {x: 1.06, y: 0.06, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+        edge {
+          box.transform.Position: {x: 0.5077, y: 0, z: 0.0323}
+          box.geometry.Box: {x: 0.0754, y: 5.4, z: 0.0654}
+          box.material.Rgb: {120, 92, 66}
+          box.material.PbrTextures: {albedo: wood, normal: wood_n}
+          box.material.texture.Mapping: {mode: MappingFit}
+        }
+      }
+      hub {
+        box.transform.Position: {0, 0, 0.1}
+        box.geometry.Cylinder: {segments: 12, smooth: true, length: 0.5, radius: 0.3}
+        box.material.Rgb: {120, 92, 66}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+        box.transform.Rotation: {1.5708, 0, 0}
+      }
+    }
+  }
+  box.transform.Rotation: {y: 0.715585}
+  box.interaction.Interaction: {initial: "", triggers: [{event: InteractionClick, from: "", to: "", action: 0, radius: 0, extent: {x: 0, y: 0, z: 0}, look: false, delay: 0}], states: [{name: "turning", enable: [], remove: [], set: [{target: 0, path: "sails", component: box.movement.AngularVelocity, member: "z", value: {f32: 0.6}}], send: [], sounds: []}, {name: "still", enable: [], remove: [], set: [{target: 0, path: "sails", component: box.movement.AngularVelocity, member: "z", value: {f32: 0}}], send: [], sounds: []}]}
+  door : Door {
+    box.transform.Position: {0, 0, -2.42}
+    box.transform.Rotation: {y: 3.14159}
+  }
+}
+
+v2_mill_hill {
+  Position: {-196.00, 9.00, -12.00}
+  windmill : townv2_Windmill {
+    Position: {0, -0.3, 0}
+    Rotation: {0, 1.5708, 0}
+    Scale: {1.3, 1.3, 1.3}
+  }
+}
+
+v2_farmland {
+  fields_n_w {
+    box.transform.Position: {-112, 0.8, -62}
+    field_1 {
+      box.transform.Position: {-11.5, 0.06, -120.5}
+      box.geometry.Box: {69, 0.12, 14}
+      box.material.Rgb: {214, 240, 180}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    field_2 {
+      box.transform.Position: {-25.4, 0.21, -106.6}
+      box.geometry.Box: {41.2, 0.42, 12}
+      box.material.Rgb: {236, 232, 204}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    field_3 {
+      box.transform.Position: {-25.4, 0.125, -141.9}
+      box.geometry.Box: {26.2, 0.25, 12}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_flowers, normal: farmland_flowers_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 12}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    hedge_3 {
+      box.transform.Position: {-32.3, 0.5, -120.5}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    field_4 {
+      box.transform.Position: {-38.2, 0.21, -120.5}
+      box.geometry.Box: {69, 0.42, 10}
+      box.material.Rgb: {236, 232, 204}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    hedge_4 {
+      box.transform.Position: {-44.1, 0.5, -120.5}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    field_5 {
+      box.transform.Position: {-51, 0.04, -98.6}
+      box.geometry.Box: {25.2, 0.08, 12}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_soil, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    field_6 {
+      box.transform.Position: {-51, 0.25, -133.9}
+      box.geometry.Box: {42.2, 0.5, 12}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    hedge_6 {
+      box.transform.Position: {-57.9, 0.5, -120.5}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    field_7 {
+      box.transform.Position: {-65.8, 0.06, -120.5}
+      box.geometry.Box: {69, 0.12, 14}
+      box.material.Rgb: {214, 240, 180}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    field_8 {
+      box.transform.Position: {-76.85, 0.1, -120.5}
+      box.geometry.Box: {69, 0.2, 6.3}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+  }
+  fields_w_n {
+    box.transform.Position: {-58, 0.8, 216}
+    field_1 {
+      box.transform.Position: {-106.6, 0.025, -10.5}
+      box.geometry.Box: {41.2, 0.05, 12}
+      box.material.Rgb: {238, 232, 186}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+    }
+    field_2 {
+      box.transform.Position: {-141.9, 0.1, -10.5}
+      box.geometry.Box: {26.2, 0.2, 12}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    hedge_2 {
+      box.transform.Position: {-120.5, 0.5, -17.4}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+    }
+    field_3 {
+      box.transform.Position: {-120.5, 0.21, -23.3}
+      box.geometry.Box: {69, 0.42, 10}
+      box.material.Rgb: {236, 232, 204}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    field_4 {
+      box.transform.Position: {-120.5, 0.06, -35.2}
+      box.geometry.Box: {69, 0.12, 12}
+      box.material.Rgb: {214, 240, 180}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    field_5 {
+      box.transform.Position: {-120.5, 0.025, -47.1}
+      box.geometry.Box: {69, 0.05, 10}
+      box.material.Rgb: {238, 232, 186}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+    }
+    hedge_5 {
+      box.transform.Position: {-120.5, 0.5, -53}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+    }
+    field_6 {
+      box.transform.Position: {-120.5, 0.21, -59.9}
+      box.geometry.Box: {69, 0.42, 12}
+      box.material.Rgb: {236, 232, 204}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    hedge_6 {
+      box.transform.Position: {-120.5, 0.5, -66.8}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+    }
+    field_7 {
+      box.transform.Position: {-120.5, 0.1, -73.7}
+      box.geometry.Box: {69, 0.2, 12}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+  }
+  fields_w_s {
+    box.transform.Position: {288, 0.8, 68}
+    field_1 {
+      box.transform.Position: {-120.5, 0.025, 8.75}
+      box.geometry.Box: {69, 0.05, 8.5}
+      box.material.Rgb: {238, 232, 186}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+    }
+    field_2 {
+      box.transform.Position: {-120.5, 0.04, 19.9}
+      box.geometry.Box: {69, 0.08, 12}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_soil, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    field_3 {
+      box.transform.Position: {-120.5, 0.25, 32.8}
+      box.geometry.Box: {69, 0.5, 12}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    hedge_3 {
+      box.transform.Position: {-120.5, 0.5, 39.7}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+    }
+    field_4 {
+      box.transform.Position: {-106.6, 0.1, 47.6}
+      box.geometry.Box: {41.2, 0.2, 14}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    field_5 {
+      box.transform.Position: {-141.9, 0.04, 47.6}
+      box.geometry.Box: {26.2, 0.08, 14}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_soil, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    hedge_5 {
+      box.transform.Position: {-120.5, 0.5, 55.5}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+    }
+    field_6 {
+      box.transform.Position: {-98.6, 0.025, 63.4}
+      box.geometry.Box: {25.2, 0.05, 14}
+      box.material.Rgb: {238, 232, 186}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+    }
+    field_7 {
+      box.transform.Position: {-133.9, 0.06, 63.4}
+      box.geometry.Box: {42.2, 0.12, 14}
+      box.material.Rgb: {214, 240, 180}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    hedge_7 {
+      box.transform.Position: {-120.5, 0.5, 71.3}
+      box.geometry.Box: {69, 1, 0.9}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+    }
+    field_8 {
+      box.transform.Position: {-98.6, 0.25, 76.1}
+      box.geometry.Box: {25.2, 0.5, 7.8}
+      box.material.Rgb: {255, 255, 255}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+    field_9 {
+      box.transform.Position: {-133.9, 0.06, 76.1}
+      box.geometry.Box: {42.2, 0.12, 7.8}
+      box.material.Rgb: {214, 240, 180}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+      box.material.texture.Mapping: {mode: MappingObject, size: 8}
+    }
+  }
+  farmstead_se {
+    box.transform.Position: {66, 0.8, 142}
+    yard {
+      box.transform.Position: {0, 0.03, 0}
+      box.geometry.Box: {28, 0.06, 22}
+      box.material.Rgb: {170, 142, 106}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: plaster, normal: plaster_n}
+      box.material.texture.Mapping: {mode: MappingWorld, size: 6}
+    }
+    farmhouse : House {
+      box.transform.Position: {-7, 0, -6.5}
+    }
+    barn {
+      box.transform.Position: {7, 0, -5.5}
+      plinth {
+        box.transform.Position: {0, 0.25, 0}
+        box.geometry.Box: {12.4, 0.5, 8.4}
+        box.material.Rgb: {170, 160, 148}
+        box.material.PbrTextures: {albedo: stone, normal: stone_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2.5}
+      }
+      body {
+        box.transform.Position: {x: 0, y: 2.75, z: 0}
+        box.geometry.Box: {x: 11.96, y: 4.5, z: 8}
+        box.material.Rgb: {150, 92, 70}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      gable {
+        box.transform.Position: {0, 6.37, 0}
+        box.geometry.TrianglePrism: {8, 2.75, 12}
+        box.material.Rgb: {150, 92, 70}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      roof_s {
+        box.transform.Position: {x: 0, y: 6.45, z: 2.15}
+        box.geometry.Box: {x: 12.96, y: 0.2, z: 5.6}
+        (IsA, Roof)
+        box.transform.Rotation: {0.6, 0, 0}
+      }
+      roof_n {
+        box.transform.Position: {0, 6.45, -2.15}
+        box.geometry.Box: {13, 0.2, 5.6}
+        (IsA, Roof)
+        box.transform.Rotation: {-0.6, 0, 0}
+      }
+      door {
+        box.transform.Position: {0, 2.1, 4.03}
+        box.geometry.Box: {3.8, 3.6, 0.1}
+        box.material.Rgb: {92, 62, 44}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      door_beam {
+        box.transform.Position: {0, 4.05, 4.08}
+        box.geometry.Box: {4.4, 0.25, 0.14}
+        box.material.Rgb: {80, 56, 40}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      hayloft {
+        box.transform.Position: {0, 5.6, 4.03}
+        box.geometry.Box: {1.4, 1.2, 0.1}
+        box.material.Rgb: {34, 28, 24}
+      }
+    }
+    haystack : Haystack {
+      box.transform.Position: {12, 0, 7}
+    }
+    haystack_2 : Haystack {
+      box.transform.Position: {8.6, 0, 8.4}
+    }
+    haybale_1 : HayBale {
+      box.transform.Position: {3.2, 0, 0.2}
+      box.transform.Rotation: {0, -0.0705, 0}
+    }
+    haybale_2 : HayBale {
+      box.transform.Position: {4.2, 0, 0.2}
+      box.transform.Rotation: {0, -0.1397, 0}
+    }
+    haybale_3 : HayBale {
+      box.transform.Position: {3.7, 0.45, 0.2}
+      box.transform.Rotation: {0, 0.0604, 0}
+    }
+    haybale_4 : HayBale {
+      box.transform.Position: {3.4, 0, 1}
+      box.transform.Rotation: {0, -0.171, 0}
+    }
+    wagon : Wagon {
+      box.transform.Position: {-1, 0, 6}
+      box.transform.Rotation: {0, 0.5, 0}
+    }
+    well {
+      box.transform.Position: {-2, 0, -0.5}
+      ring {
+        box.transform.Position: {0, 0.4, 0}
+        box.geometry.Cylinder: {segments: 16, smooth: true, length: 0.8, radius: 0.85}
+        box.material.Rgb: {200, 192, 180}
+        box.material.PbrTextures: {albedo: stone, normal: stone_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2.5}
+      }
+      water {
+        box.transform.Position: {0, 0.6, 0}
+        box.geometry.Cylinder: {segments: 16, smooth: true, length: 0.42, radius: 0.7}
+        box.material.Rgb: {30, 40, 46}
+      }
+      post_l {
+        box.transform.Position: {-0.75, 1.4, 0}
+        box.geometry.Box: {0.14, 1.6, 0.14}
+        box.material.Rgb: {120, 90, 64}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      post_r {
+        box.transform.Position: {0.75, 1.4, 0}
+        box.geometry.Box: {0.14, 1.6, 0.14}
+        box.material.Rgb: {120, 90, 64}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      crank {
+        box.transform.Position: {0, 1.75, 0}
+        box.geometry.Box: {1.6, 0.08, 0.08}
+        box.material.Rgb: {100, 76, 54}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      roof_a {
+        box.transform.Position: {x: 0, y: 2.35, z: 0.34}
+        box.geometry.Box: {x: 1.96, y: 0.08, z: 0.9}
+        (IsA, Roof)
+        box.transform.Rotation: {0.7, 0, 0}
+        PbrTextures: {albedo: townv2_rooftiles.albedo_red, normal: townv2_rooftiles.normal}
+        Rgb: {r: 214, g: 200, b: 190}
+        texture.Mapping: {mode: MappingObject, size: 2.16}
+      }
+      roof_b {
+        box.transform.Position: {0, 2.35, -0.34}
+        box.geometry.Box: {2, 0.08, 0.9}
+        (IsA, Roof)
+        box.transform.Rotation: {-0.7, 0, 0}
+        PbrTextures: {albedo: townv2_rooftiles.albedo_red, normal: townv2_rooftiles.normal}
+        Rgb: {r: 214, g: 200, b: 190}
+        texture.Mapping: {mode: MappingObject, size: 2.16}
+      }
+    }
+    bucket : Bucket {
+      box.transform.Position: {-0.9, 0, 0.3}
+    }
+    trough : Trough {
+      box.transform.Position: {-12, 0, 3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    woodpile : Woodpile {
+      box.transform.Position: {-11.6, 0, -6}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    cart : HandCart {
+      box.transform.Position: {-5, 0, 3}
+      box.transform.Rotation: {0, -0.6, 0}
+    }
+    sack : Sack {
+      box.transform.Position: {2.5, 0, -0.8}
+    }
+    sack_2 : SackLying {
+      box.transform.Position: {2, 0, -0.1}
+      box.transform.Rotation: {0, 0.8, 0}
+    }
+    fence_1 : FencePicket {
+      box.transform.Position: {-13, 0, 11}
+    }
+    fence_2 : FencePicket {
+      box.transform.Position: {-11, 0, 11}
+    }
+    fence_3 : FencePicket {
+      box.transform.Position: {-9, 0, 11}
+    }
+    fence_4 : FencePicket {
+      box.transform.Position: {-7, 0, 11}
+    }
+    fence_5 : FencePicket {
+      box.transform.Position: {-5, 0, 11}
+    }
+    fence_6 : FencePicket {
+      box.transform.Position: {-3, 0, 11}
+    }
+    fence_7 : FencePicket {
+      box.transform.Position: {3, 0, 11}
+    }
+    fence_8 : FencePicket {
+      box.transform.Position: {5, 0, 11}
+    }
+    fence_9 : FencePicket {
+      box.transform.Position: {7, 0, 11}
+    }
+    fence_10 : FencePicket {
+      box.transform.Position: {9, 0, 11}
+    }
+    fence_11 : FencePicket {
+      box.transform.Position: {11, 0, 11}
+    }
+    fence_12 : FencePicket {
+      box.transform.Position: {13, 0, 11}
+    }
+    fence_13 : FencePicket {
+      box.transform.Position: {-14, 0, -9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_14 : FencePicket {
+      box.transform.Position: {14, 0, -9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_15 : FencePicket {
+      box.transform.Position: {-14, 0, -7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_16 : FencePicket {
+      box.transform.Position: {14, 0, -7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_17 : FencePicket {
+      box.transform.Position: {-14, 0, -5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_18 : FencePicket {
+      box.transform.Position: {14, 0, -5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_19 : FencePicket {
+      box.transform.Position: {-14, 0, -3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_20 : FencePicket {
+      box.transform.Position: {14, 0, -3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_21 : FencePicket {
+      box.transform.Position: {-14, 0, -1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_22 : FencePicket {
+      box.transform.Position: {14, 0, -1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_23 : FencePicket {
+      box.transform.Position: {-14, 0, 1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_24 : FencePicket {
+      box.transform.Position: {14, 0, 1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_25 : FencePicket {
+      box.transform.Position: {-14, 0, 3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_26 : FencePicket {
+      box.transform.Position: {14, 0, 3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_27 : FencePicket {
+      box.transform.Position: {-14, 0, 5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_28 : FencePicket {
+      box.transform.Position: {14, 0, 5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_29 : FencePicket {
+      box.transform.Position: {-14, 0, 7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_30 : FencePicket {
+      box.transform.Position: {14, 0, 7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_31 : FencePicket {
+      box.transform.Position: {-14, 0, 9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_32 : FencePicket {
+      box.transform.Position: {14, 0, 9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    tree_1 {
+      box.transform.Position: {-15.93, 0, -10.27}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.011, 0}
+        box.geometry.Cylinder: {length: 2.02176, radius: 0.157248, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.257, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.404, smooth: false}
+        box.material.Rgb: {80, 124, 53}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 0.6441, 0}
+      }
+    }
+    tree_2 {
+      box.transform.Position: {-16.83, 0, -5.16}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.077, 0}
+        box.geometry.Cylinder: {length: 2.15328, radius: 0.167477, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.469, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.49533, smooth: false}
+        box.material.Rgb: {81, 125, 53}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 1.2736, 0}
+      }
+    }
+    tree_3 {
+      box.transform.Position: {-15.35, 0, -0.75}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.07, 0}
+        box.geometry.Cylinder: {length: 2.14073, radius: 0.166501, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.449, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.48662, smooth: false}
+        box.material.Rgb: {84, 128, 55}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 1.749, 0}
+      }
+    }
+    tree_4 {
+      box.transform.Position: {-16.88, 0, 5.17}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.008, 0}
+        box.geometry.Cylinder: {length: 2.0157, radius: 0.156777, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.248, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.39979, smooth: false}
+        box.material.Rgb: {71, 115, 48}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 0.1397, 0}
+      }
+    }
+    tree_5 {
+      box.transform.Position: {-15.28, 0, 9.58}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.042, 0}
+        box.geometry.Cylinder: {length: 2.08386, radius: 0.162078, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.357, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.44713, smooth: false}
+        box.material.Rgb: {67, 111, 46}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 1.7127, 0}
+      }
+    }
+  }
+  farmstead_sw {
+    box.transform.Position: {-140, 0.8, 104}
+    box.transform.Rotation: {0, 1.5708, 0}
+    yard {
+      box.transform.Position: {0, 0.03, 0}
+      box.geometry.Box: {28, 0.06, 22}
+      box.material.Rgb: {170, 142, 106}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: plaster, normal: plaster_n}
+      box.material.texture.Mapping: {mode: MappingWorld, size: 6}
+    }
+    farmhouse : House {
+      box.transform.Position: {-7, 0, -6.5}
+    }
+    barn {
+      box.transform.Position: {7, 0, -5.5}
+      plinth {
+        box.transform.Position: {0, 0.25, 0}
+        box.geometry.Box: {12.4, 0.5, 8.4}
+        box.material.Rgb: {170, 160, 148}
+        box.material.PbrTextures: {albedo: stone, normal: stone_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2.5}
+      }
+      body {
+        box.transform.Position: {x: 0, y: 2.75, z: 0}
+        box.geometry.Box: {x: 11.96, y: 4.5, z: 8}
+        box.material.Rgb: {150, 92, 70}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      gable {
+        box.transform.Position: {0, 6.37, 0}
+        box.geometry.TrianglePrism: {8, 2.75, 12}
+        box.material.Rgb: {150, 92, 70}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      roof_s {
+        box.transform.Position: {0, 6.45, 2.15}
+        box.geometry.Box: {13, 0.2, 5.6}
+        (IsA, Roof)
+        box.transform.Rotation: {0.6, 0, 0}
+      }
+      roof_n {
+        box.transform.Position: {0, 6.45, -2.15}
+        box.geometry.Box: {13, 0.2, 5.6}
+        (IsA, Roof)
+        box.transform.Rotation: {-0.6, 0, 0}
+      }
+      door {
+        box.transform.Position: {0, 2.1, 4.03}
+        box.geometry.Box: {3.8, 3.6, 0.1}
+        box.material.Rgb: {92, 62, 44}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      door_beam {
+        box.transform.Position: {0, 4.05, 4.08}
+        box.geometry.Box: {4.4, 0.25, 0.14}
+        box.material.Rgb: {80, 56, 40}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      hayloft {
+        box.transform.Position: {0, 5.6, 4.03}
+        box.geometry.Box: {1.4, 1.2, 0.1}
+        box.material.Rgb: {34, 28, 24}
+      }
+    }
+    haystack : Haystack {
+      box.transform.Position: {12, 0, 7}
+    }
+    haystack_2 : Haystack {
+      box.transform.Position: {8.6, 0, 8.4}
+    }
+    haybale_1 : HayBale {
+      box.transform.Position: {3.2, 0, 0.2}
+      box.transform.Rotation: {0, -0.1093, 0}
+    }
+    haybale_2 : HayBale {
+      box.transform.Position: {4.2, 0, 0.2}
+      box.transform.Rotation: {0, 0.1849, 0}
+    }
+    haybale_3 : HayBale {
+      box.transform.Position: {3.7, 0.45, 0.2}
+      box.transform.Rotation: {0, -0.1495, 0}
+    }
+    haybale_4 : HayBale {
+      box.transform.Position: {3.4, 0, 1}
+      box.transform.Rotation: {0, 0.0819, 0}
+    }
+    wagon : Wagon {
+      box.transform.Position: {-1, 0, 6}
+      box.transform.Rotation: {0, 0.5, 0}
+    }
+    well {
+      box.transform.Position: {-2, 0, -0.5}
+      ring {
+        box.transform.Position: {0, 0.4, 0}
+        box.geometry.Cylinder: {segments: 16, smooth: true, length: 0.8, radius: 0.85}
+        box.material.Rgb: {200, 192, 180}
+        box.material.PbrTextures: {albedo: stone, normal: stone_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2.5}
+      }
+      water {
+        box.transform.Position: {0, 0.6, 0}
+        box.geometry.Cylinder: {segments: 16, smooth: true, length: 0.42, radius: 0.7}
+        box.material.Rgb: {30, 40, 46}
+      }
+      post_l {
+        box.transform.Position: {-0.75, 1.4, 0}
+        box.geometry.Box: {0.14, 1.6, 0.14}
+        box.material.Rgb: {120, 90, 64}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      post_r {
+        box.transform.Position: {0.75, 1.4, 0}
+        box.geometry.Box: {0.14, 1.6, 0.14}
+        box.material.Rgb: {120, 90, 64}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      crank {
+        box.transform.Position: {0, 1.75, 0}
+        box.geometry.Box: {1.6, 0.08, 0.08}
+        box.material.Rgb: {100, 76, 54}
+        box.material.PbrTextures: {albedo: wood, normal: wood_n}
+        box.material.texture.Mapping: {mode: MappingFit}
+      }
+      roof_a {
+        box.transform.Position: {x: 0, y: 2.35, z: 0.34}
+        box.geometry.Box: {x: 1.96, y: 0.08, z: 0.9}
+        (IsA, Roof)
+        box.transform.Rotation: {0.7, 0, 0}
+        PbrTextures: {albedo: townv2_rooftiles.albedo_red, normal: townv2_rooftiles.normal}
+        Rgb: {r: 214, g: 200, b: 190}
+        texture.Mapping: {mode: MappingObject, size: 2.16}
+      }
+      roof_b {
+        box.transform.Position: {0, 2.35, -0.34}
+        box.geometry.Box: {2, 0.08, 0.9}
+        (IsA, Roof)
+        box.transform.Rotation: {-0.7, 0, 0}
+        PbrTextures: {albedo: townv2_rooftiles.albedo_red, normal: townv2_rooftiles.normal}
+        Rgb: {r: 214, g: 200, b: 190}
+        texture.Mapping: {mode: MappingObject, size: 2.16}
+      }
+    }
+    bucket : Bucket {
+      box.transform.Position: {-0.9, 0, 0.3}
+    }
+    trough : Trough {
+      box.transform.Position: {-12, 0, 3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    woodpile : Woodpile {
+      box.transform.Position: {-11.6, 0, -6}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    cart : HandCart {
+      box.transform.Position: {-5, 0, 3}
+      box.transform.Rotation: {0, -0.6, 0}
+    }
+    sack : Sack {
+      box.transform.Position: {2.5, 0, -0.8}
+    }
+    sack_2 : SackLying {
+      box.transform.Position: {2, 0, -0.1}
+      box.transform.Rotation: {0, 0.8, 0}
+    }
+    fence_1 : FencePicket {
+      box.transform.Position: {-13, 0, 11}
+    }
+    fence_2 : FencePicket {
+      box.transform.Position: {-11, 0, 11}
+    }
+    fence_3 : FencePicket {
+      box.transform.Position: {-9, 0, 11}
+    }
+    fence_4 : FencePicket {
+      box.transform.Position: {-7, 0, 11}
+    }
+    fence_5 : FencePicket {
+      box.transform.Position: {-5, 0, 11}
+    }
+    fence_6 : FencePicket {
+      box.transform.Position: {-3, 0, 11}
+    }
+    fence_7 : FencePicket {
+      box.transform.Position: {3, 0, 11}
+    }
+    fence_8 : FencePicket {
+      box.transform.Position: {5, 0, 11}
+    }
+    fence_9 : FencePicket {
+      box.transform.Position: {7, 0, 11}
+    }
+    fence_10 : FencePicket {
+      box.transform.Position: {9, 0, 11}
+    }
+    fence_11 : FencePicket {
+      box.transform.Position: {11, 0, 11}
+    }
+    fence_12 : FencePicket {
+      box.transform.Position: {13, 0, 11}
+    }
+    fence_13 : FencePicket {
+      box.transform.Position: {-14, 0, -9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_14 : FencePicket {
+      box.transform.Position: {14, 0, -9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_15 : FencePicket {
+      box.transform.Position: {-14, 0, -7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_16 : FencePicket {
+      box.transform.Position: {14, 0, -7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_17 : FencePicket {
+      box.transform.Position: {-14, 0, -5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_18 : FencePicket {
+      box.transform.Position: {14, 0, -5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_19 : FencePicket {
+      box.transform.Position: {-14, 0, -3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_20 : FencePicket {
+      box.transform.Position: {14, 0, -3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_21 : FencePicket {
+      box.transform.Position: {-14, 0, -1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_22 : FencePicket {
+      box.transform.Position: {14, 0, -1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_23 : FencePicket {
+      box.transform.Position: {-14, 0, 1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_24 : FencePicket {
+      box.transform.Position: {14, 0, 1}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_25 : FencePicket {
+      box.transform.Position: {-14, 0, 3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_26 : FencePicket {
+      box.transform.Position: {14, 0, 3}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_27 : FencePicket {
+      box.transform.Position: {-14, 0, 5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_28 : FencePicket {
+      box.transform.Position: {14, 0, 5}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_29 : FencePicket {
+      box.transform.Position: {-14, 0, 7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_30 : FencePicket {
+      box.transform.Position: {14, 0, 7}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_31 : FencePicket {
+      box.transform.Position: {-14, 0, 9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    fence_32 : FencePicket {
+      box.transform.Position: {14, 0, 9}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    tree_1 {
+      box.transform.Position: {-16.83, 0, -10.51}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.35, 0}
+        box.geometry.Cylinder: {length: 2.69937, radius: 0.209951, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 4.349, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.87456, smooth: false}
+        box.material.Rgb: {70, 114, 48}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 1.2021, 0}
+      }
+    }
+    tree_2 {
+      box.transform.Position: {-16.94, 0, -5.03}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.131, 0}
+        box.geometry.Cylinder: {length: 2.26114, radius: 0.175867, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.643, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.57024, smooth: false}
+        box.material.Rgb: {82, 126, 54}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 0.5767, 0}
+      }
+    }
+    tree_3 {
+      box.transform.Position: {-15.34, 0, -0.82}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.074, 0}
+        box.geometry.Cylinder: {length: 2.14861, radius: 0.167114, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.462, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.49209, smooth: false}
+        box.material.Rgb: {64, 108, 45}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 2.1035, 0}
+      }
+    }
+    tree_4 {
+      box.transform.Position: {-15.96, 0, 4.95}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.318, 0}
+        box.geometry.Cylinder: {length: 2.63603, radius: 0.205025, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 4.247, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.83058, smooth: false}
+        box.material.Rgb: {87, 131, 56}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 0.3412, 0}
+      }
+    }
+    tree_5 {
+      box.transform.Position: {-16.48, 0, 10.98}
+      trunk {
+        box.material.PbrTextures: {albedo: vegetation.bark, normal: vegetation.bark_n}
+        box.material.texture.Mapping: {mode: MappingFit, size: 1.0}
+        box.transform.Position: {0, 1.013, 0}
+        box.geometry.Cylinder: {length: 2.02542, radius: 0.157533, smooth: true}
+        box.material.Rgb: {91, 64, 41}
+      }
+      crown {
+        box.material.PbrTextures: {albedo: vegetation.leaf, normal: vegetation.leaf_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 1.0}
+        box.transform.Position: {0, 3.263, 0}
+        box.geometry.IcoSphere: {segments: 1, radius: 1.40654, smooth: false}
+        box.material.Rgb: {83, 127, 54}
+        box.transform.Scale: {y: 0.9}
+        box.transform.Rotation: {0, 2.4886, 0}
+      }
+    }
+  }
+  orchard {
+    box.transform.Position: {-178, 0.8, -128}
+    hedge_1 {
+      box.transform.Position: {0, 0.55, 31}
+      box.geometry.Box: {62, 1.1, 1}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+    }
+    hedge_4 {
+      box.transform.Position: {-31, 0.55, 6}
+      box.geometry.Box: {48, 1.1, 1}
+      box.material.Rgb: {120, 150, 96}
+      box.material.PbrMaterial: {metallic: 0, roughness: 1}
+      box.material.PbrTextures: {albedo: grass}
+      box.material.texture.Mapping: {mode: MappingObject, size: 2}
+      box.geometry.Bevel: {radius: 0.3, segments: 2}
+      box.transform.Rotation: {0, 1.5708, 0}
+    }
+    crate_1 : CrateSmall {
+      box.transform.Position: {-32, 0, -25}
+    }
+    crate_2 : CrateSmall {
+      box.transform.Position: {-32, 0, -23.4}
+      box.transform.Rotation: {0, 0.3, 0}
+    }
+    crate_3 : CrateSmall {
+      box.transform.Position: {-31.2, 0, -24.2}
+      box.transform.Rotation: {0, 0.6, 0}
+    }
+    basket : BasketFruit {
+      box.transform.Position: {-33, 0, -20}
+    }
+    ladder_cart : HandCart {
+      box.transform.Position: {-34, 0, -16}
+      box.transform.Rotation: {0, 1.2, 0}
+    }
+  }
+  corner_fields {
+    se {
+      box.transform.Position: {54, 0.8, 34}
+      field_1 {
+        box.transform.Position: {91.5, 0.1, 137.5}
+        box.geometry.Box: {35, 0.2, 7}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      field_2 {
+        box.transform.Position: {101.4, 0.04, 137.5}
+        box.geometry.Box: {35, 0.08, 11}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_soil, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      hedge_2 {
+        box.transform.Position: {107.8, 0.5, 137.5}
+        box.geometry.Box: {35, 1, 0.9}
+        box.material.Rgb: {120, 150, 96}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2}
+        box.geometry.Bevel: {radius: 0.3, segments: 2}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      field_3 {
+        box.transform.Position: {112.2, 0.06, 137.5}
+        box.geometry.Box: {35, 0.12, 7}
+        box.material.Rgb: {214, 240, 180}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+    }
+    se_b {
+      box.transform.Position: {56, 0.8, 66}
+      field_1 {
+        box.transform.Position: {136.5, 0.21, 91.5}
+        box.geometry.Box: {37, 0.42, 7}
+        box.material.Rgb: {236, 232, 204}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      }
+      hedge_1 {
+        box.transform.Position: {136.5, 0.5, 95.9}
+        box.geometry.Box: {37, 1, 0.9}
+        box.material.Rgb: {120, 150, 96}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2}
+        box.geometry.Bevel: {radius: 0.3, segments: 2}
+      }
+      field_2 {
+        box.transform.Position: {136.5, 0.04, 101.3}
+        box.geometry.Box: {37, 0.08, 9}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_soil, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      }
+      field_3 {
+        box.transform.Position: {136.5, 0.025, 110.35}
+        box.geometry.Box: {37, 0.05, 7.3}
+        box.material.Rgb: {238, 232, 186}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+      }
+    }
+    nw {
+      box.transform.Position: {-22, 0.8, 12}
+      field_1 {
+        box.transform.Position: {-150.5, 0.025, -135.5}
+        box.geometry.Box: {39, 0.05, 9}
+        box.material.Rgb: {238, 232, 186}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      hedge_1 {
+        box.transform.Position: {-145.1, 0.5, -135.5}
+        box.geometry.Box: {39, 1, 0.9}
+        box.material.Rgb: {120, 150, 96}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2}
+        box.geometry.Bevel: {radius: 0.3, segments: 2}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      field_2 {
+        box.transform.Position: {-138.7, 0.04, -135.5}
+        box.geometry.Box: {39, 0.08, 11}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_soil, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      hedge_2 {
+        box.transform.Position: {-132.3, 0.5, -135.5}
+        box.geometry.Box: {39, 1, 0.9}
+        box.material.Rgb: {120, 150, 96}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2}
+        box.geometry.Bevel: {radius: 0.3, segments: 2}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      field_3 {
+        box.transform.Position: {-126.7, 0.1, -135.5}
+        box.geometry.Box: {39, 0.2, 9.4}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+    }
+    nw_b {
+      box.transform.Position: {4, 0.8, -50}
+      field_1 {
+        box.transform.Position: {-102, 0.1, -149.5}
+        box.geometry.Box: {28, 0.2, 11}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      }
+      field_2 {
+        box.transform.Position: {-102, 0.21, -139.6}
+        box.geometry.Box: {28, 0.42, 7}
+        box.material.Rgb: {236, 232, 204}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      }
+      field_3 {
+        box.transform.Position: {-102, 0.04, -131.7}
+        box.geometry.Box: {28, 0.08, 7}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_soil, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      }
+      field_4 {
+        box.transform.Position: {-102, 0.025, -123.8}
+        box.geometry.Box: {28, 0.05, 7}
+        box.material.Rgb: {238, 232, 186}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+      }
+      field_5 {
+        box.transform.Position: {-102, 0.125, -116.7}
+        box.geometry.Box: {28, 0.25, 5.4}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_flowers, normal: farmland_flowers_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 12}
+      }
+    }
+    sw {
+      box.transform.Position: {16, 0.8, 60}
+      field_1 {
+        box.transform.Position: {-150.5, 0.025, 121.5}
+        box.geometry.Box: {67, 0.05, 9}
+        box.material.Rgb: {238, 232, 186}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      field_2 {
+        box.transform.Position: {-141.6, 0.21, 121.5}
+        box.geometry.Box: {67, 0.42, 7}
+        box.material.Rgb: {236, 232, 204}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      field_3 {
+        box.transform.Position: {-132.7, 0.025, 121.5}
+        box.geometry.Box: {67, 0.05, 9}
+        box.material.Rgb: {238, 232, 186}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingWorld, size: 4}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+      hedge_3 {
+        box.transform.Position: {-127.3, 0.5, 121.5}
+        box.geometry.Box: {67, 1, 0.9}
+        box.material.Rgb: {120, 150, 96}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2}
+        box.geometry.Bevel: {radius: 0.3, segments: 2}
+        box.transform.Rotation: {0, 1.5708, 0}
+      }
+    }
+    sw_b {
+      box.transform.Position: {56, 0.8, 56}
+      field_1 {
+        box.transform.Position: {-104, 0.21, 125.5}
+        box.geometry.Box: {32, 0.42, 11}
+        box.material.Rgb: {236, 232, 204}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_wheat, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      }
+      field_2 {
+        box.transform.Position: {-104, 0.125, 136.4}
+        box.geometry.Box: {32, 0.25, 9}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_flowers, normal: farmland_flowers_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 12}
+      }
+      field_3 {
+        box.transform.Position: {-104, 0.1, 145.3}
+        box.geometry.Box: {32, 0.2, 7}
+        box.material.Rgb: {255, 255, 255}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: farmland_greens, normal: farmland_rows_n}
+        box.material.texture.Mapping: {mode: MappingObject, size: 8}
+      }
+      hedge_3 {
+        box.transform.Position: {-104, 0.5, 149.7}
+        box.geometry.Box: {32, 1, 0.9}
+        box.material.Rgb: {120, 150, 96}
+        box.material.PbrMaterial: {metallic: 0, roughness: 1}
+        box.material.PbrTextures: {albedo: grass}
+        box.material.texture.Mapping: {mode: MappingObject, size: 2}
+        box.geometry.Bevel: {radius: 0.3, segments: 2}
+      }
+    }
+  }
+}

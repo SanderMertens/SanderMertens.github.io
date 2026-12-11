@@ -1,0 +1,102 @@
+include vegetation
+
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.camera
+using box.view
+using box.light
+using box.effects
+using box.atmosphere
+using box.surface
+using box.controllers
+using vegetation
+
+$ {
+  Wind: {direction: {1, 0.3}, speed: 2, gust: 0.5, gust_scale: 30}
+}
+
+shaders {
+  opaque { MeshShader: {surfaces: true} }
+  plants { MeshShader: {vertex_data: true, wind: true} }
+}
+
+window {
+  Surface: {width: 1600, height: 900, vsync: true}
+}
+
+sun {
+  DirectionalLight: {intensity: 3 * PI}
+  Rgb: {255, 240, 220}
+}
+
+sky {
+  Atmosphere: {sun: sun}
+  Environment: {resolution: 256}
+  TimeOfDay: {hour: 17.3, day_of_year: 230, latitude: 48, north: 200, sun: sun}
+}
+
+camera {
+  Position: {0, 5, 24}
+  Rotation: {-0.12, 0, 0}
+  Camera: {fov: 60, near_: 0.1, far_: 1000}
+  CameraController: {speed: 6}
+}
+
+view {
+  gtao { Gtao: {radius: 0.5, final_value_power: 2.2} }
+  exposure { AutoExposure: {} }
+  tonemap { Tonemap: {auto_exposure: exposure} }
+  smaa { Smaa: {} }
+  View: {
+    camera: camera,
+    lighting: {enabled: true, atmosphere: true, environment: {source: sky, intensity: 0.6, background: false}},
+    shadows: {enabled: true, cascades: 4, resolution: 2048, max_distance: 120},
+    effects: [{effect: gtao}, {effect: sky}, {effect: tonemap}, {effect: smaa}]
+  }
+}
+
+preview_grass_h { box.texture.Gen: {width: 512, seed: 3, layers: [{kind: GenNoise, frequency: 8, octaves: 5, amount: 1}, {kind: GenNoise, frequency: 96, octaves: 2, amount: 0.3}]} }
+preview_grass { box.texture.Gen: {source: preview_grass_h, output: GenAlbedo, colors: [{0, {58, 78, 34}}, {0.5, {86, 112, 50}}, {1, {122, 136, 68}}]} }
+
+house {
+  Position: {-11, 0, -9}
+  walls { Position: {0, 2, 0}; Box: {6, 4, 5}; Rgb: {226, 214, 190} }
+  roof { Position: {0, 5.2, 0}; TrianglePrism: {6.8, 2.4, 5.6}; Rgb: {150, 66, 44} }
+}
+
+ground {
+  Position: {0, -0.1, 0}
+  Box: {120, 0.2, 120}
+  Rgb: {255, 255, 255}
+  PbrMaterial: {roughness: 1}
+  PbrTextures: {albedo: preview_grass}
+  texture.Mapping: {mode: MappingWorld, size: 4}
+}
+
+trees {
+  Oak oak(seed: 1) { Position: {-16, 0, 0} }
+  Birch birch(seed: 2) { Position: {-8, 0, 0} }
+  FruitTree fruit(seed: 3) { Position: {-2, 0, 0} }
+  Spruce spruce(seed: 4) { Position: {4, 0, 0} }
+  Pine pine(seed: 7) { Position: {10, 0, -1} }
+  Oak oak_small(seed: 5, height: 6) { Position: {-21, 0, 5} }
+  Birch birch_2(seed: 6, height: 7.5) { Position: {16, 0, -1} }
+}
+
+small {
+  Bush bush(seed: 1) { Position: {-6, 0, 8} }
+  Bush bush_2(seed: 2, height: 0.9, width: 1.2) { Position: {-4, 0, 9} }
+  Hedge hedge(seed: 3) { Position: {0, 0, 8} }
+  Rock boulder(seed: 1, size: 1.6) { Position: {4, 0, 8} }
+  Rock slab(seed: 2, size: 1.2, flatness: 0.8) { Position: {6, 0, 9} }
+  Rock stone(seed: 3, size: 0.6, roughness: 0.9) { Position: {7.4, 0, 8} }
+  Grass grass(seed: 1) { Position: {-1, 0, 13} }
+  Grass grass_2(seed: 2, height: 0.8) { Position: {-0.3, 0, 13.4} }
+  Flowers daisies(seed: 1) { Position: {0.6, 0, 13} }
+  Flowers buttercups(seed: 2, petal_material: PetalsYellow) { Position: {1.3, 0, 13.3} }
+  Flowers poppies(seed: 3, petal_material: PetalsRed, height: 0.55) { Position: {2, 0, 13} }
+  Flowers cornflowers(seed: 4, petal_material: PetalsBlue) { Position: {2.7, 0, 13.3} }
+}

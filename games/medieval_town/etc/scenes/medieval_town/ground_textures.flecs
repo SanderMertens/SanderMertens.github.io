@@ -1,0 +1,856 @@
+using box.surface
+using box.texture
+using box.material
+
+moat_mud {
+  uv { box.texture.nodes.Coords: {} }
+  grid { box.texture.nodes.Multiply: {a: uv, b_value: {4, 4, 1, 1}} }
+  cell { box.texture.nodes.Floor: {input: grid} }
+  local { box.texture.nodes.Fract: {input: grid} }
+  half { box.texture.nodes.Multiply: {a: cell, b_value: {0.5, 0.5, 0, 0}} }
+  high { box.texture.nodes.Floor: {input: half} }
+  twice { box.texture.nodes.Multiply: {a: high, b_value: {2, 2, 0, 0}} }
+  low { box.texture.nodes.Subtract: {a: cell, b: twice} }
+  fx { box.texture.nodes.Split: {input: local, channel: ChannelR} }
+  fy { box.texture.nodes.Split: {input: local, channel: ChannelG} }
+  top_left { box.texture.nodes.Split: {input: low, channel: ChannelR} }
+  top_right { box.texture.nodes.Split: {input: high, channel: ChannelR} }
+  bottom_left { box.texture.nodes.Split: {input: low, channel: ChannelG} }
+  bottom_right { box.texture.nodes.Split: {input: high, channel: ChannelG} }
+  top { box.texture.nodes.Mix: {a: top_left, b: top_right, factor: fx} }
+  bottom { box.texture.nodes.Mix: {a: bottom_left, b: bottom_right, factor: fx} }
+  corners { box.texture.nodes.Mix: {a: top, b: bottom, factor: fy} }
+  ragged { box.texture.nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 71} }
+  shift {
+    box.texture.nodes.Remap: {
+      input: ragged, from_min: 0, from_max: 1, to_min: -0.4, to_max: 0.4
+    }
+  }
+
+  edge { box.texture.nodes.Add: {a: corners, b: shift} }
+  cover {
+    box.texture.nodes.Smoothstep: {
+      input: edge, edge0_value: {0.46, 0, 0, 0}, edge1_value: {0.54, 0, 0, 0}
+    }
+  }
+
+  mud { box.texture.nodes.Noise: {coords: grid, frequency: 3, octaves: 5, seed: 72} }
+  ooze { box.texture.nodes.Noise: {coords: grid, frequency: 18, octaves: 3, seed: 73} }
+  wet { box.texture.nodes.Noise: {coords: uv, frequency: 3, octaves: 3, seed: 74} }
+  pool { box.texture.nodes.Smoothstep: {input: wet, edge0_value: {0.56, 0, 0, 0}, edge1_value: {0.6, 0, 0, 0}} }
+  moss { box.texture.nodes.Smoothstep: {
+    input: mud,
+    edge0_value: {x: 0.56},
+    edge1_value: {x: 0.7}
+  } }
+  ground { box.texture.nodes.Mix: {a: mud, b: ooze, factor_value: {0.35, 0, 0, 0}} }
+  dark { box.texture.nodes.Remap: {input: ground, from_min: 0, from_max: 1, to_min: 0.1, to_max: 0.55} }
+  green { box.texture.nodes.Mix: {a: dark, b_value: {0.75, 0, 0, 0}, factor: moss} }
+  shade { box.texture.nodes.Mix: {a: green, b_value: {0.95, 0, 0, 0}, factor: pool} }
+  color {
+    box.texture.nodes.Ramp: {
+      input: shade, keys: [
+        {position: 0.1, color: {r: 58, g: 44, b: 32}},
+        {position: 0.35, color: {r: 90, g: 70, b: 50}},
+        {position: 0.55, color: {r: 116, g: 94, b: 66}},
+        {position: 0.75, color: {r: 86, g: 96, b: 50}},
+        {position: 0.95, color: {r: 50, g: 52, b: 50}}
+      ]
+    }
+  }
+  dry { box.texture.nodes.Remap: {input: pool, from_min: 0, from_max: 1, to_min: 1, to_max: 0} }
+  relief { box.texture.nodes.Multiply: {a: ground, b: dry} }
+  height { box.texture.nodes.Multiply: {a: relief, b_value: {0.8, 0, 0, 0}} }
+  bumps { box.texture.nodes.Normal: {height: height, strength: 2.4} }
+
+  opaque { box.texture.nodes.Multiply: {a: color, b_value: {1, 1, 1, 0}} }
+  alpha { box.texture.nodes.Combine: {a: cover} }
+  tinted { box.texture.nodes.Add: {a: opaque, b: alpha} }
+  moat_mud_albedo { box.texture.Graph: {output: tinted, width: 512} }
+  moat_mud_normal { box.texture.Graph: {output: bumps, width: 512, format: GraphLinear} }
+  box.material.PbrTextures: {albedo: moat_mud_albedo, normal: moat_mud_normal}
+}
+
+square_paving {
+  uv { nodes.Coords: {} }
+  grid { nodes.Multiply: {a: uv, b_value: {4, 4, 1, 1}} }
+  cell { nodes.Floor: {input: grid} }
+  local { nodes.Fract: {input: grid} }
+  half { nodes.Multiply: {a: cell, b_value: {0.5, 0.5, 0, 0}} }
+  high { nodes.Floor: {input: half} }
+  twice { nodes.Multiply: {a: high, b_value: {2, 2, 0, 0}} }
+  low { nodes.Subtract: {a: cell, b: twice} }
+  fx { nodes.Split: {input: local, channel: ChannelR} }
+  fy { nodes.Split: {input: local, channel: ChannelG} }
+  top_left { nodes.Split: {input: low, channel: ChannelR} }
+  top_right { nodes.Split: {input: high, channel: ChannelR} }
+  bottom_left { nodes.Split: {input: low, channel: ChannelG} }
+  bottom_right { nodes.Split: {input: high, channel: ChannelG} }
+  top { nodes.Mix: {a: top_left, b: top_right, factor: fx} }
+  bottom { nodes.Mix: {a: bottom_left, b: bottom_right, factor: fx} }
+  corners { nodes.Mix: {a: top, b: bottom, factor: fy} }
+  ragged { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 60} }
+  shift {
+    nodes.Remap: {
+      input: ragged, from_min: 0, from_max: 1, to_min: -0.2, to_max: 0.2
+    }
+  }
+
+  edge { nodes.Add: {a: corners, b: shift} }
+  cover {
+    nodes.Smoothstep: {
+      input: edge, edge0_value: {0.46, 0, 0, 0}, edge1_value: {0.54, 0, 0, 0}
+    }
+  }
+
+  wob0 { nodes.Noise: {coords: grid, frequency: 2, octaves: 2, seed: 14, channels: 3} }
+  warp0 { nodes.Warp: {coords: grid, offset: wob0, amount_value: 0.012} }
+  wob { nodes.Noise: {coords: grid, frequency: 4, octaves: 3, seed: 14, channels: 3} }
+  warped { nodes.Warp: {coords: warp0, offset: wob, amount_value: 0.01} }
+
+  stones { nodes.Rubble: {coords: warped, courses: 4, per_course: 3, course_variation: 0.3,
+    length_variation: 0.55, split: 0.22, merge: 0.05, gap: 0.009, radius: 0.016, seed: 14} }
+  inside { nodes.Rubble: {coords: warped, courses: 4, per_course: 3, course_variation: 0.3,
+    length_variation: 0.55, split: 0.22, merge: 0.05, gap: 0.009, radius: 0.016, seed: 14,
+    output: RubbleLocal} }
+  edge_d { nodes.Split: {input: stones, channel: ChannelR} }
+  id { nodes.Split: {input: stones, channel: ChannelG} }
+  dice { nodes.Hash: {input: id, seed: 11} }
+  lift { nodes.Split: {input: dice, channel: ChannelR} }
+  tone { nodes.Split: {input: dice, channel: ChannelG} }
+  tint { nodes.Split: {input: dice, channel: ChannelB} }
+  slant { nodes.Split: {input: dice, channel: ChannelA} }
+  iu { nodes.Split: {input: inside, channel: ChannelR} }
+  iv { nodes.Split: {input: inside, channel: ChannelG} }
+
+  id4 { nodes.Splat: {in: id} }
+  offs { nodes.Multiply: {a: id4, b_value: {37, 19, 0, 0}} }
+  stone_uv { nodes.Add: {a: warped, b: offs} }
+
+  joint_n { nodes.Noise: {coords: grid, frequency: 6, octaves: 2, seed: 15} }
+  joint_w { nodes.Remap: {input: joint_n, from_min: 0, from_max: 1, to_min: -0.004, to_max: 0.006} }
+  edge_j { nodes.Add: {a: edge_d, b: joint_w} }
+  chips_n { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 4, seed: 31} }
+  chips { nodes.Remap: {input: chips_n, from_min: 0.3, from_max: 0.7, to_min: -0.009, to_max: 0.004} }
+  worn_edge { nodes.Add: {a: edge_j, b: chips} }
+  dome { nodes.Curve: {input: worn_edge, curve: {kind: CurveCatmullRom, keys: [{-0.006, 0}, {0, 0.04}, {0.003, 0.4}, {0.007, 0.74}, {0.012, 0.92}, {0.02, 1}, {0.6, 1}]}} }
+
+  bulge { nodes.Noise: {coords: stone_uv, frequency: 4, octaves: 2, seed: 41} }
+  facet { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, gain: 0.45, seed: 43,
+    fractal: NoiseRidged} }
+  bumps { nodes.Mix: {a: bulge, b: facet, factor_value: {0.3, 0, 0, 0}} }
+  bulge_k { nodes.Remap: {input: bumps, from_min: 0.1, from_max: 0.9, to_min: 0.82, to_max: 1,
+    clamp: true} }
+  lift_k { nodes.Remap: {input: lift, from_min: 0, from_max: 1, to_min: 0.86, to_max: 1} }
+  tilt_x { nodes.Remap: {input: tint, from_min: 0, from_max: 1, to_min: -0.06, to_max: 0.06} }
+  tilt_y { nodes.Remap: {input: slant, from_min: 0, from_max: 1, to_min: -0.06, to_max: 0.06} }
+  du { nodes.Subtract: {a: iu, b_value: {0.5, 0, 0, 0}} }
+  dv { nodes.Subtract: {a: iv, b_value: {0.5, 0, 0, 0}} }
+  tilt_u { nodes.Multiply: {a: du, b: tilt_x} }
+  tilt_v { nodes.Multiply: {a: dv, b: tilt_y} }
+  tilt0 { nodes.Add: {a: tilt_u, b: tilt_v} }
+  tilt_d { nodes.Multiply: {a: tilt0, b: dome} }
+  face0 { nodes.Multiply: {a: dome, b: bulge_k} }
+  face1 { nodes.Multiply: {a: face0, b: lift_k} }
+  face { nodes.Add: {a: face1, b: tilt_d} }
+
+  pits_c { nodes.Cells: {coords: stone_uv, distance: CellsNearest, count: 1200, seed: 51} }
+  pits_d { nodes.Split: {input: pits_c, channel: ChannelR} }
+  pits_r { nodes.Split: {input: pits_c, channel: ChannelB} }
+  pit_size { nodes.Remap: {input: pits_r, from_min: 0, from_max: 1, to_min: 0.08, to_max: 0.22} }
+  pit_hole { nodes.Smoothstep: {input: pits_d, edge0: pit_size, edge1_value: {0.04, 0, 0, 0}} }
+  pit_keep { nodes.Step: {input: pits_r, edge_value: {0.9, 0, 0, 0}} }
+  pits { nodes.Multiply: {a: pit_hole, b: pit_keep} }
+  pits_h { nodes.Multiply: {a: pits, b_value: {-0.03, 0, 0, 0}} }
+  grain { nodes.Noise: {coords: stone_uv, frequency: 80, octaves: 4, seed: 53} }
+  grain_h { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: -0.02, to_max: 0.02} }
+  speck { nodes.Noise: {coords: stone_uv, frequency: 160, octaves: 2, seed: 57} }
+  speck_h { nodes.Remap: {input: speck, from_min: 0, from_max: 1, to_min: -0.014, to_max: 0.014} }
+  cracks_c { nodes.Cells: {coords: stone_uv, distance: CellsEdge, edge: 0.04, count: 40, seed: 59} }
+  cracks_d { nodes.Split: {input: cracks_c, channel: ChannelR} }
+  cracks_w { nodes.Noise: {coords: stone_uv, frequency: 5, octaves: 2, seed: 63} }
+  cracks_k { nodes.Smoothstep: {input: cracks_w, edge0_value: {0.58, 0, 0, 0},
+    edge1_value: {0.7, 0, 0, 0}} }
+  cracks_i { nodes.Remap: {input: cracks_d, from_min: 0, from_max: 1, to_min: 1, to_max: 0} }
+  cracks { nodes.Multiply: {a: cracks_i, b: cracks_k} }
+  cracks_h { nodes.Multiply: {a: cracks, b_value: {-0.07, 0, 0, 0}} }
+  detail1 { nodes.Add: {a: pits_h, b: grain_h} }
+  detail2 { nodes.Add: {a: detail1, b: speck_h} }
+  detail0 { nodes.Add: {a: detail2, b: cracks_h} }
+  detail { nodes.Multiply: {a: detail0, b: dome} }
+  stone_h0 { nodes.Multiply: {a: face, b_value: {0.9, 0, 0, 0}} }
+  stone_h1 { nodes.Add: {a: stone_h0, b_value: {0.08, 0, 0, 0}} }
+  stone_h { nodes.Add: {a: stone_h1, b: detail} }
+
+  sand_n { nodes.Noise: {coords: grid, frequency: 72, octaves: 3, seed: 61} }
+  sand_h { nodes.Remap: {input: sand_n, from_min: 0, from_max: 1, to_min: 0.0, to_max: 0.12} }
+  relief { nodes.Max: {a: stone_h, b: sand_h} }
+
+  curvature { nodes.Curvature: {height: relief, strength: 6, radius: 2} }
+  convex { nodes.Split: {input: curvature, channel: ChannelR} }
+  concave { nodes.Split: {input: curvature, channel: ChannelG} }
+
+  mottle { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, seed: 47} }
+  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.4, 0, 0, 0}} }
+  stone_col { nodes.Ramp: {input: tone_n, keys: [{0, {118, 106, 90}}, {0.25, {152, 138, 116}}, {0.5, {182, 167, 142}}, {0.75, {202, 187, 160}}, {1, {220, 206, 180}}]} }
+  tint_col { nodes.Ramp: {input: tint, keys: [{0, {255, 232, 212}}, {0.5, {255, 255, 255}}, {1, {238, 238, 240}}]} }
+  grain_col0 { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.86, to_max: 1.08} }
+  speck_col { nodes.Remap: {input: speck, from_min: 0.2, from_max: 0.8, to_min: 0.9, to_max: 1.06} }
+  grain_col { nodes.Multiply: {a: grain_col0, b: speck_col} }
+  pit_col { nodes.Remap: {input: pits, from_min: 0, from_max: 1, to_min: 1, to_max: 0.8} }
+  stain_n { nodes.Noise: {coords: grid, frequency: 2, octaves: 3, seed: 77} }
+  stain { nodes.Remap: {input: stain_n, from_min: 0.2, from_max: 0.8, to_min: 0.84, to_max: 1.05} }
+  stone_c0 { nodes.Multiply: {a: stone_col, b: tint_col} }
+  stone_c1 { nodes.Multiply: {a: stone_c0, b: grain_col} }
+  stone_c2 { nodes.Multiply: {a: stone_c1, b: pit_col} }
+  stone_c { nodes.Multiply: {a: stone_c2, b: stain} }
+  wear { nodes.Multiply: {a: convex, b_value: {0.22, 0, 0, 0}} }
+  worn { nodes.Mix: {a: stone_c, b_value: {0.92, 0.88, 0.8, 1}, factor: wear} }
+  damp_k { nodes.Remap: {input: dome, from_min: 0, from_max: 0.6, to_min: 0.74, to_max: 1, clamp: true} }
+  damp_tint { nodes.Mix: {a_value: {0.86, 0.9, 0.84, 1}, b_value: {1, 1, 1, 1}, factor: damp_k} }
+  stone_d0 { nodes.Multiply: {a: worn, b: damp_k} }
+  stone_d { nodes.Multiply: {a: stone_d0, b: damp_tint} }
+
+  sand_col { nodes.Ramp: {input: sand_n, keys: [{0, {112, 100, 82}}, {1, {170, 156, 130}}]} }
+  is_stone { nodes.Smoothstep: {input: dome, edge0_value: {0.04, 0, 0, 0},
+    edge1_value: {0.3, 0, 0, 0}} }
+  base_col { nodes.Mix: {a: sand_col, b: stone_d, factor: is_stone} }
+
+  moss_n { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 83} }
+  moss_patch { nodes.Smoothstep: {input: moss_n, edge0_value: {0.66, 0, 0, 0}, edge1_value: {0.8, 0, 0, 0}} }
+  moss_f { nodes.Noise: {coords: stone_uv, frequency: 44, octaves: 3, seed: 85} }
+  moss_fuzz { nodes.Smoothstep: {input: moss_f, edge0_value: {0.32, 0, 0, 0}, edge1_value: {0.58, 0, 0, 0}} }
+  moss_zone { nodes.Remap: {input: dome, from_min: 0, from_max: 0.4, to_min: 1, to_max: 0, clamp: true} }
+  moss_k0 { nodes.Multiply: {a: moss_patch, b: moss_zone} }
+  moss_k { nodes.Multiply: {a: moss_k0, b: moss_fuzz} }
+  moss_col { nodes.Ramp: {input: moss_f, keys: [{0, {46, 62, 28}}, {0.5, {78, 100, 42}}, {1, {116, 134, 62}}]} }
+  with_moss { nodes.Mix: {a: base_col, b: moss_col, factor: moss_k} }
+
+  dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.72,
+    clamp: true} }
+  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.58, to_max: 1,
+    clamp: true} }
+  ao { nodes.Multiply: {a: dirt, b: depth_ao} }
+  albedo_rgb { nodes.Multiply: {a: with_moss, b: ao} }
+
+  normal_out { nodes.Normal: {height: relief, strength: 4} }
+  rough_g { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.8, to_max: 0.96} }
+  top_k { nodes.Smoothstep: {input: dome, edge0_value: {0.75, 0, 0, 0}, edge1_value: {1, 0, 0, 0}} }
+  pol_s { nodes.Remap: {input: tone, from_min: 0, from_max: 1, to_min: 0.25, to_max: 1} }
+  polish0 { nodes.Multiply: {a: top_k, b: pol_s} }
+  polish { nodes.Multiply: {a: polish0, b_value: {0.9, 0, 0, 0}} }
+  rough_p { nodes.Mix: {a: rough_g, b_value: {0.5, 0, 0, 0}, factor: polish} }
+  rough { nodes.Mix: {a: rough_p, b_value: {1, 0, 0, 0}, factor: moss_k} }
+  orm_out { nodes.Combine: {r: ao, g: rough, b_value: 0, a_value: 1} }
+
+  opaque { nodes.Multiply: {a: albedo_rgb, b_value: {1, 1, 1, 0}} }
+  alpha { nodes.Combine: {a: cover} }
+  tinted { nodes.Add: {a: opaque, b: alpha} }
+  square_paving_albedo { Graph: {output: tinted, width: 1024} }
+  square_paving_normal { Graph: {output: normal_out, width: 1024, format: GraphLinear} }
+  square_paving_orm { Graph: {output: orm_out, width: 1024, format: GraphLinear} }
+  PbrTextures: {albedo: square_paving_albedo, normal: square_paving_normal, orm: square_paving_orm}
+  texture.Variation: {tiling: 0}
+}
+
+dirt_lane {
+  uv { nodes.Coords: {} }
+  grid { nodes.Multiply: {a: uv, b_value: {4, 4, 1, 1}} }
+  cell { nodes.Floor: {input: grid} }
+  local { nodes.Fract: {input: grid} }
+  half { nodes.Multiply: {a: cell, b_value: {0.5, 0.5, 0, 0}} }
+  high { nodes.Floor: {input: half} }
+  twice { nodes.Multiply: {a: high, b_value: {2, 2, 0, 0}} }
+  low { nodes.Subtract: {a: cell, b: twice} }
+  fx { nodes.Split: {input: local, channel: ChannelR} }
+  fy { nodes.Split: {input: local, channel: ChannelG} }
+  top_left { nodes.Split: {input: low, channel: ChannelR} }
+  top_right { nodes.Split: {input: high, channel: ChannelR} }
+  bottom_left { nodes.Split: {input: low, channel: ChannelG} }
+  bottom_right { nodes.Split: {input: high, channel: ChannelG} }
+  top { nodes.Mix: {a: top_left, b: top_right, factor: fx} }
+  bottom { nodes.Mix: {a: bottom_left, b: bottom_right, factor: fx} }
+  corners { nodes.Mix: {a: top, b: bottom, factor: fy} }
+  ragged { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 51} }
+  shift {
+    nodes.Remap: {
+      input: ragged, from_min: 0, from_max: 1, to_min: -0.35, to_max: 0.35
+    }
+  }
+
+  edge { nodes.Add: {a: corners, b: shift} }
+  cover {
+    nodes.Smoothstep: {
+      input: edge, edge0_value: {0.46, 0, 0, 0}, edge1_value: {0.54, 0, 0, 0}
+    }
+  }
+
+  wob { nodes.Noise: {coords: grid, frequency: 5, octaves: 3, seed: 91, channels: 3} }
+  warped { nodes.Warp: {coords: grid, offset: wob, amount_value: 0.014} }
+  cobs { nodes.Cells: {coords: warped, count: 150, jitter: 1, distance: CellsEdge, edge: 0.6, seed: 55} }
+  reach0 { nodes.Split: {input: cobs, channel: ChannelR} }
+  id { nodes.Split: {input: cobs, channel: ChannelG} }
+  dice { nodes.Hash: {input: id, seed: 13} }
+  lift { nodes.Split: {input: dice, channel: ChannelR} }
+  tone { nodes.Split: {input: dice, channel: ChannelG} }
+  tint { nodes.Split: {input: dice, channel: ChannelB} }
+  id4 { nodes.Splat: {in: id} }
+  offs { nodes.Multiply: {a: id4, b_value: {37, 19, 0, 0}} }
+  stone_uv { nodes.Add: {a: warped, b: offs} }
+
+  chips_n { nodes.Noise: {coords: stone_uv, frequency: 10, octaves: 3, seed: 31} }
+  chips { nodes.Remap: {input: chips_n, from_min: 0.3, from_max: 0.7, to_min: -0.08, to_max: 0.05} }
+  reach1 { nodes.Add: {a: reach0, b: chips} }
+  reach_p { nodes.Blur: {input: reach1, radius: 2} }
+  disc_c { nodes.Cells: {coords: warped, count: 150, jitter: 1, distance: CellsNearest, seed: 55} }
+  disc_d { nodes.Split: {input: disc_c, channel: ChannelR} }
+  disc { nodes.Remap: {input: disc_d, from_min: 0.3, from_max: 0.62, to_min: 1, to_max: 0, clamp: true} }
+  reach { nodes.Min: {a: reach_p, b: disc} }
+  dome { nodes.Curve: {input: reach, curve: {kind: CurveCatmullRom, keys: [{-0.2, 0}, {0.1, 0}, {0.16, 0.2},
+    {0.24, 0.5}, {0.38, 0.78}, {0.6, 0.94}, {1, 1}]}} }
+  bulge { nodes.Noise: {coords: stone_uv, frequency: 4, octaves: 2, seed: 41} }
+  bulge_k { nodes.Remap: {input: bulge, from_min: 0.1, from_max: 0.9, to_min: 0.8, to_max: 1, clamp: true} }
+  lift_k { nodes.Remap: {input: lift, from_min: 0, from_max: 1, to_min: 0.6, to_max: 1} }
+  face0 { nodes.Multiply: {a: dome, b: bulge_k} }
+
+  soil_n { nodes.Noise: {coords: grid, frequency: 6, octaves: 5, seed: 52} }
+  fine_n { nodes.Noise: {coords: grid, frequency: 90, octaves: 3, seed: 53} }
+  soil { nodes.Mix: {a: soil_n, b: fine_n, factor_value: {0.35, 0, 0, 0}} }
+  bare_n { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 54} }
+  bare { nodes.Smoothstep: {input: bare_n, edge0_value: {0.3, 0, 0, 0}, edge1_value: {0.42, 0, 0, 0}} }
+  kept { nodes.Step: {input: id, edge_value: {0.09, 0, 0, 0}} }
+  shown { nodes.Multiply: {a: bare, b: kept} }
+  face1 { nodes.Multiply: {a: face0, b: shown} }
+  face { nodes.Multiply: {a: face1, b: lift_k} }
+
+  pits_c { nodes.Cells: {coords: stone_uv, distance: CellsNearest, count: 1200, seed: 51} }
+  pits_d { nodes.Split: {input: pits_c, channel: ChannelR} }
+  pits_r { nodes.Split: {input: pits_c, channel: ChannelB} }
+  pit_size { nodes.Remap: {input: pits_r, from_min: 0, from_max: 1, to_min: 0.08, to_max: 0.22} }
+  pit_hole { nodes.Smoothstep: {input: pits_d, edge0: pit_size, edge1_value: {0.04, 0, 0, 0}} }
+  pit_keep { nodes.Step: {input: pits_r, edge_value: {0.9, 0, 0, 0}} }
+  pits { nodes.Multiply: {a: pit_hole, b: pit_keep} }
+  pits_h { nodes.Multiply: {a: pits, b_value: {-0.03, 0, 0, 0}} }
+  grain { nodes.Noise: {coords: stone_uv, frequency: 80, octaves: 4, seed: 53} }
+  grain_h { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: -0.025, to_max: 0.025} }
+  speck { nodes.Noise: {coords: stone_uv, frequency: 160, octaves: 2, seed: 57} }
+  speck_h { nodes.Remap: {input: speck, from_min: 0, from_max: 1, to_min: -0.016, to_max: 0.016} }
+  detail1 { nodes.Add: {a: pits_h, b: grain_h} }
+  detail0 { nodes.Add: {a: detail1, b: speck_h} }
+  detail { nodes.Multiply: {a: detail0, b: dome} }
+  stone_h0 { nodes.Multiply: {a: face, b_value: {0.8, 0, 0, 0}} }
+  stone_h1 { nodes.Add: {a: stone_h0, b_value: {0.12, 0, 0, 0}} }
+  stone_h { nodes.Add: {a: stone_h1, b: detail} }
+
+  dirt_h { nodes.Remap: {input: soil, from_min: 0, from_max: 1, to_min: 0.02, to_max: 0.14} }
+  relief { nodes.Max: {a: stone_h, b: dirt_h} }
+  curvature { nodes.Curvature: {height: relief, strength: 6, radius: 2} }
+  convex { nodes.Split: {input: curvature, channel: ChannelR} }
+  concave { nodes.Split: {input: curvature, channel: ChannelG} }
+
+  mottle { nodes.Noise: {coords: stone_uv, frequency: 7, octaves: 3, seed: 47} }
+  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.5, 0, 0, 0}} }
+  stone_col { nodes.Ramp: {input: tone_n, keys: [{0, {92, 82, 70}}, {0.25, {124, 112, 96}}, {0.5, {152, 139, 118}}, {0.75, {176, 162, 138}}, {1, {198, 183, 158}}]} }
+  tint_col { nodes.Ramp: {input: tint, keys: [{0, {255, 222, 196}}, {0.5, {255, 255, 255}}, {1, {240, 238, 238}}]} }
+  grain_col0 { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.86, to_max: 1.08} }
+  speck_col { nodes.Remap: {input: speck, from_min: 0.2, from_max: 0.8, to_min: 0.9, to_max: 1.06} }
+  grain_col { nodes.Multiply: {a: grain_col0, b: speck_col} }
+  pit_col { nodes.Remap: {input: pits, from_min: 0, from_max: 1, to_min: 1, to_max: 0.8} }
+  stone_c0 { nodes.Multiply: {a: stone_col, b: tint_col} }
+  stone_c1 { nodes.Multiply: {a: stone_c0, b: grain_col} }
+  stone_c { nodes.Multiply: {a: stone_c1, b: pit_col} }
+  wear { nodes.Multiply: {a: convex, b_value: {0.15, 0, 0, 0}} }
+  worn { nodes.Mix: {a: stone_c, b_value: {0.9, 0.86, 0.78, 1}, factor: wear} }
+  damp_k { nodes.Remap: {input: dome, from_min: 0, from_max: 0.6, to_min: 0.7, to_max: 1, clamp: true} }
+  stone_d { nodes.Multiply: {a: worn, b: damp_k} }
+
+  dirt_col { nodes.Ramp: {input: soil, keys: [{0, {84, 70, 52}}, {0.5, {122, 104, 78}}, {1, {166, 144, 112}}]} }
+  is_stone { nodes.Smoothstep: {input: face, edge0_value: {0.05, 0, 0, 0}, edge1_value: {0.3, 0, 0, 0}} }
+  base_col { nodes.Mix: {a: dirt_col, b: stone_d, factor: is_stone} }
+
+  moss_n { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 83} }
+  moss_patch { nodes.Smoothstep: {input: moss_n, edge0_value: {0.55, 0, 0, 0}, edge1_value: {0.72, 0, 0, 0}} }
+  moss_f { nodes.Noise: {coords: grid, frequency: 40, octaves: 3, seed: 85} }
+  moss_fuzz { nodes.Smoothstep: {input: moss_f, edge0_value: {0.3, 0, 0, 0}, edge1_value: {0.55, 0, 0, 0}} }
+  moss_zone { nodes.Remap: {input: face, from_min: 0.0, from_max: 0.4, to_min: 1, to_max: 0.15, clamp: true} }
+  moss_k0 { nodes.Multiply: {a: moss_patch, b: moss_zone} }
+  moss_k { nodes.Multiply: {a: moss_k0, b: moss_fuzz} }
+  moss_col { nodes.Ramp: {input: moss_f, keys: [{0, {52, 70, 28}}, {0.5, {88, 112, 44}}, {1, {128, 146, 66}}]} }
+  with_moss { nodes.Mix: {a: base_col, b: moss_col, factor: moss_k} }
+
+  dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.7, clamp: true} }
+  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.55, to_max: 1, clamp: true} }
+  ao { nodes.Multiply: {a: dirt, b: depth_ao} }
+  albedo_rgb { nodes.Multiply: {a: with_moss, b: ao} }
+
+  normal_out { nodes.Normal: {height: relief, strength: 6} }
+  rough_g { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.82, to_max: 0.97} }
+  top_k { nodes.Smoothstep: {input: face, edge0_value: {0.7, 0, 0, 0}, edge1_value: {0.95, 0, 0, 0}} }
+  pol_s { nodes.Remap: {input: tone, from_min: 0, from_max: 1, to_min: 0.2, to_max: 0.8} }
+  polish { nodes.Multiply: {a: top_k, b: pol_s} }
+  rough_p { nodes.Mix: {a: rough_g, b_value: {0.6, 0, 0, 0}, factor: polish} }
+  rough { nodes.Mix: {a: rough_p, b_value: {1, 0, 0, 0}, factor: moss_k} }
+  orm_out { nodes.Combine: {r: ao, g: rough, b_value: 0, a_value: 1} }
+
+  opaque { nodes.Multiply: {a: albedo_rgb, b_value: {1, 1, 1, 0}} }
+  alpha { nodes.Combine: {a: cover} }
+  tinted { nodes.Add: {a: opaque, b: alpha} }
+  dirt_lane_albedo { Graph: {output: tinted, width: 1024} }
+  dirt_lane_normal { Graph: {output: normal_out, width: 1024, format: GraphLinear} }
+  dirt_lane_orm { Graph: {output: orm_out, width: 1024, format: GraphLinear} }
+  PbrTextures: {albedo: dirt_lane_albedo, normal: dirt_lane_normal, orm: dirt_lane_orm}
+}
+
+cobble_2 {
+  uv { nodes.Coords: {} }
+  grid { nodes.Multiply: {a: uv, b_value: {4, 4, 1, 1}} }
+  cell { nodes.Floor: {input: grid} }
+  local { nodes.Fract: {input: grid} }
+  half { nodes.Multiply: {a: cell, b_value: {0.5, 0.5, 0, 0}} }
+  high { nodes.Floor: {input: half} }
+  twice { nodes.Multiply: {a: high, b_value: {2, 2, 0, 0}} }
+  low { nodes.Subtract: {a: cell, b: twice} }
+  fx { nodes.Split: {input: local, channel: ChannelR} }
+  fy { nodes.Split: {input: local, channel: ChannelG} }
+  top_left { nodes.Split: {input: low, channel: ChannelR} }
+  top_right { nodes.Split: {input: high, channel: ChannelR} }
+  bottom_left { nodes.Split: {input: low, channel: ChannelG} }
+  bottom_right { nodes.Split: {input: high, channel: ChannelG} }
+  top { nodes.Mix: {a: top_left, b: top_right, factor: fx} }
+  bottom { nodes.Mix: {a: bottom_left, b: bottom_right, factor: fx} }
+  corners { nodes.Mix: {a: top, b: bottom, factor: fy} }
+  ragged { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 41} }
+  shift {
+    nodes.Remap: {
+      input: ragged, from_min: 0, from_max: 1, to_min: -0.25, to_max: 0.25
+    }
+  }
+
+  edge { nodes.Add: {a: corners, b: shift} }
+  cover {
+    nodes.Smoothstep: {
+      input: edge, edge0_value: {0.46, 0, 0, 0}, edge1_value: {0.54, 0, 0, 0}
+    }
+  }
+
+  wob0 { nodes.Noise: {coords: grid, frequency: 2, octaves: 2, seed: 24, channels: 3} }
+  warp0 { nodes.Warp: {coords: grid, offset: wob0, amount_value: 0.02} }
+  wob { nodes.Noise: {coords: grid, frequency: 6, octaves: 3, seed: 24, channels: 3} }
+  warped { nodes.Warp: {coords: warp0, offset: wob, amount_value: 0.004} }
+
+  stones { nodes.Rubble: {coords: warped, courses: 16, per_course: 14, course_variation: 0.25,
+    length_variation: 0.55, split: 0, merge: 0, gap: 0.0085, radius: 0.006, seed: 24} }
+  inside { nodes.Rubble: {coords: warped, courses: 16, per_course: 14, course_variation: 0.25,
+    length_variation: 0.55, split: 0, merge: 0, gap: 0.0085, radius: 0.006, seed: 24,
+    output: RubbleLocal} }
+  edge_d { nodes.Split: {input: stones, channel: ChannelR} }
+  id { nodes.Split: {input: stones, channel: ChannelG} }
+  dice { nodes.Hash: {input: id, seed: 12} }
+  lift { nodes.Split: {input: dice, channel: ChannelR} }
+  tone { nodes.Split: {input: dice, channel: ChannelG} }
+  tint { nodes.Split: {input: dice, channel: ChannelB} }
+  slant { nodes.Split: {input: dice, channel: ChannelA} }
+  iu { nodes.Split: {input: inside, channel: ChannelR} }
+  iv { nodes.Split: {input: inside, channel: ChannelG} }
+
+  id4 { nodes.Splat: {in: id} }
+  offs { nodes.Multiply: {a: id4, b_value: {37, 19, 0, 0}} }
+  stone_uv { nodes.Add: {a: warped, b: offs} }
+
+  joint_n { nodes.Noise: {coords: grid, frequency: 6, octaves: 2, seed: 25} }
+  joint_w { nodes.Remap: {input: joint_n, from_min: 0, from_max: 1, to_min: -0.0025, to_max: 0.003} }
+  edge_j { nodes.Add: {a: edge_d, b: joint_w} }
+  chips_n { nodes.Noise: {coords: stone_uv, frequency: 24, octaves: 4, seed: 31} }
+  chips { nodes.Remap: {input: chips_n, from_min: 0.3, from_max: 0.7, to_min: -0.005, to_max: 0.002} }
+  worn_edge { nodes.Add: {a: edge_j, b: chips} }
+  dome { nodes.Curve: {input: worn_edge, curve: {kind: CurveCatmullRom, keys: [{-0.003, 0}, {0, 0.06}, {0.0025, 0.5}, {0.006, 0.82}, {0.011, 0.95}, {0.02, 1}, {0.6, 1}]}} }
+
+  bulge { nodes.Noise: {coords: stone_uv, frequency: 4, octaves: 2, seed: 41} }
+  facet { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, gain: 0.45, seed: 43,
+    fractal: NoiseRidged} }
+  bumps { nodes.Mix: {a: bulge, b: facet, factor_value: {0.35, 0, 0, 0}} }
+  bulge_k { nodes.Remap: {input: bumps, from_min: 0.1, from_max: 0.9, to_min: 0.8, to_max: 1,
+    clamp: true} }
+  lift_k { nodes.Remap: {input: lift, from_min: 0, from_max: 1, to_min: 0.7, to_max: 1} }
+  tilt_x { nodes.Remap: {input: tint, from_min: 0, from_max: 1, to_min: -0.12, to_max: 0.12} }
+  tilt_y { nodes.Remap: {input: slant, from_min: 0, from_max: 1, to_min: -0.12, to_max: 0.12} }
+  du { nodes.Subtract: {a: iu, b_value: {0.5, 0, 0, 0}} }
+  dv { nodes.Subtract: {a: iv, b_value: {0.5, 0, 0, 0}} }
+  tilt_u { nodes.Multiply: {a: du, b: tilt_x} }
+  tilt_v { nodes.Multiply: {a: dv, b: tilt_y} }
+  tilt0 { nodes.Add: {a: tilt_u, b: tilt_v} }
+  tilt_d { nodes.Multiply: {a: tilt0, b: dome} }
+  face0 { nodes.Multiply: {a: dome, b: bulge_k} }
+  face1 { nodes.Multiply: {a: face0, b: lift_k} }
+  face { nodes.Add: {a: face1, b: tilt_d} }
+
+  pits_c { nodes.Cells: {coords: stone_uv, distance: CellsNearest, count: 1200, seed: 51} }
+  pits_d { nodes.Split: {input: pits_c, channel: ChannelR} }
+  pits_r { nodes.Split: {input: pits_c, channel: ChannelB} }
+  pit_size { nodes.Remap: {input: pits_r, from_min: 0, from_max: 1, to_min: 0.08, to_max: 0.22} }
+  pit_hole { nodes.Smoothstep: {input: pits_d, edge0: pit_size, edge1_value: {0.04, 0, 0, 0}} }
+  pit_keep { nodes.Step: {input: pits_r, edge_value: {0.9, 0, 0, 0}} }
+  pits { nodes.Multiply: {a: pit_hole, b: pit_keep} }
+  pits_h { nodes.Multiply: {a: pits, b_value: {-0.03, 0, 0, 0}} }
+  grain { nodes.Noise: {coords: stone_uv, frequency: 80, octaves: 4, seed: 53} }
+  grain_h { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: -0.02, to_max: 0.02} }
+  speck { nodes.Noise: {coords: stone_uv, frequency: 160, octaves: 2, seed: 57} }
+  speck_h { nodes.Remap: {input: speck, from_min: 0, from_max: 1, to_min: -0.014, to_max: 0.014} }
+  cracks_c { nodes.Cells: {coords: stone_uv, distance: CellsEdge, edge: 0.04, count: 240, seed: 59} }
+  cracks_d { nodes.Split: {input: cracks_c, channel: ChannelR} }
+  cracks_w { nodes.Noise: {coords: stone_uv, frequency: 5, octaves: 2, seed: 63} }
+  cracks_k { nodes.Smoothstep: {input: cracks_w, edge0_value: {0.62, 0, 0, 0},
+    edge1_value: {0.72, 0, 0, 0}} }
+  cracks_i { nodes.Remap: {input: cracks_d, from_min: 0, from_max: 1, to_min: 1, to_max: 0} }
+  cracks { nodes.Multiply: {a: cracks_i, b: cracks_k} }
+  cracks_h { nodes.Multiply: {a: cracks, b_value: {-0.07, 0, 0, 0}} }
+  detail1 { nodes.Add: {a: pits_h, b: grain_h} }
+  detail2 { nodes.Add: {a: detail1, b: speck_h} }
+  detail0 { nodes.Add: {a: detail2, b: cracks_h} }
+  detail { nodes.Multiply: {a: detail0, b: dome} }
+  stone_h0 { nodes.Multiply: {a: face, b_value: {0.9, 0, 0, 0}} }
+  stone_h1 { nodes.Add: {a: stone_h0, b_value: {0.08, 0, 0, 0}} }
+  stone_h { nodes.Add: {a: stone_h1, b: detail} }
+
+  sand_n { nodes.Noise: {coords: grid, frequency: 72, octaves: 3, seed: 61} }
+  sand_h { nodes.Remap: {input: sand_n, from_min: 0, from_max: 1, to_min: 0.0, to_max: 0.12} }
+  relief { nodes.Max: {a: stone_h, b: sand_h} }
+
+  curvature { nodes.Curvature: {height: relief, strength: 6, radius: 2} }
+  convex { nodes.Split: {input: curvature, channel: ChannelR} }
+  concave { nodes.Split: {input: curvature, channel: ChannelG} }
+
+  mottle { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, seed: 47} }
+  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.5, 0, 0, 0}} }
+  stone_col { nodes.Ramp: {input: tone_n, keys: [{0, {98, 90, 80}}, {0.25, {130, 120, 106}}, {0.5, {158, 146, 128}}, {0.75, {180, 167, 146}}, {1, {200, 187, 164}}]} }
+  tint_col { nodes.Ramp: {input: tint, keys: [{0, {255, 226, 204}}, {0.5, {255, 255, 255}}, {1, {234, 236, 238}}]} }
+  grain_col0 { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.86, to_max: 1.08} }
+  speck_col { nodes.Remap: {input: speck, from_min: 0.2, from_max: 0.8, to_min: 0.9, to_max: 1.06} }
+  grain_col { nodes.Multiply: {a: grain_col0, b: speck_col} }
+  pit_col { nodes.Remap: {input: pits, from_min: 0, from_max: 1, to_min: 1, to_max: 0.8} }
+  stain_n { nodes.Noise: {coords: grid, frequency: 2, octaves: 3, seed: 77} }
+  stain { nodes.Remap: {input: stain_n, from_min: 0.2, from_max: 0.8, to_min: 0.84, to_max: 1.05} }
+  stone_c0 { nodes.Multiply: {a: stone_col, b: tint_col} }
+  stone_c1 { nodes.Multiply: {a: stone_c0, b: grain_col} }
+  stone_c2 { nodes.Multiply: {a: stone_c1, b: pit_col} }
+  stone_c { nodes.Multiply: {a: stone_c2, b: stain} }
+  wear { nodes.Multiply: {a: convex, b_value: {0.2, 0, 0, 0}} }
+  worn { nodes.Mix: {a: stone_c, b_value: {0.92, 0.88, 0.8, 1}, factor: wear} }
+  damp_k { nodes.Remap: {input: dome, from_min: 0, from_max: 0.6, to_min: 0.74, to_max: 1, clamp: true} }
+  damp_tint { nodes.Mix: {a_value: {0.86, 0.9, 0.84, 1}, b_value: {1, 1, 1, 1}, factor: damp_k} }
+  stone_d0 { nodes.Multiply: {a: worn, b: damp_k} }
+  stone_d { nodes.Multiply: {a: stone_d0, b: damp_tint} }
+
+  sand_col { nodes.Ramp: {input: sand_n, keys: [{0, {88, 78, 62}}, {1, {142, 128, 102}}]} }
+  is_stone { nodes.Smoothstep: {input: dome, edge0_value: {0.04, 0, 0, 0},
+    edge1_value: {0.3, 0, 0, 0}} }
+  base_col { nodes.Mix: {a: sand_col, b: stone_d, factor: is_stone} }
+
+  moss_n { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 83} }
+  moss_patch { nodes.Smoothstep: {input: moss_n, edge0_value: {0.72, 0, 0, 0}, edge1_value: {0.86, 0, 0, 0}} }
+  moss_f { nodes.Noise: {coords: stone_uv, frequency: 44, octaves: 3, seed: 85} }
+  moss_fuzz { nodes.Smoothstep: {input: moss_f, edge0_value: {0.32, 0, 0, 0}, edge1_value: {0.58, 0, 0, 0}} }
+  moss_zone { nodes.Remap: {input: dome, from_min: 0, from_max: 0.4, to_min: 1, to_max: 0, clamp: true} }
+  moss_k0 { nodes.Multiply: {a: moss_patch, b: moss_zone} }
+  moss_k { nodes.Multiply: {a: moss_k0, b: moss_fuzz} }
+  moss_col { nodes.Ramp: {input: moss_f, keys: [{0, {46, 62, 28}}, {0.5, {78, 100, 42}}, {1, {116, 134, 62}}]} }
+  with_moss { nodes.Mix: {a: base_col, b: moss_col, factor: moss_k} }
+
+  dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.7,
+    clamp: true} }
+  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.65, to_max: 1,
+    clamp: true} }
+  ao { nodes.Multiply: {a: dirt, b: depth_ao} }
+  albedo_rgb { nodes.Multiply: {a: with_moss, b: ao} }
+
+  normal_out { nodes.Normal: {height: relief, strength: 5} }
+  rough_g { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.8, to_max: 0.96} }
+  top_k { nodes.Smoothstep: {input: dome, edge0_value: {0.75, 0, 0, 0}, edge1_value: {1, 0, 0, 0}} }
+  pol_s { nodes.Remap: {input: tone, from_min: 0, from_max: 1, to_min: 0.25, to_max: 1} }
+  polish0 { nodes.Multiply: {a: top_k, b: pol_s} }
+  polish { nodes.Multiply: {a: polish0, b_value: {0.7, 0, 0, 0}} }
+  rough_p { nodes.Mix: {a: rough_g, b_value: {0.55, 0, 0, 0}, factor: polish} }
+  rough { nodes.Mix: {a: rough_p, b_value: {1, 0, 0, 0}, factor: moss_k} }
+  orm_out { nodes.Combine: {r: ao, g: rough, b_value: 0, a_value: 1} }
+
+  opaque { nodes.Multiply: {a: albedo_rgb, b_value: {1, 1, 1, 0}} }
+  alpha { nodes.Combine: {a: cover} }
+  tinted { nodes.Add: {a: opaque, b: alpha} }
+  cobble_albedo { Graph: {output: tinted, width: 1024} }
+  cobble_normal { Graph: {output: normal_out, width: 1024, format: GraphLinear} }
+  cobble_orm { Graph: {output: orm_out, width: 1024, format: GraphLinear} }
+  PbrTextures: {albedo: cobble_albedo, normal: cobble_normal, orm: cobble_orm}
+}
+
+dirt_path {
+  uv { box.texture.nodes.Coords: {} }
+  grid { box.texture.nodes.Multiply: {a: uv, b_value: {4, 4, 1, 1}} }
+  cell { box.texture.nodes.Floor: {input: grid} }
+  local { box.texture.nodes.Fract: {input: grid} }
+  half { box.texture.nodes.Multiply: {a: cell, b_value: {0.5, 0.5, 0, 0}} }
+  high { box.texture.nodes.Floor: {input: half} }
+  twice { box.texture.nodes.Multiply: {a: high, b_value: {2, 2, 0, 0}} }
+  low { box.texture.nodes.Subtract: {a: cell, b: twice} }
+  fx { box.texture.nodes.Split: {input: local, channel: ChannelR} }
+  fy { box.texture.nodes.Split: {input: local, channel: ChannelG} }
+  top_left { box.texture.nodes.Split: {input: low, channel: ChannelR} }
+  top_right { box.texture.nodes.Split: {input: high, channel: ChannelR} }
+  bottom_left { box.texture.nodes.Split: {input: low, channel: ChannelG} }
+  bottom_right { box.texture.nodes.Split: {input: high, channel: ChannelG} }
+  top { box.texture.nodes.Mix: {a: top_left, b: top_right, factor: fx} }
+  bottom { box.texture.nodes.Mix: {a: bottom_left, b: bottom_right, factor: fx} }
+  corners { box.texture.nodes.Mix: {a: top, b: bottom, factor: fy} }
+  ragged { box.texture.nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 31} }
+  shift {
+    box.texture.nodes.Remap: {
+      input: ragged, from_min: 0, from_max: 1, to_min: -0.35, to_max: 0.35
+    }
+  }
+
+  edge { box.texture.nodes.Add: {a: corners, b: shift} }
+  cover {
+    box.texture.nodes.Smoothstep: {
+      input: edge, edge0_value: {0.46, 0, 0, 0}, edge1_value: {0.54, 0, 0, 0}
+    }
+  }
+
+  soil { box.texture.nodes.Noise: {coords: grid, frequency: 4, octaves: 5, seed: 32} }
+  grit { box.texture.nodes.Noise: {coords: grid, frequency: 40, octaves: 2, seed: 33} }
+  stones { box.texture.nodes.Cells: {coords: grid, count: 36, jitter: 0.9, seed: 34} }
+  stone_gap { box.texture.nodes.Split: {input: stones, channel: ChannelR} }
+  pebble_shape {
+    box.texture.nodes.Remap: {
+      input: stone_gap, from_min: 0.3, from_max: 0.18, to_min: 0, to_max: 1, clamp: true
+    }
+  }
+
+  stone_id { box.texture.nodes.Split: {input: stones, channel: ChannelG} }
+  sparse { box.texture.nodes.Step: {input: stone_id, edge_value: {0.7, 0, 0, 0}} }
+  pebbles { box.texture.nodes.Multiply: {a: pebble_shape, b: sparse} }
+  ground { box.texture.nodes.Mix: {a: soil, b: grit, factor_value: {0.3, 0, 0, 0}} }
+  rise { box.texture.nodes.Multiply: {a: pebbles, b_value: {0.5, 0, 0, 0}} }
+  height { box.texture.nodes.Add: {a: ground, b: rise} }
+  shade { box.texture.nodes.Mix: {a: ground, b_value: {0.95, 0, 0, 0}, factor: pebbles} }
+  color {
+    box.texture.nodes.Ramp: {
+      input: shade, keys: [
+        {0.25, {78, 58, 38}}, {0.5, {112, 86, 58}},
+        {0.7, {140, 112, 80}}, {0.95, {150, 140, 124}}
+      ]
+    }
+  }
+
+  opaque { box.texture.nodes.Multiply: {a: color, b_value: {1, 1, 1, 0}} }
+  alpha { box.texture.nodes.Combine: {a: cover} }
+  tinted { box.texture.nodes.Add: {a: opaque, b: alpha} }
+  bumps { box.texture.nodes.Normal: {height: height, strength: 2} }
+  dirt_path_albedo { box.texture.Graph: {output: tinted, width: 512} }
+  dirt_path_normal { box.texture.Graph: {output: bumps, width: 512, format: GraphLinear} }
+  box.material.PbrTextures: {albedo: dirt_path_albedo, normal: dirt_path_normal}
+}
+
+grass_2 {
+  uv { box.texture.nodes.Coords: {} }
+  grid { box.texture.nodes.Multiply: {a: uv, b_value: {4, 4, 1, 1}} }
+  cell { box.texture.nodes.Floor: {input: grid} }
+  local { box.texture.nodes.Fract: {input: grid} }
+  half { box.texture.nodes.Multiply: {a: cell, b_value: {0.5, 0.5, 0, 0}} }
+  high { box.texture.nodes.Floor: {input: half} }
+  twice { box.texture.nodes.Multiply: {a: high, b_value: {2, 2, 0, 0}} }
+  low { box.texture.nodes.Subtract: {a: cell, b: twice} }
+  fx { box.texture.nodes.Split: {input: local, channel: ChannelR} }
+  fy { box.texture.nodes.Split: {input: local, channel: ChannelG} }
+  top_left { box.texture.nodes.Split: {input: low, channel: ChannelR} }
+  top_right { box.texture.nodes.Split: {input: high, channel: ChannelR} }
+  bottom_left { box.texture.nodes.Split: {input: low, channel: ChannelG} }
+  bottom_right { box.texture.nodes.Split: {input: high, channel: ChannelG} }
+  top { box.texture.nodes.Mix: {a: top_left, b: top_right, factor: fx} }
+  bottom { box.texture.nodes.Mix: {a: bottom_left, b: bottom_right, factor: fx} }
+  corners { box.texture.nodes.Mix: {a: top, b: bottom, factor: fy} }
+  ragged { box.texture.nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 21} }
+  shift {
+    box.texture.nodes.Remap: {
+      input: ragged, from_min: 0, from_max: 1, to_min: -0.3, to_max: 0.3
+    }
+  }
+
+  edge { box.texture.nodes.Add: {a: corners, b: shift} }
+  cover {
+    box.texture.nodes.Smoothstep: {
+      input: edge, edge0_value: {0.46, 0, 0, 0}, edge1_value: {0.54, 0, 0, 0}
+    }
+  }
+
+  clumps { box.texture.nodes.Noise: {coords: grid, frequency: 5, octaves: 5, seed: 22} }
+  blades { box.texture.nodes.Noise: {coords: grid, frequency: 48, octaves: 2, seed: 23} }
+  growth { box.texture.nodes.Mix: {a: clumps, b: blades, factor_value: {0.35, 0, 0, 0}} }
+  color {
+    box.texture.nodes.Ramp: {
+      input: growth, keys: [
+        {0.25, {46, 72, 30}}, {0.45, {74, 104, 42}},
+        {0.6, {98, 126, 52}}, {0.75, {128, 140, 66}}
+      ]
+    }
+  }
+
+  opaque { box.texture.nodes.Multiply: {a: color, b_value: {1, 1, 1, 0}} }
+  alpha { box.texture.nodes.Combine: {a: cover} }
+  tinted { box.texture.nodes.Add: {a: opaque, b: alpha} }
+  bumps { box.texture.nodes.Normal: {height: growth, strength: 1.5} }
+  grass_albedo { box.texture.Graph: {output: tinted, width: 512} }
+  grass_normal { box.texture.Graph: {output: bumps, width: 512, format: GraphLinear} }
+  box.material.PbrTextures: {albedo: grass_albedo, normal: grass_normal}
+}
+
+street_paving {
+  uv { nodes.Coords: {} }
+  grid { nodes.Multiply: {a: uv, b_value: {1, 1, 1, 1}} }
+
+  wob0 { nodes.Noise: {coords: grid, frequency: 2, octaves: 2, seed: 24, channels: 3} }
+  warp0 { nodes.Warp: {coords: grid, offset: wob0, amount_value: 0.014} }
+  wob { nodes.Noise: {coords: grid, frequency: 6, octaves: 3, seed: 24, channels: 3} }
+  warped { nodes.Warp: {coords: warp0, offset: wob, amount_value: 0.003} }
+
+  stones { nodes.Rubble: {coords: warped, courses: 24, per_course: 22, course_variation: 0.25,
+    length_variation: 0.55, split: 0, merge: 0, gap: 0.0057, radius: 0.004, seed: 24} }
+  inside { nodes.Rubble: {coords: warped, courses: 24, per_course: 22, course_variation: 0.25,
+    length_variation: 0.55, split: 0, merge: 0, gap: 0.0057, radius: 0.004, seed: 24,
+    output: RubbleLocal} }
+  edge_d { nodes.Split: {input: stones, channel: ChannelR} }
+  id { nodes.Split: {input: stones, channel: ChannelG} }
+  dice { nodes.Hash: {input: id, seed: 12} }
+  lift { nodes.Split: {input: dice, channel: ChannelR} }
+  tone { nodes.Split: {input: dice, channel: ChannelG} }
+  tint { nodes.Split: {input: dice, channel: ChannelB} }
+  slant { nodes.Split: {input: dice, channel: ChannelA} }
+  iu { nodes.Split: {input: inside, channel: ChannelR} }
+  iv { nodes.Split: {input: inside, channel: ChannelG} }
+
+  id4 { nodes.Splat: {in: id} }
+  offs { nodes.Multiply: {a: id4, b_value: {37, 19, 0, 0}} }
+  stone_uv { nodes.Add: {a: warped, b: offs} }
+
+  joint_n { nodes.Noise: {coords: grid, frequency: 6, octaves: 2, seed: 25} }
+  joint_w { nodes.Remap: {input: joint_n, from_min: 0, from_max: 1, to_min: -0.0017, to_max: 0.002} }
+  edge_j { nodes.Add: {a: edge_d, b: joint_w} }
+  chips_n { nodes.Noise: {coords: stone_uv, frequency: 24, octaves: 4, seed: 31} }
+  chips { nodes.Remap: {input: chips_n, from_min: 0.3, from_max: 0.7, to_min: -0.0035, to_max: 0.0015} }
+  worn_edge { nodes.Add: {a: edge_j, b: chips} }
+  dome { nodes.Curve: {input: worn_edge, curve: {kind: CurveCatmullRom, keys: [{-0.002, 0}, {0, 0.06}, {0.0017, 0.5}, {0.004, 0.82}, {0.0075, 0.95}, {0.0135, 1}, {0.6, 1}]}} }
+
+  bulge { nodes.Noise: {coords: stone_uv, frequency: 4, octaves: 2, seed: 41} }
+  facet { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, gain: 0.45, seed: 43,
+    fractal: NoiseRidged} }
+  bumps { nodes.Mix: {a: bulge, b: facet, factor_value: {0.35, 0, 0, 0}} }
+  bulge_k { nodes.Remap: {input: bumps, from_min: 0.1, from_max: 0.9, to_min: 0.8, to_max: 1,
+    clamp: true} }
+  lift_k { nodes.Remap: {input: lift, from_min: 0, from_max: 1, to_min: 0.7, to_max: 1} }
+  tilt_x { nodes.Remap: {input: tint, from_min: 0, from_max: 1, to_min: -0.12, to_max: 0.12} }
+  tilt_y { nodes.Remap: {input: slant, from_min: 0, from_max: 1, to_min: -0.12, to_max: 0.12} }
+  du { nodes.Subtract: {a: iu, b_value: {0.5, 0, 0, 0}} }
+  dv { nodes.Subtract: {a: iv, b_value: {0.5, 0, 0, 0}} }
+  tilt_u { nodes.Multiply: {a: du, b: tilt_x} }
+  tilt_v { nodes.Multiply: {a: dv, b: tilt_y} }
+  tilt0 { nodes.Add: {a: tilt_u, b: tilt_v} }
+  tilt_d { nodes.Multiply: {a: tilt0, b: dome} }
+  face0 { nodes.Multiply: {a: dome, b: bulge_k} }
+  face1 { nodes.Multiply: {a: face0, b: lift_k} }
+  face { nodes.Add: {a: face1, b: tilt_d} }
+
+  pits_c { nodes.Cells: {coords: stone_uv, distance: CellsNearest, count: 1200, seed: 51} }
+  pits_d { nodes.Split: {input: pits_c, channel: ChannelR} }
+  pits_r { nodes.Split: {input: pits_c, channel: ChannelB} }
+  pit_size { nodes.Remap: {input: pits_r, from_min: 0, from_max: 1, to_min: 0.08, to_max: 0.22} }
+  pit_hole { nodes.Smoothstep: {input: pits_d, edge0: pit_size, edge1_value: {0.04, 0, 0, 0}} }
+  pit_keep { nodes.Step: {input: pits_r, edge_value: {0.9, 0, 0, 0}} }
+  pits { nodes.Multiply: {a: pit_hole, b: pit_keep} }
+  pits_h { nodes.Multiply: {a: pits, b_value: {-0.03, 0, 0, 0}} }
+  grain { nodes.Noise: {coords: stone_uv, frequency: 80, octaves: 4, seed: 53} }
+  grain_h { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: -0.02, to_max: 0.02} }
+  speck { nodes.Noise: {coords: stone_uv, frequency: 160, octaves: 2, seed: 57} }
+  speck_h { nodes.Remap: {input: speck, from_min: 0, from_max: 1, to_min: -0.014, to_max: 0.014} }
+  cracks_c { nodes.Cells: {coords: stone_uv, distance: CellsEdge, edge: 0.04, count: 240, seed: 59} }
+  cracks_d { nodes.Split: {input: cracks_c, channel: ChannelR} }
+  cracks_w { nodes.Noise: {coords: stone_uv, frequency: 5, octaves: 2, seed: 63} }
+  cracks_k { nodes.Smoothstep: {input: cracks_w, edge0_value: {0.62, 0, 0, 0},
+    edge1_value: {0.72, 0, 0, 0}} }
+  cracks_i { nodes.Remap: {input: cracks_d, from_min: 0, from_max: 1, to_min: 1, to_max: 0} }
+  cracks { nodes.Multiply: {a: cracks_i, b: cracks_k} }
+  cracks_h { nodes.Multiply: {a: cracks, b_value: {-0.07, 0, 0, 0}} }
+  detail1 { nodes.Add: {a: pits_h, b: grain_h} }
+  detail2 { nodes.Add: {a: detail1, b: speck_h} }
+  detail0 { nodes.Add: {a: detail2, b: cracks_h} }
+  detail { nodes.Multiply: {a: detail0, b: dome} }
+  stone_h0 { nodes.Multiply: {a: face, b_value: {0.9, 0, 0, 0}} }
+  stone_h1 { nodes.Add: {a: stone_h0, b_value: {0.08, 0, 0, 0}} }
+  stone_h { nodes.Add: {a: stone_h1, b: detail} }
+
+  sand_n { nodes.Noise: {coords: grid, frequency: 72, octaves: 3, seed: 61} }
+  sand_h { nodes.Remap: {input: sand_n, from_min: 0, from_max: 1, to_min: 0.0, to_max: 0.12} }
+  relief { nodes.Max: {a: stone_h, b: sand_h} }
+
+  curvature { nodes.Curvature: {height: relief, strength: 6, radius: 2} }
+  convex { nodes.Split: {input: curvature, channel: ChannelR} }
+  concave { nodes.Split: {input: curvature, channel: ChannelG} }
+
+  mottle { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, seed: 47} }
+  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.5, 0, 0, 0}} }
+  stone_col { nodes.Ramp: {input: tone_n, keys: [{0, {98, 90, 80}}, {0.25, {130, 120, 106}}, {0.5, {158, 146, 128}}, {0.75, {180, 167, 146}}, {1, {200, 187, 164}}]} }
+  tint_col { nodes.Ramp: {input: tint, keys: [{0, {255, 226, 204}}, {0.5, {255, 255, 255}}, {1, {234, 236, 238}}]} }
+  grain_col0 { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.86, to_max: 1.08} }
+  speck_col { nodes.Remap: {input: speck, from_min: 0.2, from_max: 0.8, to_min: 0.9, to_max: 1.06} }
+  grain_col { nodes.Multiply: {a: grain_col0, b: speck_col} }
+  pit_col { nodes.Remap: {input: pits, from_min: 0, from_max: 1, to_min: 1, to_max: 0.8} }
+  stain_n { nodes.Noise: {coords: grid, frequency: 2, octaves: 3, seed: 77} }
+  stain { nodes.Remap: {input: stain_n, from_min: 0.2, from_max: 0.8, to_min: 0.84, to_max: 1.05} }
+  stone_c0 { nodes.Multiply: {a: stone_col, b: tint_col} }
+  stone_c1 { nodes.Multiply: {a: stone_c0, b: grain_col} }
+  stone_c2 { nodes.Multiply: {a: stone_c1, b: pit_col} }
+  stone_c { nodes.Multiply: {a: stone_c2, b: stain} }
+  wear { nodes.Multiply: {a: convex, b_value: {0.2, 0, 0, 0}} }
+  worn { nodes.Mix: {a: stone_c, b_value: {0.92, 0.88, 0.8, 1}, factor: wear} }
+  damp_k { nodes.Remap: {input: dome, from_min: 0, from_max: 0.6, to_min: 0.74, to_max: 1, clamp: true} }
+  damp_tint { nodes.Mix: {a_value: {0.86, 0.9, 0.84, 1}, b_value: {1, 1, 1, 1}, factor: damp_k} }
+  stone_d0 { nodes.Multiply: {a: worn, b: damp_k} }
+  stone_d { nodes.Multiply: {a: stone_d0, b: damp_tint} }
+
+  sand_col { nodes.Ramp: {input: sand_n, keys: [{0, {88, 78, 62}}, {1, {142, 128, 102}}]} }
+  is_stone { nodes.Smoothstep: {input: dome, edge0_value: {0.04, 0, 0, 0},
+    edge1_value: {0.3, 0, 0, 0}} }
+  base_col { nodes.Mix: {a: sand_col, b: stone_d, factor: is_stone} }
+
+  moss_n { nodes.Noise: {coords: grid, frequency: 3, octaves: 4, seed: 83} }
+  moss_patch { nodes.Smoothstep: {input: moss_n, edge0_value: {0.72, 0, 0, 0}, edge1_value: {0.86, 0, 0, 0}} }
+  moss_f { nodes.Noise: {coords: stone_uv, frequency: 44, octaves: 3, seed: 85} }
+  moss_fuzz { nodes.Smoothstep: {input: moss_f, edge0_value: {0.32, 0, 0, 0}, edge1_value: {0.58, 0, 0, 0}} }
+  moss_zone { nodes.Remap: {input: dome, from_min: 0, from_max: 0.4, to_min: 1, to_max: 0, clamp: true} }
+  moss_k0 { nodes.Multiply: {a: moss_patch, b: moss_zone} }
+  moss_k { nodes.Multiply: {a: moss_k0, b: moss_fuzz} }
+  moss_col { nodes.Ramp: {input: moss_f, keys: [{0, {46, 62, 28}}, {0.5, {78, 100, 42}}, {1, {116, 134, 62}}]} }
+  with_moss { nodes.Mix: {a: base_col, b: moss_col, factor: moss_k} }
+
+  dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.7,
+    clamp: true} }
+  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.65, to_max: 1,
+    clamp: true} }
+  ao { nodes.Multiply: {a: dirt, b: depth_ao} }
+  albedo_rgb { nodes.Multiply: {a: with_moss, b: ao} }
+
+  normal_out { nodes.Normal: {height: relief, strength: 5} }
+  rough_g { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.8, to_max: 0.96} }
+  top_k { nodes.Smoothstep: {input: dome, edge0_value: {0.75, 0, 0, 0}, edge1_value: {1, 0, 0, 0}} }
+  pol_s { nodes.Remap: {input: tone, from_min: 0, from_max: 1, to_min: 0.25, to_max: 1} }
+  polish0 { nodes.Multiply: {a: top_k, b: pol_s} }
+  polish { nodes.Multiply: {a: polish0, b_value: {0.7, 0, 0, 0}} }
+  rough_p { nodes.Mix: {a: rough_g, b_value: {0.55, 0, 0, 0}, factor: polish} }
+  rough { nodes.Mix: {a: rough_p, b_value: {1, 0, 0, 0}, factor: moss_k} }
+  orm_out { nodes.Combine: {r: ao, g: rough, b_value: 0, a_value: 1} }
+
+  opaque { nodes.Multiply: {a: albedo_rgb, b_value: {1, 1, 1, 0}} }
+  alpha { nodes.Combine: {a_value: 1} }
+  tinted { nodes.Add: {a: opaque, b: alpha} }
+  street_paving_albedo { Graph: {output: tinted, width: 1024} }
+  street_paving_normal { Graph: {output: normal_out, width: 1024, format: GraphLinear} }
+  street_paving_orm { Graph: {output: orm_out, width: 1024, format: GraphLinear} }
+  PbrTextures: {albedo: street_paving_albedo, normal: street_paving_normal, orm: street_paving_orm}
+}
