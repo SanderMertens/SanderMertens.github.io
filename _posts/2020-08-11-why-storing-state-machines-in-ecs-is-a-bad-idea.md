@@ -177,7 +177,6 @@ If you’d like to know more about the specifics of the implementation, feel fre
 
 More reading:
 
-- [Types, Hierarchies and Prefabs](/blogs/building-an-ecs-1-types-hierarchies-and-prefabs/)
 - [Archetypes and Vectorization](/blogs/building-an-ecs-2-archetypes-and-vectorization/)
 - [Why Vanilla ECS is not enough](/blogs/why-vanilla-ecs-is-not-enough/)
 - [Doing a lot with a little: Entity identifiers](/blogs/doing-a-lot-with-a-little-ecs-identifiers/)

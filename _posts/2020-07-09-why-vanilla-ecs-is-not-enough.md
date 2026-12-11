@@ -146,6 +146,5 @@ If you’re curious about what an implementation of these concepts looks like, c
 
 More reading:
 
-- [Types, Hierarchies and Prefabs](/blogs/building-an-ecs-1-types-hierarchies-and-prefabs/)
 - [Archetypes and Vectorization](/blogs/building-an-ecs-2-archetypes-and-vectorization/)
 - [Doing a lot with a little: Entity identifiers](/blogs/doing-a-lot-with-a-little-ecs-identifiers/)

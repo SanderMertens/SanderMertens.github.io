@@ -222,7 +222,6 @@ If you liked this blog, consider [giving Flecs a star on GitHub](https://github.
 
 Further reading:
 
-- [Types, Hierarchies and Prefabs](/blogs/building-an-ecs-1-types-hierarchies-and-prefabs/)
 - [Archetypes and Vectorization](/blogs/building-an-ecs-2-archetypes-and-vectorization/)
 - [Why Vanilla ECS is not enough](/blogs/why-vanilla-ecs-is-not-enough/)
 - [Why Storing State Machines in ECS is a Bad Idea](/blogs/why-storing-state-machines-in-ecs-is-a-bad-idea/)
