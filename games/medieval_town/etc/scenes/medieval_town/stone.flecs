@@ -3,11 +3,11 @@ using box.texture
 
 rubble_stone {
   uv { nodes.Coords: {} }
-  wobble { nodes.Noise: {frequency: 6, octaves: 4, seed: 5, channels: 3} }
-  warped { nodes.Warp: {coords: uv, offset: wobble, amount_value: 0.03} }
+  wobble { nodes.Noise: {frequency: 10, octaves: 4, seed: 5, channels: 3} }
+  warped { nodes.Warp: {coords: uv, offset: wobble, amount_value: 0.016} }
 
-  stones { nodes.Rubble: {coords: warped, courses: 8, per_course: 5, course_variation: 0.35,
-    length_variation: 0.7, split: 0.2, merge: 0.1, gap: 0.006, radius: 0.03, seed: 3} }
+  stones { nodes.Rubble: {coords: warped, courses: 14, per_course: 9, course_variation: 0.29,
+    length_variation: 0.56, split: 0.13, merge: 0.065, gap: 0.003, radius: 0.009, seed: 27} }
   edge { nodes.Split: {input: stones, channel: ChannelR} }
   id { nodes.Split: {input: stones, channel: ChannelG} }
   mask { nodes.Split: {input: stones, channel: ChannelB} }
@@ -20,14 +20,14 @@ rubble_stone {
   shift { nodes.Multiply: {a: id4, b_value: {37, 19, 0, 0}} }
   stone_uv { nodes.Add: {a: warped, b: shift} }
 
-  chips_n { nodes.Noise: {coords: stone_uv, frequency: 12, octaves: 4, seed: 31} }
-  chips { nodes.Remap: {input: chips_n, from_min: 0.3, from_max: 0.7, to_min: -0.012, to_max: 0.006} }
+  chips_n { nodes.Noise: {coords: stone_uv, frequency: 27, octaves: 4, seed: 31} }
+  chips { nodes.Remap: {input: chips_n, from_min: 0.3, from_max: 0.7, to_min: -0.005, to_max: 0.004} }
   worn_edge { nodes.Add: {a: edge, b: chips} }
-  dome { nodes.Curve: {input: worn_edge, curve: {kind: CurveCatmullRom, keys: [{-0.004, 0},
-    {0, 0.05}, {0.004, 0.4}, {0.01, 0.68}, {0.018, 0.85}, {0.03, 0.95}, {0.05, 1}, {0.3, 1}]}} }
+  dome { nodes.Curve: {input: worn_edge, curve: {kind: CurveCatmullRom, keys: [{-0.002, 0},
+    {0, 0.05}, {0.002, 0.43}, {0.005, 0.72}, {0.009, 0.88}, {0.016, 0.95}, {0.03, 1}, {0.3, 1}]}} }
 
   bulge { nodes.Noise: {coords: stone_uv, frequency: 5, octaves: 2, seed: 41} }
-  facet { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, gain: 0.45, seed: 43,
+  facet { nodes.Noise: {coords: stone_uv, frequency: 17, octaves: 3, gain: 0.45, seed: 43,
     fractal: NoiseRidged} }
   bumps { nodes.Mix: {a: bulge, b: facet, factor_value: {0.6, 0, 0, 0}} }
   bulge_k { nodes.Remap: {input: bumps, from_min: 0.1, from_max: 0.9, to_min: 0.5, to_max: 1,
@@ -73,12 +73,12 @@ rubble_stone {
   convex { nodes.Split: {input: curvature, channel: ChannelR} }
   concave { nodes.Split: {input: curvature, channel: ChannelG} }
 
-  mottle { nodes.Noise: {coords: stone_uv, frequency: 14, octaves: 3, seed: 47} }
-  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.45, 0, 0, 0}} }
-  stone_col { nodes.Ramp: {input: tone_n, keys: [{0, {146, 130, 114}}, {0.25, {176, 158, 136}},
-    {0.5, {194, 176, 152}}, {0.75, {208, 192, 168}}, {1, {222, 208, 186}}]} }
+  mottle { nodes.Noise: {coords: stone_uv, frequency: 25, octaves: 3, seed: 47} }
+  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.29, 0, 0, 0}} }
+  stone_col { nodes.Ramp: {input: tone_n, keys: [{0, {112, 111, 112}}, {0.25, {154, 146, 138}},
+    {0.5, {194, 176, 152}}, {0.75, {212, 191, 157}}, {1, {222, 208, 186}}]} }
   tint_col { nodes.Ramp: {input: tint, keys: [{0, {255, 246, 238}}, {0.5, {255, 255, 255}},
-    {1, {244, 246, 248}}]} }
+    {1, {214, 230, 252}}]} }
   grain_col0 { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.84, to_max: 1.08} }
   speck_col { nodes.Remap: {input: speck, from_min: 0.2, from_max: 0.8, to_min: 0.88, to_max: 1.06} }
   grain_col { nodes.Multiply: {a: grain_col0, b: speck_col} }
@@ -89,25 +89,31 @@ rubble_stone {
   wear { nodes.Multiply: {a: convex, b_value: {0.55, 0, 0, 0}} }
   worn { nodes.Mix: {a: stone_c, b_value: {0.92, 0.88, 0.8, 1}, factor: wear} }
 
-  mortar_col { nodes.Ramp: {input: mortar_n, keys: [{0, {112, 104, 92}}, {1, {146, 138, 124}}]} }
+  mortar_col { nodes.Ramp: {input: mortar_n, keys: [{0, {120, 112, 101}}, {1, {167, 154, 134}}]} }
   is_stone { nodes.Smoothstep: {input: dome, edge0_value: {0.04, 0, 0, 0},
     edge1_value: {0.3, 0, 0, 0}} }
   base_col { nodes.Mix: {a: mortar_col, b: worn, factor: is_stone} }
   dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.55,
     clamp: true} }
-  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.45, to_max: 1,
+  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.74, to_max: 1,
     clamp: true} }
   ao { nodes.Multiply: {a: dirt, b: depth_ao} }
-  albedo_out { nodes.Multiply: {a: base_col, b: ao} }
+  stains { nodes.Noise: {coords: warped, frequency: 3, octaves: 5, seed: 92} }
+  mineral { nodes.Mix: {a: stains, b: grain, factor_value: {0.26, 0, 0, 0}} }
+  patina { nodes.Ramp: {input: mineral, keys: [
+    {0.23, {156, 169, 150}}, {0.38, {217, 222, 209}}, {0.5, {252, 250, 247}},
+    {0.63, {255, 239, 216}}, {0.8, {214, 184, 151}}]} }
+  weathered { nodes.Multiply: {a: base_col, b: patina} }
+  albedo_out { nodes.Multiply: {a: weathered, b: ao} }
 
-  normal_out { nodes.Normal: {height: relief, strength: 5} }
+  normal_out { nodes.Normal: {height: relief, strength: 6} }
   rough { nodes.Remap: {input: grain, from_min: 0, from_max: 1, to_min: 0.82, to_max: 0.96} }
   orm_out { nodes.Combine: {r: ao, g: rough, b_value: 0, a_value: 1} }
 
-  albedo { Graph: {output: albedo_out, width: 1024} }
-  normal { Graph: {output: normal_out, width: 1024, format: GraphLinear} }
-  orm { Graph: {output: orm_out, width: 1024, format: GraphLinear} }
-  height { Graph: {output: relief, width: 1024, format: GraphSingle} }
+  albedo { Graph: {output: albedo_out, width: 1536} }
+  normal { Graph: {output: normal_out, width: 1536, format: GraphLinear} }
+  orm { Graph: {output: orm_out, width: 1536, format: GraphLinear} }
+  height { Graph: {output: relief, width: 1536, format: GraphSingle} }
 }
 
 ashlar_stone {
@@ -191,7 +197,7 @@ ashlar_stone {
   base_col { nodes.Mix: {a: mortar_col, b: worn, factor: is_stone} }
   dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.55,
     clamp: true} }
-  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.45, to_max: 1,
+  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.65, to_max: 1,
     clamp: true} }
   ao { nodes.Multiply: {a: dirt, b: depth_ao} }
   albedo_out { nodes.Multiply: {a: base_col, b: ao} }
@@ -267,8 +273,8 @@ dressed_face {
   convex { nodes.Split: {input: curvature, channel: ChannelR} }
   concave { nodes.Split: {input: curvature, channel: ChannelG} }
 
-  mottle { nodes.Noise: {coords: stone_uv, frequency: 9, octaves: 3, seed: 47} }
-  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.85, 0, 0, 0}} }
+  mottle { nodes.Noise: {coords: stone_uv, frequency: 5, octaves: 4, seed: 47} }
+  tone_n { nodes.Mix: {a: tone, b: mottle, factor_value: {0.98, 0, 0, 0}} }
   stone_col { nodes.Ramp: {input: tone_n, keys: [{0, {168, 154, 136}}, {0.25, {184, 170, 150}},
     {0.5, {198, 184, 164}}, {0.75, {210, 197, 177}}, {1, {222, 210, 190}}]} }
   tint_col { nodes.Ramp: {input: tint, keys: [{0, {255, 244, 234}}, {0.5, {255, 255, 255}},
@@ -291,7 +297,7 @@ dressed_face {
   base_col { nodes.Mix: {a: mortar_col, b: worn, factor: is_stone} }
   dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.55,
     clamp: true} }
-  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.45, to_max: 1,
+  depth_ao { nodes.Remap: {input: relief, from_min: 0, from_max: 0.45, to_min: 0.65, to_max: 1,
     clamp: true} }
   ao { nodes.Multiply: {a: dirt, b: depth_ao} }
   albedo_out { nodes.Multiply: {a: base_col, b: ao} }
@@ -314,7 +320,8 @@ prefab RubbleStone {
   Rgb: {255, 255, 255}
   PbrMaterial: {roughness: 1}
   PbrTextures: {albedo: rubble_stone.albedo, normal: rubble_stone.normal, orm: rubble_stone.orm, height: rubble_stone.height}
-  ParallaxOcclusion: {depth: 0.05}
+  texture.Transform: {scale_x: 0.571429, scale_y: 0.571429}
+  ParallaxOcclusion: {depth: 0.032}
 }
 
 prefab DressedStone {

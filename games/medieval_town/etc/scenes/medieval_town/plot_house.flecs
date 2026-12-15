@@ -5,93 +5,6 @@ using box.geometry
 using box.material
 using box.texture
 
-townv2_rooftiles {
-  uv { nodes.Coords: {} }
-  wob { nodes.Noise: {frequency: 7, octaves: 3, seed: 3, channels: 3} }
-  wuv { nodes.Warp: {coords: uv, offset: wob, amount_value: 0.006} }
-  u { nodes.Split: {input: wuv, channel: ChannelR} }
-  v { nodes.Split: {input: wuv, channel: ChannelG} }
-  vc { nodes.Multiply: {a: v, b_value: {9, 0, 0, 0}} }
-  row { nodes.Floor: {input: vc} }
-  fy { nodes.Fract: {input: vc} }
-  stag { nodes.Multiply: {a: row, b_value: {0.5, 0, 0, 0}} }
-  uc0 { nodes.Multiply: {a: u, b_value: {7, 0, 0, 0}} }
-  uc { nodes.Add: {a: uc0, b: stag} }
-  col { nodes.Floor: {input: uc} }
-  fx { nodes.Fract: {input: uc} }
-  cid { nodes.Combine: {r: col, g: row, b_value: 0, a_value: 0} }
-  dice { nodes.Hash: {input: cid, seed: 17} }
-  lift { nodes.Split: {input: dice, channel: ChannelR} }
-  tone { nodes.Split: {input: dice, channel: ChannelG} }
-  tilt { nodes.Split: {input: dice, channel: ChannelB} }
-
-  cx0 { nodes.Subtract: {a: fx, b_value: {0.5, 0, 0, 0}} }
-  cx1 { nodes.Abs: {input: cx0} }
-  ex { nodes.Multiply: {a: cx1, b_value: {2, 0, 0, 0}} }
-  ex2 { nodes.Multiply: {a: ex, b: ex} }
-  bot0 { nodes.Multiply: {a: ex2, b_value: {-0.22, 0, 0, 0}} }
-  bot { nodes.Add: {a: bot0, b_value: {0.985, 0, 0, 0}} }
-  botd { nodes.Subtract: {a: bot, b: fy} }
-  inside { nodes.Smoothstep: {input: botd, edge0_value: {-0.01, 0, 0, 0}, edge1_value: {0.025, 0, 0, 0}} }
-  side { nodes.Smoothstep: {input: ex, edge0_value: {0.985, 0, 0, 0}, edge1_value: {0.9, 0, 0, 0}} }
-  shape { nodes.Multiply: {a: inside, b: side} }
-
-  ramp0 { nodes.Remap: {input: fy, from_min: 0, from_max: 1, to_min: 0.3, to_max: 1} }
-  tilt_k { nodes.Remap: {input: tilt, from_min: 0, from_max: 1, to_min: -0.06, to_max: 0.06} }
-  tilt_x { nodes.Multiply: {a: cx0, b: tilt_k} }
-  ramp1 { nodes.Add: {a: ramp0, b: tilt_x} }
-  roundx { nodes.Multiply: {a: ex2, b_value: {-0.12, 0, 0, 0}} }
-  ramp2 { nodes.Add: {a: ramp1, b: roundx} }
-  lift_k { nodes.Remap: {input: lift, from_min: 0, from_max: 1, to_min: 0.9, to_max: 1} }
-  ramp { nodes.Multiply: {a: ramp2, b: lift_k} }
-  under { nodes.Multiply: {a: fy, b_value: {0.12, 0, 0, 0}} }
-  body0 { nodes.Mix: {a: under, b: ramp, factor: shape} }
-
-  grit { nodes.Noise: {coords: wuv, frequency: 90, octaves: 3, seed: 23} }
-  grit_h { nodes.Remap: {input: grit, from_min: 0, from_max: 1, to_min: -0.025, to_max: 0.025} }
-  relief { nodes.Add: {a: body0, b: grit_h} }
-
-  curv { nodes.Curvature: {height: relief, strength: 6, radius: 2} }
-  convex { nodes.Split: {input: curv, channel: ChannelR} }
-  concave { nodes.Split: {input: curv, channel: ChannelG} }
-
-  blot { nodes.Noise: {coords: wuv, frequency: 5, octaves: 4, seed: 29} }
-  lichen_n { nodes.Noise: {coords: wuv, frequency: 24, octaves: 3, seed: 31} }
-  lichen0 { nodes.Mix: {a: blot, b: lichen_n, factor_value: {0.5, 0, 0, 0}} }
-  lichen { nodes.Smoothstep: {input: lichen0, edge0_value: {0.6, 0, 0, 0}, edge1_value: {0.72, 0, 0, 0}} }
-  tone_m { nodes.Mix: {a: tone, b: blot, factor_value: {0.35, 0, 0, 0}} }
-  shade { nodes.Remap: {input: fy, from_min: 0, from_max: 1, to_min: 0.72, to_max: 1.05} }
-  grit_c { nodes.Remap: {input: grit, from_min: 0, from_max: 1, to_min: 0.9, to_max: 1.06} }
-  dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.5, clamp: true} }
-  gap_ao { nodes.Remap: {input: shape, from_min: 0, from_max: 1, to_min: 0.35, to_max: 1} }
-  ao0 { nodes.Multiply: {a: dirt, b: gap_ao} }
-  ao1 { nodes.Multiply: {a: ao0, b: shade} }
-  ao { nodes.Multiply: {a: ao1, b: grit_c} }
-  wear { nodes.Multiply: {a: convex, b_value: {0.35, 0, 0, 0}} }
-
-  red_c { nodes.Ramp: {input: tone_m, keys: [{0, {150, 58, 34}}, {0.3, {178, 76, 44}}, {0.6, {196, 92, 54}}, {0.85, {170, 84, 56}}, {1, {204, 118, 76}}]} }
-  red_w { nodes.Mix: {a: red_c, b_value: {0.62, 0.36, 0.24, 1}, factor: wear} }
-  red_l { nodes.Mix: {a: red_w, b_value: {0.42, 0.40, 0.26, 1}, factor: lichen} }
-  red_o { nodes.Multiply: {a: red_l, b: ao} }
-
-  slate_c { nodes.Ramp: {input: tone_m, keys: [{0, {70, 80, 98}}, {0.4, {92, 104, 124}}, {0.75, {108, 118, 136}}, {1, {124, 130, 142}}]} }
-  slate_w { nodes.Mix: {a: slate_c, b_value: {0.3, 0.33, 0.38, 1}, factor: wear} }
-  slate_o { nodes.Multiply: {a: slate_w, b: ao} }
-
-  moss_c { nodes.Ramp: {input: tone_m, keys: [{0, {120, 64, 40}}, {0.5, {150, 82, 50}}, {1, {160, 104, 70}}]} }
-  moss_m0 { nodes.Smoothstep: {input: lichen0, edge0_value: {0.42, 0, 0, 0}, edge1_value: {0.6, 0, 0, 0}} }
-  moss_g { nodes.Ramp: {input: lichen_n, keys: [{0, {64, 84, 34}}, {1, {116, 134, 58}}]} }
-  moss_l { nodes.Mix: {a: moss_c, b: moss_g, factor: moss_m0} }
-  moss_o { nodes.Multiply: {a: moss_l, b: ao} }
-
-  normal_out { nodes.Normal: {height: relief, strength: 7} }
-
-  albedo_red { Graph: {output: red_o, width: 1024} }
-  albedo_slate { Graph: {output: slate_o, width: 1024} }
-  albedo_moss { Graph: {output: moss_o, width: 1024} }
-  normal { Graph: {output: normal_out, width: 1024, format: GraphLinear} }
-}
-
 townv2_free_h { Gen: {width: 512, seed: 77, layers: [{kind: GenNoise, frequency: 5, octaves: 4, amount: 0.55}, {kind: GenCells, count: 500, distance: GenNearest, amount: -0.1, id_amount: 0.04}, {kind: GenNoise, frequency: 48, octaves: 2, amount: 0.14}]} }
 townv2_free { Gen: {source: townv2_free_h, output: GenAlbedo, colors: [{0, {168, 156, 136}}, {0.45, {212, 202, 182}}, {1, {236, 230, 214}}]} }
 townv2_free_n { Gen: {source: townv2_free_h, output: GenNormal, strength: 1.6} }
@@ -182,7 +95,7 @@ prefab townv2_Free {
 
 prefab townv2_Dressing : DressedBlock {
   Rgb: {238, 234, 228}
-  texture.Mapping: {mode: MappingObject, size: 2.4}
+  texture.Mapping: {mode: MappingFrame, size: 1.3}
 }
 
 prefab townv2_Step : DressedBlock {
@@ -754,6 +667,7 @@ template TownDoor {
   prop leaf: Rgb = {196, 150, 116}
   const two: bool = w > 1.5
   const th = 0.27
+  town_rules.Doorway
   if style == 0 || style == 2 {
     const hh = h + 0.36
     const sp = style == 0 ? (h - w / 2) / hh : (h - w * 0.866) / hh
@@ -1061,6 +975,12 @@ template ShopFront : EdgeFacade {
       TownDoor: {w: 1.0, h: 2.1, drop: dd, style: ds, leaf: leaf}
     }
   }
+  if ow > 1.2 {
+    shop_spot {
+      Position: {ox, 0, 0.95}
+      town_rules.ShopSpot
+    }
+  }
   if ow > 1.2 && rec > 0 {
     const zb = 0.04 - rec
     const xl = ox - ow / 2
@@ -1333,6 +1253,18 @@ template DoorFront : EdgeFacade {
       Position: {side * (width / 2 - 1.1), 0, 0.04}
       TownDoor: {w: 1.0, h: 2.1, drop: dd, style: ds, leaf: leaf}
     }
+    if width > 3.6 {
+      stoop {
+        Position: {side * (width / 2 - 2.15), 0, 0.75}
+        town_rules.DoorSide
+      }
+    }
+  }
+  if width > 4.4 {
+    wall_spot {
+      Position: {(0 - side) * (width / 2 - 0.9), 0, 0.85}
+      town_rules.StreetWall
+    }
   }
   for i in 0..n {
     const t = n > 1 ? i / (n - 1) : 0.5
@@ -1358,6 +1290,12 @@ template WorkshopFront : EdgeFacade {
       TownDoor: {w: dw, h: dh, drop: dd, style: ds == 0 ? 0 : 1, leaf: leaf}
     }
   }
+  if width - dw > 2.6 {
+    work_spot {
+      Position: {(0 - side) * (width / 2 - 0.95), 0, 0.9}
+      town_rules.YardWall
+    }
+  }
   if width - dw > 3.6 {
     window {
       Position: {(0 - side) * (width / 2 - 1.3), 1.5, 0.04}
@@ -1379,6 +1317,10 @@ template InnFront : EdgeFacade {
     door {
       Position: {0 - width / 2 + 1.2, 0, 0.04}
       TownDoor: {w: 1.2, h: 2.2, drop: dd, style: 0, leaf: leaf}
+    }
+    stoop {
+      Position: {0 - width / 2 + 2.5, 0, 0.8}
+      town_rules.DoorSide
     }
   }
   for i in 0..n {
@@ -1405,6 +1347,12 @@ template SideFront : EdgeFacade {
       TownDoor: {w: 0.95, h: 1.95, drop: dd, style: ds, leaf: leaf}
     }
   }
+  if width > 4.4 {
+    wall_spot {
+      Position: {(0 - side) * (width / 2 - 0.9), 0, 0.85}
+      town_rules.StreetWall
+    }
+  }
   for i in 0..n {
     const t = n > 1 ? i / (n - 1) : 0.5
     "win_{i}" {
@@ -1419,6 +1367,16 @@ template BackDoor : EdgeFacade {
     door {
       Position: {0, 0, 0.04}
       TownDoor: {w: 0.95, h: 1.9, drop: dd, style: 1, leaf: leaf, along: true}
+    }
+  }
+  if width > 3.8 {
+    yard_spot_l {
+      Position: {0 - width / 2 + 0.95, 0, 0.9}
+      town_rules.YardWall
+    }
+    yard_spot_r {
+      Position: {width / 2 - 0.95, 0, 0.9}
+      town_rules.YardWall
     }
   }
   for s in 0..storeys {
@@ -1484,7 +1442,7 @@ template PlotMass {
   const gcolor: Rgb = stone_ground ? {236, 232, 226} : color
   const gtex: entity = rubble ? rubble_stone.albedo : (stone_ground ? ashlar_stone.albedo : plaster)
   const gtex_n: entity = rubble ? rubble_stone.normal : (stone_ground ? ashlar_stone.normal : plaster_n)
-  const gsize: f32 = stone_ground ? 2.4 : 2.5
+  const gsize: f32 = rubble ? 4.2 : (stone_ground ? 2.4 : 2.5)
 
   const se: i32 = gk == 0 && rec > 0 ? shop_edge : -1
   const sai: i32 = se >= 0 ? se : 0
@@ -1658,16 +1616,20 @@ template PlotMass {
           const lb = 0.62 - ((k + e) % 2) * 0.24
           if qa {
             "a{k}" : townv2_Dressing {
-              Position: {(la / 2 - 0.022) * cos(yaw), base + q0 + 0.16 + k * 0.34, 0 - (la / 2 - 0.022) * sin(yaw)}
+              Position: {(la / 2 - 0.051) * cos(yaw), base + q0 + 0.16 + k * 0.34, 0 - (la / 2 - 0.051) * sin(yaw)}
               Rotation: {0, yaw, 0}
-              Box: {la, 0.32, 0.05}
+              Box: {la, 0.322, 0.11}
+              Bevel: {radius: 0.022}
+              Rgb: (k + e) % 3 == 0 ? {226, 217, 204} : {244, 237, 225}
             }
           }
           if qb {
             "b{k}" : townv2_Dressing {
-              Position: {0 - (lb / 2 - 0.027) * cos(pyaw), base + q0 + 0.16 + k * 0.34, (lb / 2 - 0.027) * sin(pyaw)}
+              Position: {0 - (lb / 2 - 0.053) * cos(pyaw), base + q0 + 0.16 + k * 0.34, (lb / 2 - 0.053) * sin(pyaw)}
               Rotation: {0, pyaw, 0}
-              Box: {lb, 0.3, 0.04}
+              Box: {lb, 0.318, 0.105}
+              Bevel: {radius: 0.022}
+              Rgb: (k + e) % 3 == 0 ? {226, 217, 204} : {244, 237, 225}
             }
           }
         }
@@ -1681,16 +1643,20 @@ template PlotMass {
           const lb = 0.62 - ((k + e) % 2) * 0.24
           if qa {
             "a{k}" : townv2_Dressing {
-              Position: {(la / 2 - 0.022) * cos(yaw), 0.25 + k * 0.34, 0 - (la / 2 - 0.022) * sin(yaw)}
+              Position: {(la / 2 - 0.051) * cos(yaw), 0.25 + k * 0.34, 0 - (la / 2 - 0.051) * sin(yaw)}
               Rotation: {0, yaw, 0}
-              Box: {la, 0.32, 0.05}
+              Box: {la, 0.322, 0.11}
+              Bevel: {radius: 0.022}
+              Rgb: (k + e) % 3 == 0 ? {226, 217, 204} : {244, 237, 225}
             }
           }
           if qb {
             "b{k}" : townv2_Dressing {
-              Position: {0 - (lb / 2 - 0.027) * cos(pyaw), 0.25 + k * 0.34, (lb / 2 - 0.027) * sin(pyaw)}
+              Position: {0 - (lb / 2 - 0.053) * cos(pyaw), 0.25 + k * 0.34, (lb / 2 - 0.053) * sin(pyaw)}
               Rotation: {0, pyaw, 0}
-              Box: {lb, 0.3, 0.04}
+              Box: {lb, 0.318, 0.105}
+              Bevel: {radius: 0.022}
+              Rgb: (k + e) % 3 == 0 ? {226, 217, 204} : {244, 237, 225}
             }
           }
         }

@@ -5,9 +5,39 @@ prop_staves_n { Gen: {source: prop_staves_h, output: GenNormal, strength: 1.4} }
 prop_straw_h { Gen: {width: 512, seed: 17, layers: [{kind: GenCells, count: 90, squash: 6, distance: GenEdge, edge: 0.35, amount: 0.7, id_amount: 0.3}, {kind: GenNoise, frequency: 5, octaves: 2, amount: 0.2}]} }
 prop_straw { Gen: {source: prop_straw_h, output: GenAlbedo, colors: [{0, {120, 82, 26}}, {0.45, {204, 158, 62}}, {0.85, {238, 202, 104}}, {1, {252, 228, 150}}]} }
 prop_straw_n { Gen: {source: prop_straw_h, output: GenNormal, strength: 1.8} }
-prop_thatch_h { Gen: {width: 512, seed: 19, layers: [{kind: GenCells, count: 110, squash: 0.15, distance: GenEdge, edge: 0.35, amount: 0.7, id_amount: 0.3}, {kind: GenNoise, frequency: 5, octaves: 2, amount: 0.2}]} }
-prop_thatch { Gen: {source: prop_thatch_h, output: GenAlbedo, colors: [{0, {120, 82, 26}}, {0.45, {204, 158, 62}}, {0.85, {238, 202, 104}}, {1, {252, 228, 150}}]} }
-prop_thatch_n { Gen: {source: prop_thatch_h, output: GenNormal, strength: 1.8} }
+thatch {
+  uv { nodes.Coords: {} }
+  drift { nodes.Noise: {frequency: 5, octaves: 3, channels: 3, seed: 19} }
+  bent { nodes.Warp: {coords: uv, offset: drift, amount_value: 0.022} }
+  bundle_uv { nodes.Multiply: {a: bent, b_value: {6, 1, 0, 0}} }
+  bundles { nodes.Noise: {coords: bundle_uv, frequency: 5, octaves: 3, seed: 29} }
+  reed_uv { nodes.Multiply: {a: bent, b_value: {18, 1, 0, 0}} }
+  reeds { nodes.Noise: {coords: reed_uv, frequency: 8, octaves: 3, gain: 0.42, seed: 31} }
+  ends { nodes.Noise: {coords: reed_uv, frequency: 14, octaves: 2, seed: 37} }
+  v { nodes.Split: {input: bent, channel: ChannelG} }
+  rows { nodes.Multiply: {a: v, b_value: {5, 0, 0, 0}} }
+  uneven { nodes.Multiply: {a: bundles, b_value: {0.38, 0, 0, 0}} }
+  fringe { nodes.Multiply: {a: ends, b_value: {0.21, 0, 0, 0}} }
+  border { nodes.Add: {a: uneven, b: fringe} }
+  courses { nodes.Add: {a: rows, b: border} }
+  local_v { nodes.Fract: {input: courses} }
+  lap { nodes.Curve: {input: local_v, curve: {kind: CurveCatmullRom, keys: [
+    {0, 0.14}, {0.08, 0.36}, {0.26, 0.62}, {0.84, 0.92}, {0.94, 0.87}, {1, 0.14}]}} }
+  straw { nodes.Mix: {a: reeds, b: ends, factor_value: {0.32, 0, 0, 0}} }
+  sheaves { nodes.Mix: {a: straw, b: bundles, factor_value: {0.31, 0, 0, 0}} }
+  relief { nodes.Mix: {a: sheaves, b: lap, factor_value: {0.19, 0, 0, 0}} }
+  weather { nodes.Noise: {frequency: 3, octaves: 4, seed: 51} }
+  warmth { nodes.Mix: {a: sheaves, b: weather, factor_value: {0.22, 0, 0, 0}} }
+  fiber { nodes.Ramp: {input: warmth, keys: [
+    {0.24, {80, 53, 34}}, {0.4, {142, 94, 48}}, {0.5, {187, 139, 73}},
+    {0.6, {215, 175, 102}}, {0.76, {242, 218, 156}}]} }
+  shade { nodes.Remap: {input: lap, from_min: 0, from_max: 1, to_min: 0.55, to_max: 1.08} }
+  color { nodes.Multiply: {a: fiber, b: shade} }
+  bump { nodes.Normal: {height: relief, strength: 2.2} }
+}
+
+prop_thatch { Graph: {output: thatch.color, width: 1024} }
+prop_thatch_n { Graph: {output: thatch.bump, width: 1024, format: GraphLinear} }
 prop_weave_h { Gen: {width: 512, seed: 29, layers: [{kind: GenBlocks, courses: 48, per_course: 48, gap: 0.2, softness: 0.6, tones: 2, tone_order: GenToneChecker, tone_amount: 0.05, amount: 0.25}, {kind: GenNoise, frequency: 4, octaves: 2, amount: 0.45}]} }
 prop_weave { Gen: {source: prop_weave_h, output: GenAlbedo, colors: [{0, {170, 138, 92}}, {0.5, {214, 186, 136}}, {1, {242, 222, 178}}]} }
 prop_weave_n { Gen: {source: prop_weave_h, output: GenNormal, strength: 1} }

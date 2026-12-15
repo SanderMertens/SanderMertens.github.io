@@ -1,6 +1,98 @@
 using box.material
 using box.texture
 
+townv2_rooftiles {
+  uv { nodes.Coords: {} }
+  wob { nodes.Noise: {frequency: 7, octaves: 3, seed: 3, channels: 3} }
+  wuv { nodes.Warp: {coords: uv, offset: wob, amount_value: 0.009} }
+  wrapped { nodes.Fract: {input: wuv} }
+  u { nodes.Split: {input: wrapped, channel: ChannelR} }
+  v { nodes.Split: {input: wrapped, channel: ChannelG} }
+  vc { nodes.Multiply: {a: v, b_value: {10, 0, 0, 0}} }
+  row { nodes.Floor: {input: vc} }
+  fy { nodes.Fract: {input: vc} }
+  stag { nodes.Multiply: {a: row, b_value: {0.5, 0, 0, 0}} }
+  uc0 { nodes.Multiply: {a: u, b_value: {7, 0, 0, 0}} }
+  uc { nodes.Add: {a: uc0, b: stag} }
+  span { nodes.Divide: {a: uc, b_value: {7, 1, 1, 1}} }
+  cycle { nodes.Fract: {input: span} }
+  column { nodes.Multiply: {a: cycle, b_value: {7, 0, 0, 0}} }
+  col { nodes.Floor: {input: column} }
+  fx { nodes.Fract: {input: uc} }
+  cid { nodes.Combine: {r: col, g: row, b_value: 0, a_value: 0} }
+  dice { nodes.Hash: {input: cid, seed: 17} }
+  lift { nodes.Split: {input: dice, channel: ChannelR} }
+  tone { nodes.Split: {input: dice, channel: ChannelG} }
+  tilt { nodes.Split: {input: dice, channel: ChannelB} }
+
+  cx0 { nodes.Subtract: {a: fx, b_value: {0.5, 0, 0, 0}} }
+  cx1 { nodes.Abs: {input: cx0} }
+  ex { nodes.Multiply: {a: cx1, b_value: {2, 0, 0, 0}} }
+  ex2 { nodes.Multiply: {a: ex, b: ex} }
+  bot0 { nodes.Multiply: {a: ex2, b_value: {-0.22, 0, 0, 0}} }
+  bot { nodes.Add: {a: bot0, b_value: {0.985, 0, 0, 0}} }
+  botd { nodes.Subtract: {a: bot, b: fy} }
+  inside { nodes.Smoothstep: {input: botd, edge0_value: {-0.01, 0, 0, 0}, edge1_value: {0.025, 0, 0, 0}} }
+  side { nodes.Smoothstep: {input: ex, edge0_value: {0.985, 0, 0, 0}, edge1_value: {0.9, 0, 0, 0}} }
+  shape { nodes.Multiply: {a: inside, b: side} }
+
+  ramp0 { nodes.Remap: {input: fy, from_min: 0, from_max: 1, to_min: 0.3, to_max: 1} }
+  tilt_k { nodes.Remap: {input: tilt, from_min: 0, from_max: 1, to_min: -0.06, to_max: 0.06} }
+  tilt_x { nodes.Multiply: {a: cx0, b: tilt_k} }
+  ramp1 { nodes.Add: {a: ramp0, b: tilt_x} }
+  roundx { nodes.Multiply: {a: ex2, b_value: {-0.12, 0, 0, 0}} }
+  ramp2 { nodes.Add: {a: ramp1, b: roundx} }
+  lift_k { nodes.Remap: {input: lift, from_min: 0, from_max: 1, to_min: 0.9, to_max: 1} }
+  ramp { nodes.Multiply: {a: ramp2, b: lift_k} }
+  under { nodes.Multiply: {a: fy, b_value: {0.12, 0, 0, 0}} }
+  body0 { nodes.Mix: {a: under, b: ramp, factor: shape} }
+
+  grit { nodes.Noise: {coords: wuv, frequency: 90, octaves: 3, seed: 23} }
+  grit_h { nodes.Remap: {input: grit, from_min: 0, from_max: 1, to_min: -0.025, to_max: 0.025} }
+  relief { nodes.Add: {a: body0, b: grit_h} }
+
+  curv { nodes.Curvature: {height: relief, strength: 6, radius: 2} }
+  convex { nodes.Split: {input: curv, channel: ChannelR} }
+  concave { nodes.Split: {input: curv, channel: ChannelG} }
+
+  blot { nodes.Noise: {coords: wuv, frequency: 5, octaves: 4, seed: 29} }
+  lichen_n { nodes.Noise: {coords: wuv, frequency: 24, octaves: 3, seed: 31} }
+  lichen0 { nodes.Mix: {a: blot, b: lichen_n, factor_value: {0.5, 0, 0, 0}} }
+  lichen { nodes.Smoothstep: {input: lichen0, edge0_value: {0.6, 0, 0, 0}, edge1_value: {0.72, 0, 0, 0}} }
+  tone_m { nodes.Mix: {a: tone, b: blot, factor_value: {0.35, 0, 0, 0}} }
+  shade { nodes.Remap: {input: fy, from_min: 0, from_max: 1, to_min: 0.72, to_max: 1.05} }
+  grit_c { nodes.Remap: {input: grit, from_min: 0, from_max: 1, to_min: 0.9, to_max: 1.06} }
+  dirt { nodes.Remap: {input: concave, from_min: 0, from_max: 1, to_min: 1, to_max: 0.5, clamp: true} }
+  gap_ao { nodes.Remap: {input: shape, from_min: 0, from_max: 1, to_min: 0.35, to_max: 1} }
+  ao0 { nodes.Multiply: {a: dirt, b: gap_ao} }
+  ao1 { nodes.Multiply: {a: ao0, b: shade} }
+  ao { nodes.Multiply: {a: ao1, b: grit_c} }
+  wear { nodes.Multiply: {a: convex, b_value: {0.35, 0, 0, 0}} }
+
+  red_c { nodes.Ramp: {input: tone_m, keys: [{0, {150, 58, 34}}, {0.3, {178, 76, 44}}, {0.6, {196, 92, 54}}, {0.85, {170, 84, 56}}, {1, {204, 118, 76}}]} }
+  red_w { nodes.Mix: {a: red_c, b_value: {0.62, 0.36, 0.24, 1}, factor: wear} }
+  red_l { nodes.Mix: {a: red_w, b_value: {0.42, 0.40, 0.26, 1}, factor: lichen} }
+  red_o { nodes.Multiply: {a: red_l, b: ao} }
+
+  slate_c { nodes.Ramp: {input: tone_m, keys: [{0, {70, 80, 98}}, {0.4, {92, 104, 124}}, {0.75, {108, 118, 136}}, {1, {124, 130, 142}}]} }
+  slate_w { nodes.Mix: {a: slate_c, b_value: {0.3, 0.33, 0.38, 1}, factor: wear} }
+  slate_dust { nodes.Mix: {a: slate_w, b_value: {0.33, 0.34, 0.28, 1}, factor: lichen} }
+  slate_o { nodes.Multiply: {a: slate_dust, b: ao} }
+
+  moss_c { nodes.Ramp: {input: tone_m, keys: [{0, {120, 64, 40}}, {0.5, {150, 82, 50}}, {1, {160, 104, 70}}]} }
+  moss_m0 { nodes.Smoothstep: {input: lichen0, edge0_value: {0.42, 0, 0, 0}, edge1_value: {0.6, 0, 0, 0}} }
+  moss_g { nodes.Ramp: {input: lichen_n, keys: [{0, {64, 84, 34}}, {1, {116, 134, 58}}]} }
+  moss_l { nodes.Mix: {a: moss_c, b: moss_g, factor: moss_m0} }
+  moss_o { nodes.Multiply: {a: moss_l, b: ao} }
+
+  normal_out { nodes.Normal: {height: relief, strength: 4.5} }
+
+  albedo_red { Graph: {output: red_o, width: 1024} }
+  albedo_slate { Graph: {output: slate_o, width: 1024} }
+  albedo_moss { Graph: {output: moss_o, width: 1024} }
+  normal { Graph: {output: normal_out, width: 1024, format: GraphLinear} }
+}
+
 prefab Walls {
   Rgb: {r: 255, g: 255, b: 255}
   PbrTextures: {albedo: plaster, emissive: 0, orm: 0, normal: plaster_n}
@@ -9,18 +101,21 @@ prefab Walls {
 
 prefab Roof {
   Rgb: {r: 255, g: 255, b: 255}
-  PbrTextures: {albedo: tiles, emissive: 0, orm: 0, normal: tiles_n}
+  PbrMaterial: {roughness: 0.91}
+  PbrTextures: {albedo: townv2_rooftiles.albedo_red, emissive: 0, orm: 0, normal: townv2_rooftiles.normal}
   texture.Mapping: {mode: MappingObject, size: 2, blend: 0}
 }
 
 prefab RoofSlate {
   Rgb: {r: 255, g: 255, b: 255}
-  PbrTextures: {albedo: tiles_slate, emissive: 0, orm: 0, normal: tiles_n}
+  PbrMaterial: {roughness: 0.91}
+  PbrTextures: {albedo: townv2_rooftiles.albedo_slate, emissive: 0, orm: 0, normal: townv2_rooftiles.normal}
   texture.Mapping: {mode: MappingObject, size: 2, blend: 0}
 }
 
 prefab RoofMoss {
   Rgb: {r: 255, g: 255, b: 255}
-  PbrTextures: {albedo: tiles_moss, emissive: 0, orm: 0, normal: tiles_n}
+  PbrMaterial: {roughness: 0.91}
+  PbrTextures: {albedo: townv2_rooftiles.albedo_moss, emissive: 0, orm: 0, normal: townv2_rooftiles.normal}
   texture.Mapping: {mode: MappingObject, size: 2, blend: 0}
 }

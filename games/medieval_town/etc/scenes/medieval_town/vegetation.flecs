@@ -7,9 +7,20 @@ using box.texture
 using box.mesh
 
 vegetation {
-  bark_h { Gen: {width: 512, seed: 61, layers: [{kind: GenCells, count: 16, squash: 0.15, distance: GenEdge, edge: 0.35, amount: 0.6, id_amount: 0.2}, {kind: GenNoise, frequency: 6, octaves: 2, amount: 0.15}]} }
-  bark { Gen: {source: bark_h, output: GenAlbedo, colors: [{0, {58, 36, 26}}, {0.5, {112, 76, 50}}, {1, {166, 122, 80}}]} }
-  bark_n { Gen: {source: bark_h, output: GenNormal, strength: 2} }
+  bark_grain {
+    uv { box.texture.nodes.Coords: {} }
+    curl { box.texture.nodes.Noise: {frequency: 3, octaves: 4, seed: 61, channels: 3} }
+    wavy { box.texture.nodes.Warp: {coords: uv, offset: curl, amount_value: 0.082} }
+    fibers { box.texture.nodes.Multiply: {a: wavy, b_value: {6, 1, 0, 0}} }
+    grooves { box.texture.nodes.Noise: {coords: fibers, frequency: 4, octaves: 3, seed: 73} }
+    ridges { box.texture.nodes.Noise: {coords: fibers, frequency: 9, octaves: 3, seed: 83, fractal: NoiseRidged} }
+    relief { box.texture.nodes.Mix: {a: grooves, b: ridges, factor_value: {0.3, 0, 0, 0}} }
+    color { box.texture.nodes.Ramp: {input: relief, keys: [
+      {0.28, {56, 39, 32}}, {0.49, {99, 67, 47}}, {0.64, {137, 99, 70}}, {0.8, {157, 132, 93}}]} }
+    bump { box.texture.nodes.Normal: {height: relief, strength: 2.4} }
+  }
+  bark { box.texture.Graph: {output: bark_grain.color, width: 512} }
+  bark_n { box.texture.Graph: {output: bark_grain.bump, width: 512, format: GraphLinear} }
 
   birch_h { Gen: {width: 512, seed: 62, layers: [{kind: GenCells, count: 24, squash: 6, distance: GenNearest, amount: 0.8}, {kind: GenNoise, frequency: 5, octaves: 2, amount: 0.15}]} }
   birch { Gen: {source: birch_h, output: GenAlbedo, colors: [{0, {52, 42, 40}}, {0.14, {84, 72, 64}}, {0.24, {222, 212, 190}}, {1, {248, 240, 222}}]} }
@@ -48,13 +59,13 @@ vegetation {
   prefab Foliage {
     PbrMaterial: {roughness: 0.9}
     PbrTextures: {albedo: leaf, normal: leaf_n}
-    VertexOcclusion: {channel: 7, strength: 1}
+    VertexOcclusion: {channel: 7, strength: 0.83}
   }
 
-  prefab LeavesOak : Foliage { Rgb: {74, 148, 40} }
-  prefab LeavesBirch : Foliage { Rgb: {138, 186, 48} }
-  prefab LeavesFruit : Foliage { Rgb: {96, 164, 46} }
-  prefab LeavesBush : Foliage { Rgb: {66, 140, 46} }
+  prefab LeavesOak : Foliage { Rgb: {84, 139, 57} }
+  prefab LeavesBirch : Foliage { Rgb: {145, 182, 71} }
+  prefab LeavesFruit : Foliage { Rgb: {104, 156, 61} }
+  prefab LeavesBush : Foliage { Rgb: {72, 132, 58} }
   prefab LeavesHedge : Foliage {
     Rgb: {58, 128, 44}
     texture.Mapping: {mode: MappingObject, size: 1.2, blend: 0}

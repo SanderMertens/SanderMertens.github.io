@@ -1,7 +1,7 @@
 (function () {
-  var VERSION = '750887cecc86';
+  var VERSION = '24445272e510';
   var ENGINE = 'boxweb';
-  var WASM_SIZE = 15173793;
+  var WASM_SIZE = 16226164;
   var script = document.currentScript;
   var base = script.src.substring(0, script.src.lastIndexOf('/') + 1);
   var game = window.BOX_GAME;
@@ -94,7 +94,8 @@
       if (!adapter) {
         throw new Error('No WebGPU adapter.');
       }
-      var features = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];
+      var features = ['timestamp-query', 'texture-compression-bc', 'texture-compression-astc']
+        .filter(function(f) { return adapter.features.has(f); });
       return adapter.requestDevice({
         requiredFeatures: features,
         requiredLimits: {

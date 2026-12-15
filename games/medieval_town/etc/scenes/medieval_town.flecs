@@ -4,17 +4,22 @@ include medieval_town/stone
 include medieval_town/prop_textures
 include medieval_town/prop_shapes
 include medieval_town/props
-include medieval_town/farmland_textures
+include medieval_town/town_props
 include medieval_town/vegetation
 include medieval_town/buildings
 include medieval_town/effects
-include medieval_town/ground_textures
+include rocks/library
+include medieval_town/plants
+include medieval_town/ground_materials
 include medieval_town/fittings
 include medieval_town/bailey
 include medieval_town/houses
 include medieval_town/civic
 include medieval_town/walls
 include medieval_town/ground
+include medieval_town/ground_areas
+include medieval_town/ground_shape
+include medieval_town/bank_rocks
 include medieval_town/fortifications
 include medieval_town/upper
 include medieval_town/lower
@@ -23,8 +28,14 @@ include medieval_town/lower_houses
 include medieval_town/upper_houses
 include medieval_town/riverside_houses
 include medieval_town/fill
+include medieval_town/countryside
+include medieval_town/town_life
+include medieval_town/grass
+include ui/widgets
+include medieval_town/hud
 
 using box.surface
+using box.widgets
 
 window {
   Surface: {width: 1600, height: 1000, vsync: true}
@@ -34,38 +45,36 @@ town_clouds {
   box.texture.Gen: {width: 512, seed: 17, layers: [{kind: GenNoise, frequency: 4, octaves: 5, gain: 0.55}]}
 }
 
-sun {
-  box.transform.Position: {0, 0, 0}
-  box.transform.Rotation: {0.62, 2.15, 0}
-  box.light.DirectionalLight: {intensity: 5, bake: Mixed}
-  box.material.Rgb: {r: 255, g: 234, b: 200}
-  box.light.Cookie: {
-    texture: town_clouds,
-    size: 1600,
-    height: 1200,
-    threshold: 0.62,
-    softness: 0.14,
-    strength: 0.6,
-    velocity: {9, 4}
-  }
-}
-
 clouds {
   box.atmosphere.CloudLayer: {
     texture: town_clouds,
-    size: 1600,
+    size: 2400,
     altitude: 1200,
-    threshold: 0.62,
+    threshold: 0.66,
     softness: 0.14,
-    density: 0.9,
+    density: 0.72,
     velocity: {9, 4}
   }
 }
 
+sun {
+  box.transform.Position: {0, 0, 0}
+  box.light.DirectionalLight: {intensity: 5.7, bake: Mixed}
+  box.material.Rgb: {r: 255, g: 241, b: 220}
+  box.light.Cookie: {clouds: clouds, strength: 0.48}
+}
+
 sky {
-  box.atmosphere.Atmosphere: {sun: sun}
+  box.atmosphere.Atmosphere: {sun: sun, night_tint: {150, 175, 225}, night_intensity: 0.1}
+  box.atmosphere.TimeOfDay: {
+    hour: hud.screen.time_panel.body.hour[Slider.mut].current,
+    day_of_year: 172,
+    latitude: 48,
+    north: 189.6,
+    sun: sun
+  }
   box.light.Environment: {resolution: 256}
-  box.effects.HeightFog: {0.004, 0.1, -2, 0.25, {191, 158, 140}, 1, 1, sky}
+  box.effects.HeightFog: {density: 0.0043, falloff: 0.024, max_opacity: 0.64, sun_inscatter: 0.65, ambient_inscatter: 1.25, atmosphere: sky}
 }
 
 player {
@@ -76,33 +85,41 @@ player {
   view {
     gtao {
       box.effects.Gtao: {
-        radius: 0.5,
+        radius: 1.05,
         final_value_power: 2.2,
         quality: GtaoHigh,
-        denoise_passes: 1,
+        denoise_passes: 2,
         half_resolution: true
       }
     }
     bloom {
-      box.effects.Bloom: {intensity: 0.2, threshold: 1}
+      box.effects.Bloom: {intensity: 0.12, threshold: 1}
+    }
+    exposure {
+      box.effects.AutoExposure: {
+        min_log_luma: -12,
+        speed_down: 3,
+        min_exposure: 1,
+        max_exposure: 6
+      }
     }
     tonemap {
-      box.effects.Tonemap: {}
+      box.effects.Tonemap: {auto_exposure: player.view.exposure}
     }
     smaa {
       box.effects.Smaa: {}
     }
     grade {
       box.effects.ColorGrading: {
-        temperature: 0.05,
+        temperature: 0.01,
         tint: 0,
-        exposure: 0.12,
+        exposure: 0.05,
         contrast: 1,
-        saturation: 1.04,
-        vibrance: 0.15,
+        saturation: 0.97,
+        vibrance: 0.06,
         lift: {x: 0, y: 0, z: 0},
         gamma: {x: 1, y: 1, z: 1},
-        gain: {x: 1.01, y: 1, z: 0.98},
+        gain: {x: 1, y: 1, z: 1.025},
         lut: 0,
         lut_strength: 1
       }
@@ -110,7 +127,8 @@ player {
     box.view.View: {
       camera: player,
       clear: {enabled: true, color: {120, 150, 190, 255}},
-      shadows: {enabled: true, cascades: 3, resolution: 2048, interval: [1, 2, 2]},
+      lighting: {enabled: true, environment: {source: sky}},
+      shadows: {enabled: true, cascades: 3, resolution: 2048},
       effects: [
         {effect: player.view.gtao},
         {effect: sky},
@@ -124,9 +142,14 @@ player {
 }
 
 $ {
-  box.light.AmbientLight: {{170, 186, 214}, {156, 128, 96}, 0.8}
+  box.light.AmbientLight: {
+    sky: {170, 186, 214},
+    ground: {156, 128, 96},
+    intensity: 0.08 + 0.72 * sky[box.atmosphere.TimeOfDayStatus].daylight
+  }
   box.atmosphere.Wind: {{1, 0.3}, 2, 0.5, 20}
-  box.view.Scene: {cookies: true, terrain: {texture_blend: true}}
+  box.view.Scene: {cookies: true, environment: true, terrain: {texture_blend: true, triplanar: true}}
+  box.app.FpsTarget: {60}
 }
 
 shaders {
@@ -136,8 +159,17 @@ shaders {
   plants {
     box.material.MeshShader: {vertex_data: true, wind: true}
   }
+  plants_ranged {
+    box.material.MeshShader: {vertex_data: true, wind: true, draw_range: true}
+  }
+  ranged {
+    box.material.MeshShader: {draw_range: true}
+  }
   water {
     box.material.MeshShader: {water: true, surfaces: true}
+  }
+  layered {
+    box.material.MeshShader: {texture_layers: true, triplanar: true}
   }
 }
 

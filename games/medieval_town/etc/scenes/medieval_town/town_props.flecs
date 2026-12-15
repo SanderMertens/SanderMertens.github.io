@@ -1,0 +1,588 @@
+using box.transform
+using box.geometry
+using box.material
+using box.world
+
+town_rules {
+  Doorway { pcg.Kind: {radius: 0.6} }
+  DoorSide { pcg.Kind }
+  ShopSpot { pcg.Kind }
+  StreetWall { pcg.Kind }
+  YardWall { pcg.Kind }
+  MarketStall { pcg.Kind: {radius: 1.3} }
+  Fountain { pcg.Kind: {radius: 2.4} }
+  Well { pcg.Kind: {radius: 1.2} }
+  Farmhouse { pcg.Kind: {radius: 4.5} }
+  Barn { pcg.Kind: {radius: 5.5} }
+  Clutter { pcg.Kind: {radius: 0.5} }
+  Cart { pcg.Kind: {radius: 1.3} }
+}
+
+prefab tp_Wood {
+  Rgb: {226, 210, 192}
+  PbrMaterial: {roughness: 0.9}
+  PbrTextures: {albedo: prop_grain, normal: prop_grain_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.8}
+}
+
+prefab tp_WoodV {
+  Rgb: {206, 190, 172}
+  PbrMaterial: {roughness: 0.9}
+  PbrTextures: {albedo: prop_grain_v, normal: prop_grain_v_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.8}
+}
+
+prefab tp_WoodGrey {
+  Rgb: {176, 168, 160}
+  PbrMaterial: {roughness: 0.95}
+  PbrTextures: {albedo: prop_grain_v, normal: prop_grain_v_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.8}
+}
+
+prefab tp_Bark {
+  Rgb: {255, 255, 255}
+  PbrMaterial: {roughness: 0.95}
+  PbrTextures: {albedo: prop_bark, normal: prop_bark_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.6}
+}
+
+prefab tp_EndGrain {
+  Rgb: {214, 170, 116}
+  PbrMaterial: {roughness: 0.9}
+  PbrTextures: {albedo: prop_grain, normal: prop_grain_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.3}
+}
+
+prefab tp_Iron {
+  Rgb: {255, 255, 255}
+  PbrMaterial: {metallic: 0.6, roughness: 0.55}
+  PbrTextures: {albedo: prop_iron, normal: prop_iron_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.2}
+}
+
+prefab tp_Tin {
+  Rgb: {196, 198, 204}
+  PbrMaterial: {metallic: 0.85, roughness: 0.35}
+}
+
+prefab tp_Straw {
+  Rgb: {255, 255, 255}
+  PbrMaterial: {roughness: 1}
+  PbrTextures: {albedo: prop_straw, normal: prop_straw_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.45}
+}
+
+prefab tp_Skep {
+  Rgb: {236, 214, 160}
+  PbrMaterial: {roughness: 1}
+  PbrTextures: {albedo: prop_weave, normal: prop_weave_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.3}
+}
+
+prefab tp_Rope {
+  Rgb: {176, 146, 100}
+  PbrMaterial: {roughness: 1}
+}
+
+prefab tp_Paint {
+  Rgb: {120, 40, 34}
+  PbrMaterial: {roughness: 0.8}
+  PbrTextures: {albedo: prop_grain, normal: prop_grain_n}
+  box.material.texture.Mapping: {mode: MappingObject, size: 0.8}
+}
+
+tp_churn_profile { Path2D: {start: {0.15, 0}, segments: [
+  {kind: Line, end: {0.165, 0.38}},
+  {kind: CubicBezier, control1: {0.17, 0.46}, control2: {0.1, 0.48}, end: {0.085, 0.56}},
+  {kind: Line, end: {0.08, 0.64}},
+  {kind: Line, end: {0.105, 0.66}}
+]} }
+
+tp_skep_profile { Path2D: {start: {0.26, 0}, segments: [
+  {kind: CubicBezier, control1: {0.3, 0.2}, control2: {0.22, 0.42}, end: {0.0, 0.48}}
+]} }
+
+@tree ChildOf
+prefab Wheelbarrow {
+  tray : tp_Wood {
+    Position: {0, 0.44, 0.08}
+    Box: {0.6, 0.04, 0.78}
+  }
+  side_l : tp_Wood {
+    Position: {-0.34, 0.56, 0.08}
+    Rotation: {0, 0, -0.3}
+    Box: {0.035, 0.26, 0.8}
+  }
+  side_r : tp_Wood {
+    Position: {0.34, 0.56, 0.08}
+    Rotation: {0, 0, 0.3}
+    Box: {0.035, 0.26, 0.8}
+  }
+  front : tp_Wood {
+    Position: {0, 0.57, 0.53}
+    Rotation: {0.45, 0, 0}
+    Box: {0.7, 0.28, 0.035}
+  }
+  back : tp_Wood {
+    Position: {0, 0.55, -0.32}
+    Box: {0.64, 0.22, 0.035}
+  }
+  handle_l : tp_WoodV {
+    Position: {-0.27, 0.4, -0.2}
+    Rotation: {0.06, 0, 0}
+    Box: {0.05, 0.05, 1.7}
+    Bevel: {radius: 0.012}
+  }
+  handle_r : tp_WoodV {
+    Position: {0.27, 0.4, -0.2}
+    Rotation: {0.06, 0, 0}
+    Box: {0.05, 0.05, 1.7}
+    Bevel: {radius: 0.012}
+  }
+  leg_l : tp_WoodV {
+    Position: {-0.27, 0.19, -0.3}
+    Box: {0.05, 0.38, 0.05}
+  }
+  leg_r : tp_WoodV {
+    Position: {0.27, 0.19, -0.3}
+    Box: {0.05, 0.38, 0.05}
+  }
+  wheel : tp_Wood {
+    Position: {0, 0.22, 0.6}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 16, smooth: true, length: 0.07, radius: 0.22}
+  }
+  tyre : tp_Iron {
+    Position: {0, 0.22, 0.6}
+    Rotation: {0, 0, 1.5708}
+    Torus: {segments: 20, rings: 6, smooth: true, radius: 0.22, tube: 0.018}
+  }
+  load : tp_EndGrain {
+    Position: {0, 0.5, 0.06}
+    RoundedBox: {0.5, 0.12, 0.62, 0.05, 2}
+    Rgb: {120, 96, 70}
+  }
+}
+
+@tree ChildOf
+prefab ChoppingBlock {
+  block : tp_Bark {
+    Position: {0, 0.24, 0}
+    Cylinder: {segments: 14, smooth: true, length: 0.48, radius: 0.27}
+  }
+  top : tp_EndGrain {
+    Position: {0, 0.485, 0}
+    Cylinder: {segments: 14, smooth: true, length: 0.01, radius: 0.255}
+  }
+  axe_handle : tp_WoodV {
+    Position: {0.1, 0.72, 0.05}
+    Rotation: {0.2, 0, -0.55}
+    Cylinder: {segments: 8, smooth: true, length: 0.72, radius: 0.02}
+  }
+  axe_head : tp_Iron {
+    Position: {-0.06, 0.5, 0.0}
+    Rotation: {0.2, 0, -0.55}
+    Box: {0.05, 0.12, 0.17}
+  }
+  split_0 : tp_EndGrain {
+    Position: {0.55, 0.07, 0.15}
+    Rotation: {0, 0.6, 0}
+    Box: {0.13, 0.13, 0.42}
+  }
+  split_1 : tp_EndGrain {
+    Position: {0.42, 0.07, -0.25}
+    Rotation: {0, -0.3, 0.8}
+    Box: {0.12, 0.12, 0.4}
+  }
+  split_2 : tp_EndGrain {
+    Position: {0.62, 0.2, -0.05}
+    Rotation: {0, 1.2, 0}
+    Box: {0.12, 0.12, 0.4}
+  }
+}
+
+@tree ChildOf
+prefab LeaningTools {
+  rake_handle : tp_WoodV {
+    Position: {-0.35, 0.78, -0.18}
+    Rotation: {-0.22, 0, 0.04}
+    Cylinder: {segments: 8, smooth: true, length: 1.62, radius: 0.017}
+  }
+  rake_head : tp_WoodV {
+    Position: {-0.32, 1.57, -0.36}
+    Rotation: {-0.22, 0, 0.04}
+    Box: {0.42, 0.04, 0.05}
+  }
+  fork_handle : tp_WoodV {
+    Position: {0.02, 0.75, -0.15}
+    Rotation: {-0.2, 0, -0.06}
+    Cylinder: {segments: 8, smooth: true, length: 1.5, radius: 0.018}
+  }
+  fork_tine_l : tp_Iron {
+    Position: {-0.04, 1.62, -0.32}
+    Rotation: {-0.2, 0, -0.06}
+    Box: {0.012, 0.28, 0.012}
+  }
+  fork_tine_m : tp_Iron {
+    Position: {0.03, 1.62, -0.32}
+    Rotation: {-0.2, 0, -0.06}
+    Box: {0.012, 0.28, 0.012}
+  }
+  fork_tine_r : tp_Iron {
+    Position: {0.1, 1.62, -0.32}
+    Rotation: {-0.2, 0, -0.06}
+    Box: {0.012, 0.28, 0.012}
+  }
+  fork_bar : tp_Iron {
+    Position: {0.035, 1.49, -0.29}
+    Rotation: {-0.2, 0, -0.06}
+    Box: {0.16, 0.02, 0.02}
+  }
+  spade_handle : tp_WoodV {
+    Position: {0.38, 0.72, -0.16}
+    Rotation: {-0.24, 0, 0.08}
+    Cylinder: {segments: 8, smooth: true, length: 1.1, radius: 0.018}
+  }
+  spade_grip : tp_WoodV {
+    Position: {0.33, 1.27, -0.3}
+    Rotation: {-0.24, 0, 0.08}
+    Box: {0.14, 0.03, 0.03}
+  }
+  spade_blade : tp_Iron {
+    Position: {0.42, 0.13, -0.02}
+    Rotation: {-0.24, 0, 0.08}
+    Box: {0.2, 0.26, 0.012}
+  }
+}
+
+@tree ChildOf
+prefab Ladder {
+  rail_l : tp_WoodV {
+    Position: {-0.22, 1.3, -0.34}
+    Rotation: {-0.27, 0, 0}
+    Box: {0.05, 2.7, 0.06}
+  }
+  rail_r : tp_WoodV {
+    Position: {0.22, 1.3, -0.34}
+    Rotation: {-0.27, 0, 0}
+    Box: {0.05, 2.7, 0.06}
+  }
+  rung_0 : tp_WoodV {
+    Position: {0, 0.3, -0.07}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 6, smooth: true, length: 0.44, radius: 0.017}
+  }
+  rung_1 : tp_WoodV {
+    Position: {0, 0.65, -0.17}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 6, smooth: true, length: 0.44, radius: 0.017}
+  }
+  rung_2 : tp_WoodV {
+    Position: {0, 1.0, -0.26}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 6, smooth: true, length: 0.44, radius: 0.017}
+  }
+  rung_3 : tp_WoodV {
+    Position: {0, 1.35, -0.36}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 6, smooth: true, length: 0.44, radius: 0.017}
+  }
+  rung_4 : tp_WoodV {
+    Position: {0, 1.7, -0.45}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 6, smooth: true, length: 0.44, radius: 0.017}
+  }
+  rung_5 : tp_WoodV {
+    Position: {0, 2.05, -0.55}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 6, smooth: true, length: 0.44, radius: 0.017}
+  }
+  rung_6 : tp_WoodV {
+    Position: {0, 2.4, -0.64}
+    Rotation: {0, 0, 1.5708}
+    Cylinder: {segments: 6, smooth: true, length: 0.44, radius: 0.017}
+  }
+}
+
+@tree ChildOf
+prefab FenceGate {
+  post_l : tp_WoodGrey {
+    Position: {-1.15, 0.65, 0}
+    Box: {0.16, 1.3, 0.16}
+    Bevel: {radius: 0.02}
+  }
+  post_r : tp_WoodGrey {
+    Position: {1.15, 0.65, 0}
+    Box: {0.16, 1.3, 0.16}
+    Bevel: {radius: 0.02}
+  }
+  leaf {
+    Position: {-1.04, 0, 0}
+    Rotation: {0, -0.5, 0}
+    rail_0 : tp_WoodGrey {
+      Position: {1.02, 0.3, 0}
+      Box: {2.0, 0.1, 0.045}
+    }
+    rail_1 : tp_WoodGrey {
+      Position: {1.02, 0.66, 0}
+      Box: {2.0, 0.1, 0.045}
+    }
+    rail_2 : tp_WoodGrey {
+      Position: {1.02, 1.02, 0}
+      Box: {2.0, 0.1, 0.045}
+    }
+    stile_h : tp_WoodGrey {
+      Position: {0.06, 0.66, 0.02}
+      Box: {0.1, 0.92, 0.05}
+    }
+    stile_t : tp_WoodGrey {
+      Position: {1.98, 0.66, 0.02}
+      Box: {0.1, 0.92, 0.05}
+    }
+    brace : tp_WoodGrey {
+      Position: {1.02, 0.66, -0.03}
+      Rotation: {0, 0, 0.36}
+      Box: {2.0, 0.09, 0.04}
+    }
+    hinge_0 : tp_Iron {
+      Position: {0.3, 0.3, 0.03}
+      Box: {0.5, 0.04, 0.01}
+    }
+    hinge_1 : tp_Iron {
+      Position: {0.3, 1.02, 0.03}
+      Box: {0.5, 0.04, 0.01}
+    }
+  }
+}
+
+@tree ChildOf
+prefab Signpost {
+  post : tp_WoodGrey {
+    Position: {0, 1.2, 0}
+    Box: {0.13, 2.4, 0.13}
+    Bevel: {radius: 0.02}
+  }
+  cap : tp_WoodGrey {
+    Position: {0, 2.44, 0}
+    Box: {0.18, 0.06, 0.18}
+  }
+  arm_0 {
+    Position: {0, 2.12, 0}
+    Rotation: {0, 0.4, 0}
+    board : tp_Wood {
+      Position: {0.42, 0, 0.08}
+      Box: {0.78, 0.17, 0.035}
+    }
+    tip : tp_Wood {
+      Position: {0.84, 0, 0.08}
+      Rotation: {0, 0, 0.785}
+      Box: {0.12, 0.12, 0.035}
+    }
+  }
+  arm_1 {
+    Position: {0, 1.86, 0}
+    Rotation: {0, 2.6, 0}
+    board : tp_Wood {
+      Position: {0.42, 0, 0.08}
+      Box: {0.78, 0.17, 0.035}
+    }
+    tip : tp_Wood {
+      Position: {0.84, 0, 0.08}
+      Rotation: {0, 0, 0.785}
+      Box: {0.12, 0.12, 0.035}
+    }
+  }
+  arm_2 {
+    Position: {0, 1.6, 0}
+    Rotation: {0, -1.4, 0}
+    board : tp_Wood {
+      Position: {0.42, 0, 0.08}
+      Box: {0.78, 0.17, 0.035}
+    }
+    tip : tp_Wood {
+      Position: {0.84, 0, 0.08}
+      Rotation: {0, 0, 0.785}
+      Box: {0.12, 0.12, 0.035}
+    }
+  }
+}
+
+@tree ChildOf
+prefab MilkChurns {
+  churn_0 : tp_Tin {
+    Position: {0, 0, 0}
+    Lathe: {profile: tp_churn_profile, cap_start: true, cap_end: true, segments: 16, rings: 6}
+  }
+  lid_0 : tp_Tin {
+    Position: {0, 0.665, 0}
+    Cylinder: {segments: 16, smooth: true, length: 0.04, radius: 0.1}
+  }
+  churn_1 : tp_Tin {
+    Position: {0.36, 0, 0.06}
+    Lathe: {profile: tp_churn_profile, cap_start: true, cap_end: true, segments: 16, rings: 6}
+  }
+  lid_1 : tp_Tin {
+    Position: {0.36, 0.665, 0.06}
+    Cylinder: {segments: 16, smooth: true, length: 0.04, radius: 0.1}
+  }
+  churn_2 : tp_Tin {
+    Position: {0.15, 0, 0.36}
+    Rotation: {0, 0, 0}
+    Lathe: {profile: tp_churn_profile, cap_start: true, cap_end: true, segments: 16, rings: 6}
+  }
+}
+
+@tree ChildOf
+prefab Beehives {
+  bench : tp_WoodGrey {
+    Position: {0, 0.36, 0}
+    Box: {1.9, 0.06, 0.5}
+  }
+  leg_l : tp_WoodGrey {
+    Position: {-0.8, 0.17, 0}
+    Box: {0.07, 0.34, 0.4}
+  }
+  leg_r : tp_WoodGrey {
+    Position: {0.8, 0.17, 0}
+    Box: {0.07, 0.34, 0.4}
+  }
+  skep_0 : tp_Skep {
+    Position: {-0.6, 0.39, 0}
+    Lathe: {profile: tp_skep_profile, cap_start: true, segments: 16, rings: 6}
+  }
+  skep_1 : tp_Skep {
+    Position: {0, 0.39, 0}
+    Scale: {1.08, 1.1, 1.08}
+    Lathe: {profile: tp_skep_profile, cap_start: true, segments: 16, rings: 6}
+  }
+  skep_2 : tp_Skep {
+    Position: {0.6, 0.39, 0}
+    Scale: {0.95, 0.94, 0.95}
+    Lathe: {profile: tp_skep_profile, cap_start: true, segments: 16, rings: 6}
+  }
+}
+
+@tree ChildOf
+prefab Faggots {
+  stick_0 : tp_Bark {
+    Position: {0, 0.07, 0}
+    Rotation: {1.5708, 0, 0}
+    Cylinder: {segments: 6, smooth: true, length: 1.1, radius: 0.04}
+  }
+  stick_1 : tp_Bark {
+    Position: {0.08, 0.08, 0.03}
+    Rotation: {1.5708, 0.05, 0}
+    Cylinder: {segments: 6, smooth: true, length: 1.05, radius: 0.035}
+  }
+  stick_2 : tp_Bark {
+    Position: {-0.08, 0.08, -0.02}
+    Rotation: {1.5708, -0.04, 0}
+    Cylinder: {segments: 6, smooth: true, length: 1.0, radius: 0.035}
+  }
+  stick_3 : tp_Bark {
+    Position: {0.03, 0.17, 0.01}
+    Rotation: {1.5708, 0.03, 0}
+    Cylinder: {segments: 6, smooth: true, length: 1.08, radius: 0.04}
+  }
+  stick_4 : tp_Bark {
+    Position: {-0.05, 0.16, 0.04}
+    Rotation: {1.5708, -0.06, 0}
+    Cylinder: {segments: 6, smooth: true, length: 0.95, radius: 0.03}
+  }
+  band_0 : tp_Rope {
+    Position: {0, 0.12, 0.28}
+    Rotation: {1.5708, 0, 0}
+    Torus: {segments: 12, rings: 4, smooth: true, radius: 0.12, tube: 0.012}
+  }
+  band_1 : tp_Rope {
+    Position: {0, 0.12, -0.28}
+    Rotation: {1.5708, 0, 0}
+    Torus: {segments: 12, rings: 4, smooth: true, radius: 0.12, tube: 0.012}
+  }
+}
+
+@tree ChildOf
+prefab CrateStack {
+  a : CrateLarge { Position: {0, 0, 0} }
+  b : CrateSmall { Position: {0.1, 0.9, 0.05}; Rotation: {0, 0.3, 0} }
+  c : CrateSmall { Position: {0.75, 0, 0.1}; Rotation: {0, -0.2, 0} }
+}
+
+@tree ChildOf
+prefab CrateRow {
+  a : CrateLarge { Position: {-0.5, 0, 0}; Rotation: {0, 0.05, 0} }
+  b : CrateLarge { Position: {0.45, 0, 0.04}; Rotation: {0, -0.08, 0} }
+  c : CrateSmall { Position: {-0.4, 0.9, 0}; Rotation: {0, 0.4, 0} }
+}
+
+@tree ChildOf
+prefab BarrelGroup {
+  a : BarrelClosed { Position: {0, 0, 0} }
+  b : BarrelClosed { Position: {0.8, 0, 0.1}; Rotation: {0, 1.1, 0} }
+  c : BarrelOpen { Position: {0.35, 0, 0.72}; Rotation: {0, 2.1, 0} }
+}
+
+@tree ChildOf
+prefab BarrelPair {
+  a : BarrelClosed { Position: {0, 0, 0} }
+  b : BarrelOpen { Position: {0.8, 0, 0.05}; Rotation: {0, 0.7, 0} }
+  c : Bucket { Position: {0.4, 0, 0.6}; Rotation: {0, 1.3, 0} }
+}
+
+@tree ChildOf
+prefab SackPile {
+  a : Sack { Position: {0, 0, 0} }
+  b : Sack { Position: {0.5, 0, 0.12}; Rotation: {0, 0.8, 0} }
+  c : SackLying { Position: {0.2, 0, 0.6}; Rotation: {0, 0.3, 0} }
+}
+
+@tree ChildOf
+prefab GoodsPile {
+  a : CrateSmall { Position: {0, 0, 0}; Rotation: {0, 0.2, 0} }
+  b : BasketFruit { Position: {0.55, 0, 0.1} }
+  c : Sack { Position: {-0.5, 0, 0.15}; Rotation: {0, 1.2, 0} }
+  d : BasketVegetables { Position: {0.05, 0.55, 0} }
+}
+
+@tree ChildOf
+prefab BaleStack {
+  a : HayBale { Position: {-0.48, 0, 0} }
+  b : HayBale { Position: {0.48, 0, 0.02} }
+  c : HayBale { Position: {0, 0.45, 0.01}; Rotation: {0, 0.06, 0} }
+}
+
+@tree ChildOf
+prefab BaleRow {
+  a : HayBale { Position: {0, 0, 0}; Rotation: {0, 1.5708, 0} }
+  b : HayBale { Position: {0.55, 0, 0.05}; Rotation: {0, 1.62, 0} }
+}
+
+@tree ChildOf
+prefab WoodStore {
+  a : Woodpile { Position: {0, 0, 0} }
+  b : ChoppingBlock { Position: {1.3, 0, 0.5}; Rotation: {0, 0.4, 0} }
+}
+
+@tree ChildOf
+prefab HayCart {
+  cart : HandCart { Position: {0, 0, 0} }
+  hay : tp_Straw {
+    Position: {0, 0.84, 0.05}
+    RoundedBox: {0.76, 0.56, 1.16, 0.18, 3}
+    Rgb: {240, 214, 150}
+  }
+}
+
+@tree ChildOf
+prefab GoodsCart {
+  cart : HandCart { Position: {0, 0, 0} }
+  a : CrateSmall { Position: {-0.22, 0.6, 0.3} }
+  b : Sack { Position: {0.22, 0.6, 0.3}; Rotation: {0, 0.5, 0} }
+  c : BarrelClosed { Position: {0, 0.6, -0.25}; Scale: {0.7, 0.7, 0.7} }
+}
+
+@tree ChildOf
+prefab TroughSet {
+  a : Trough { Position: {0, 0, 0} }
+  b : Bucket { Position: {1.1, 0, 0.3}; Rotation: {0, 0.6, 0} }
+}
