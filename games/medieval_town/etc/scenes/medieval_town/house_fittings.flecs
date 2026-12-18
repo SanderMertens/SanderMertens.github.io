@@ -1,0 +1,1261 @@
+using flecs.script
+using flecs.script.math
+using box.transform
+using box.geometry
+using box.material
+using box.texture
+
+townv2_free_h { Gen: {width: 512, seed: 77,
+  layers: [{kind: GenNoise, frequency: 5, octaves: 4, amount: 0.55},
+    {kind: GenCells, count: 500, distance: GenNearest, amount: -0.1, id_amount: 0.04},
+    {kind: GenNoise, frequency: 48, octaves: 2, amount: 0.14}]} }
+townv2_free { Gen: {source: townv2_free_h, output: GenAlbedo,
+  colors: [{0, {168, 156, 136}}, {0.45, {212, 202, 182}}, {1, {236, 230, 214}}]} }
+townv2_free_n { Gen: {source: townv2_free_h, output: GenNormal, strength: 1.6} }
+
+townv2_paint_h { Gen: {width: 256, seed: 91,
+  layers: [{kind: GenCells, count: 50, squash: 0.12, distance: GenNearest, amount: 0.3,
+    id_amount: 0.2}, {kind: GenNoise, frequency: 6, octaves: 3, amount: 0.5}]} }
+townv2_paint { Gen: {source: townv2_paint_h, output: GenAlbedo,
+  colors: [{0, {206, 200, 192}}, {0.6, {242, 238, 230}}, {1, {255, 254, 250}}]} }
+
+townv2_cloth_h { Gen: {width: 512, seed: 5,
+  layers: [{kind: GenBlocks, courses: 1, per_course: 8, gap: 0.004, softness: 0.006, tones: 2,
+    tone_order: GenToneColumns, amount: 0.1},
+    {kind: GenBlocks, courses: 96, per_course: 96, gap: 0.25, softness: 0.5, amount: 0.12},
+    {kind: GenNoise, frequency: 5, octaves: 3, amount: 0.3}]} }
+townv2_cloth_n { Gen: {source: townv2_cloth_h, output: GenNormal, strength: 0.8} }
+
+townv2_cloth_red { Gen: {source: townv2_cloth_h, output: GenAlbedo,
+  palette: [{178, 50, 40}, {238, 228, 206}], colors: [{0, {196, 192, 186}}, {1, {255, 255, 255}}]} }
+townv2_cloth_blue { Gen: {source: townv2_cloth_h, output: GenAlbedo,
+  palette: [{46, 80, 146}, {236, 228, 206}], colors: [{0, {196, 192, 186}}, {1, {255, 255, 255}}]} }
+townv2_cloth_green { Gen: {source: townv2_cloth_h, output: GenAlbedo,
+  palette: [{58, 110, 62}, {240, 230, 200}], colors: [{0, {196, 192, 186}}, {1, {255, 255, 255}}]} }
+townv2_cloth_ochre { Gen: {source: townv2_cloth_h, output: GenAlbedo,
+  palette: [{196, 146, 46}, {120, 64, 36}], colors: [{0, {196, 192, 186}}, {1, {255, 255, 255}}]} }
+
+prefab townv2_Glass { Rgb: {38, 44, 50}; PbrMaterial: {roughness: 0.2} }
+
+prefab townv2_Dark { Rgb: {30, 26, 24}; PbrMaterial: {roughness: 0.95} }
+
+prefab townv2_Socle : DressedStone {
+  Rgb: {236, 232, 226}
+  texture.Mapping: {mode: MappingFrame, size: 2.4}
+}
+
+prefab townv2_Chimney : RubbleStone {
+  Rgb: {210, 196, 182}
+  texture.Mapping: {mode: MappingObject, size: 1.6}
+}
+
+prefab townv2_BeamH {
+  Rgb: {160, 150, 146}
+  PbrTextures: {albedo: prop_grain, normal: prop_grain_n}
+  texture.Mapping: {mode: MappingFit, size: 0.7}
+  PbrMaterial: {roughness: 0.85}
+}
+
+prefab townv2_BeamV {
+  Rgb: {160, 150, 146}
+  PbrTextures: {albedo: prop_grain_v, normal: prop_grain_v_n}
+  texture.Mapping: {mode: MappingFit, size: 0.7}
+  PbrMaterial: {roughness: 0.85}
+}
+
+prefab townv2_Joinery : townv2_BeamV { Rgb: {150, 128, 112} }
+
+prefab townv2_Planks {
+  Rgb: {214, 196, 180}
+  PbrTextures: {albedo: wood, normal: wood_n}
+  texture.Mapping: {mode: MappingFit, size: 0.9}
+  PbrMaterial: {roughness: 0.85}
+}
+
+prefab townv2_Staves {
+  Rgb: {226, 206, 190}
+  PbrTextures: {albedo: prop_staves, normal: prop_staves_n}
+  texture.Mapping: {mode: MappingFit, size: 1}
+  PbrMaterial: {roughness: 0.8}
+}
+
+prefab townv2_Painted {
+  Rgb: {232, 226, 210}
+  PbrTextures: {albedo: townv2_paint, normal: prop_grain_v_n}
+  texture.Mapping: {mode: MappingFit, size: 0.7}
+  PbrMaterial: {roughness: 0.7}
+}
+
+prefab townv2_Iron {
+  Rgb: {255, 255, 255}
+  PbrTextures: {albedo: prop_iron, normal: prop_iron_n}
+  texture.Mapping: {mode: MappingObject, size: 0.4}
+  PbrMaterial: {metallic: 0.6, roughness: 0.5}
+}
+
+prefab townv2_Free {
+  Rgb: {255, 255, 255}
+  PbrTextures: {albedo: townv2_free, normal: townv2_free_n}
+  texture.Mapping: {mode: MappingObject, size: 1.2}
+  PbrMaterial: {roughness: 0.92}
+}
+
+prefab townv2_Dressing : DressedBlock {
+  Rgb: {238, 234, 228}
+  texture.Mapping: {mode: MappingFrame, size: 1.3}
+}
+
+prefab townv2_Step : DressedBlock {
+  Rgb: {226, 222, 216}
+  texture.Mapping: {mode: MappingObject, size: 2.4}
+}
+
+prefab townv2_ArchStone : DressedStone {
+  Rgb: {240, 236, 230}
+  texture.Mapping: {mode: MappingObject, size: 2.4}
+}
+
+prefab townv2_Terracotta {
+  Rgb: {210, 112, 74}
+  PbrTextures: {albedo: townv2_free, normal: townv2_free_n}
+  texture.Mapping: {mode: MappingObject, size: 0.6}
+  PbrMaterial: {roughness: 0.8}
+}
+
+prefab townv2_Planter {
+  planter : townv2_Planks {
+    Position: {0, 0.1, 0.11}
+    Box: {0.92, 0.2, 0.22}
+    Rgb: {176, 130, 100}
+    Bevel: {radius: 0.02}
+  }
+
+  soil : townv2_Free { Position: {0, 0.196, 0.11}; Box: {0.86, 0.02, 0.18}; Rgb: {96, 70, 52} }
+  leaf_0 {
+    Position: {-0.372, 0.234, 0.115}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.107}
+    Scale: {1.15, 0.63, 0.9}
+    Rotation: {0, 1.82, 0}
+    Rgb: {150, 206, 108}
+    PbrTextures: {albedo: grass}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  leaf_1 {
+    Position: {-0.260, 0.241, 0.111}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.095}
+    Scale: {1.15, 0.52, 0.9}
+    Rotation: {0, 0.94, 0}
+    Rgb: {118, 176, 86}
+    PbrTextures: {albedo: grass}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  leaf_2 {
+    Position: {-0.140, 0.226, 0.138}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.098}
+    Scale: {1.15, 0.75, 0.9}
+    Rotation: {0, 2.99, 0}
+    Rgb: {176, 214, 122}
+    PbrTextures: {albedo: grass}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  leaf_3 {
+    Position: {0.005, 0.225, 0.120}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.076}
+    Scale: {1.15, 0.63, 0.9}
+    Rotation: {0, 0.18, 0}
+    Rgb: {96, 150, 78}
+    PbrTextures: {albedo: grass}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  leaf_4 {
+    Position: {0.110, 0.234, 0.087}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.071}
+    Scale: {1.15, 0.61, 0.9}
+    Rotation: {0, 2.61, 0}
+    Rgb: {162, 196, 96}
+    PbrTextures: {albedo: grass}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  leaf_5 {
+    Position: {0.246, 0.238, 0.123}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.090}
+    Scale: {1.15, 0.61, 0.9}
+    Rotation: {0, 0.86, 0}
+    Rgb: {150, 206, 108}
+    PbrTextures: {albedo: grass}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  leaf_6 {
+    Position: {0.388, 0.239, 0.155}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.104}
+    Scale: {1.15, 0.58, 0.9}
+    Rotation: {0, 0.71, 0}
+    Rgb: {118, 176, 86}
+    PbrTextures: {albedo: grass}
+    texture.Mapping: {mode: MappingObject, size: 0.4}
+  }
+
+  bloom_0 {
+    Position: {-0.388, 0.359, 0.054}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.023}
+    Scale: {1, 0.75, 1}
+    Rgb: {224, 100, 150}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_1 {
+    Position: {-0.349, 0.368, 0.170}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.018}
+    Scale: {1, 0.75, 1}
+    Rgb: {150, 80, 190}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_2 {
+    Position: {-0.297, 0.316, 0.052}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.027}
+    Scale: {1, 0.75, 1}
+    Rgb: {90, 120, 210}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_3 {
+    Position: {-0.285, 0.361, 0.127}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.021}
+    Scale: {1, 0.75, 1}
+    Rgb: {236, 120, 40}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_4 {
+    Position: {-0.242, 0.320, 0.047}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.029}
+    Scale: {1, 0.75, 1}
+    Rgb: {206, 40, 48}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_5 {
+    Position: {-0.207, 0.282, 0.058}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.028}
+    Scale: {1, 0.75, 1}
+    Rgb: {206, 40, 48}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_6 {
+    Position: {-0.158, 0.331, 0.069}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.030}
+    Scale: {1, 0.75, 1}
+    Rgb: {206, 40, 48}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_7 {
+    Position: {-0.130, 0.318, 0.095}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.030}
+    Scale: {1, 0.75, 1}
+    Rgb: {240, 196, 60}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_8 {
+    Position: {-0.098, 0.363, 0.171}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.022}
+    Scale: {1, 0.75, 1}
+    Rgb: {240, 196, 60}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_9 {
+    Position: {-0.063, 0.369, 0.096}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.026}
+    Scale: {1, 0.75, 1}
+    Rgb: {236, 120, 40}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_10 {
+    Position: {-0.032, 0.324, 0.064}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.018}
+    Scale: {1, 0.75, 1}
+    Rgb: {246, 242, 232}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_11 {
+    Position: {0.028, 0.283, 0.095}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.021}
+    Scale: {1, 0.75, 1}
+    Rgb: {150, 80, 190}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_12 {
+    Position: {0.040, 0.343, 0.093}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.020}
+    Scale: {1, 0.75, 1}
+    Rgb: {250, 220, 90}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_13 {
+    Position: {0.101, 0.317, 0.063}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.026}
+    Scale: {1, 0.75, 1}
+    Rgb: {224, 100, 150}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_14 {
+    Position: {0.139, 0.302, 0.151}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.020}
+    Scale: {1, 0.75, 1}
+    Rgb: {150, 80, 190}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_15 {
+    Position: {0.169, 0.328, 0.095}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.019}
+    Scale: {1, 0.75, 1}
+    Rgb: {240, 196, 60}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_16 {
+    Position: {0.188, 0.381, 0.050}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.021}
+    Scale: {1, 0.75, 1}
+    Rgb: {90, 120, 210}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_17 {
+    Position: {0.229, 0.341, 0.152}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.022}
+    Scale: {1, 0.75, 1}
+    Rgb: {206, 40, 48}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_18 {
+    Position: {0.285, 0.289, 0.172}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.024}
+    Scale: {1, 0.75, 1}
+    Rgb: {236, 120, 40}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_19 {
+    Position: {0.303, 0.297, 0.164}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.018}
+    Scale: {1, 0.75, 1}
+    Rgb: {224, 100, 150}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_20 {
+    Position: {0.343, 0.280, 0.077}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.021}
+    Scale: {1, 0.75, 1}
+    Rgb: {206, 40, 48}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+
+  bloom_21 {
+    Position: {0.370, 0.325, 0.063}
+    IcoSphere: {segments: 1, smooth: false, radius: 0.022}
+    Scale: {1, 0.75, 1}
+    Rgb: {206, 40, 48}
+    PbrTextures: {albedo: townv2_paint}
+    texture.Mapping: {mode: MappingObject, size: 0.3}
+    PbrMaterial: {roughness: 0.8}
+  }
+}
+
+prefab townv2_Shutter_green {
+  Rgb: {70, 118, 80}
+  PbrTextures: {albedo: townv2_paint, normal: prop_staves_n}
+  texture.Mapping: {mode: MappingFit, size: 1}
+  PbrMaterial: {roughness: 0.75}
+}
+
+prefab townv2_Shutter_red {
+  Rgb: {150, 56, 40}
+  PbrTextures: {albedo: townv2_paint, normal: prop_staves_n}
+  texture.Mapping: {mode: MappingFit, size: 1}
+  PbrMaterial: {roughness: 0.75}
+}
+
+prefab townv2_Shutter_blue {
+  Rgb: {62, 92, 140}
+  PbrTextures: {albedo: townv2_paint, normal: prop_staves_n}
+  texture.Mapping: {mode: MappingFit, size: 1}
+  PbrMaterial: {roughness: 0.75}
+}
+
+prefab townv2_Shutter_wood : townv2_Staves { Rgb: {220, 176, 140} }
+
+prefab townv2_Win_shut_green {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Painted {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Painted {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Painted {
+    Position: {0, 0.63, 0.097}
+    Box: {1.24, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Painted {
+    Position: {0, -0.6, 0.132}
+    Box: {1.18, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Painted { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Painted { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  shut_l : townv2_Shutter_green {
+    Position: {-0.775, 0, 0.104}
+    Rotation: {0, 0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_green {
+    Position: {0.775, 0, 0.104}
+    Rotation: {0, -0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+}
+
+prefab townv2_WinF_shut_green {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Painted {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Painted {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Painted {
+    Position: {0, 0.63, 0.097}
+    Box: {1.24, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Painted {
+    Position: {0, -0.6, 0.132}
+    Box: {1.18, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Painted { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Painted { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  shut_l : townv2_Shutter_green {
+    Position: {-0.775, 0, 0.104}
+    Rotation: {0, 0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_green {
+    Position: {0.775, 0, 0.104}
+    Rotation: {0, -0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_Win_shut_red {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Painted {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Painted {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Painted {
+    Position: {0, 0.63, 0.097}
+    Box: {1.24, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Painted {
+    Position: {0, -0.6, 0.132}
+    Box: {1.18, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Painted { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Painted { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  shut_l : townv2_Shutter_red {
+    Position: {-0.775, 0, 0.104}
+    Rotation: {0, 0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_red {
+    Position: {0.775, 0, 0.104}
+    Rotation: {0, -0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+}
+
+prefab townv2_WinF_shut_red {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Painted {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Painted {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Painted {
+    Position: {0, 0.63, 0.097}
+    Box: {1.24, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Painted {
+    Position: {0, -0.6, 0.132}
+    Box: {1.18, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Painted { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Painted { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  shut_l : townv2_Shutter_red {
+    Position: {-0.775, 0, 0.104}
+    Rotation: {0, 0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_red {
+    Position: {0.775, 0, 0.104}
+    Rotation: {0, -0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_Win_shut_blue {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Painted {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Painted {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Painted {
+    Position: {0, 0.63, 0.097}
+    Box: {1.24, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Painted {
+    Position: {0, -0.6, 0.132}
+    Box: {1.18, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Painted { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Painted { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  shut_l : townv2_Shutter_blue {
+    Position: {-0.775, 0, 0.104}
+    Rotation: {0, 0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_blue {
+    Position: {0.775, 0, 0.104}
+    Rotation: {0, -0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+}
+
+prefab townv2_WinF_shut_blue {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Painted {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Painted {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Painted {
+    Position: {0, 0.63, 0.097}
+    Box: {1.24, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Painted {
+    Position: {0, -0.6, 0.132}
+    Box: {1.18, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Painted { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Painted { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  shut_l : townv2_Shutter_blue {
+    Position: {-0.775, 0, 0.104}
+    Rotation: {0, 0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_blue {
+    Position: {0.775, 0, 0.104}
+    Rotation: {0, -0.3, 0}
+    Box: {0.47, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.41, 0.09, 0.02} }
+  }
+
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_Win_plain {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.24, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.18, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+}
+
+prefab townv2_WinF_plain {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.24, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.18, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_Win_timber {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.24, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.18, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+}
+
+prefab townv2_WinF_timber {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.86, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.48, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.24, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.18, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.84, 0.05, 0.03} }
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_Win_studs {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.78, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.44, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.44, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.16, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.1, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.76, 0.05, 0.03} }
+}
+
+prefab townv2_WinF_studs {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.78, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.44, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.44, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.16, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.1, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.76, 0.05, 0.03} }
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_Win_stone {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.82, 1.22, 0.024} }
+  jamb_l : townv2_Dressing {
+    Position: {-0.485, 0, 0.07}
+    Box: {0.17, 1.24, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Dressing {
+    Position: {0.485, 0, 0.07}
+    Box: {0.17, 1.24, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Dressing {
+    Position: {0, 0.68, 0.097}
+    Box: {1.3, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Dressing {
+    Position: {0, -0.65, 0.132}
+    Box: {1.24, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.2, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.192, 0.056}; Box: {0.8, 0.05, 0.03} }
+}
+
+prefab townv2_WinF_stone {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.82, 1.22, 0.024} }
+  jamb_l : townv2_Dressing {
+    Position: {-0.485, 0, 0.07}
+    Box: {0.17, 1.24, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Dressing {
+    Position: {0.485, 0, 0.07}
+    Box: {0.17, 1.24, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_Dressing {
+    Position: {0, 0.68, 0.097}
+    Box: {1.3, 0.16, 0.18}
+    Bevel: {radius: 0.02}
+  }
+
+  sill : townv2_Dressing {
+    Position: {0, -0.65, 0.132}
+    Box: {1.24, 0.1, 0.24}
+    Bevel: {radius: 0.02}
+  }
+
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.2, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.192, 0.056}; Box: {0.8, 0.05, 0.03} }
+  fbox : townv2_Planter { Position: {0, -0.603, 0.05} }
+}
+
+prefab townv2_Win_small {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.58, 0.72, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.34, 0, 0.07}
+    Box: {0.12, 0.74, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.34, 0, 0.07}
+    Box: {0.12, 0.74, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.43, 0.097}; Box: {0.96, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.4, 0.132}; Box: {0.9, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 0.7, 0.03} }
+}
+
+prefab townv2_WinF_small {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.58, 0.72, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.34, 0, 0.07}
+    Box: {0.12, 0.74, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.34, 0, 0.07}
+    Box: {0.12, 0.74, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.43, 0.097}; Box: {0.96, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.4, 0.132}; Box: {0.9, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 0.7, 0.03} }
+  fbox : townv2_Planter { Position: {0, -0.353, 0.05} }
+}
+
+prefab townv2_GWin_green {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_green {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_green {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+}
+
+prefab townv2_GWinF_green {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_green {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_green {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_green { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_green { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_GWin_red {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_red {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_red {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+}
+
+prefab townv2_GWinF_red {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_red {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_red {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_red { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_red { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_GWin_blue {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_blue {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_blue {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+}
+
+prefab townv2_GWinF_blue {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_blue {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_blue {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_blue { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_blue { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}
+
+prefab townv2_GWin_wood {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_wood {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_wood { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_wood { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_wood {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_wood { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_wood { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+}
+
+prefab townv2_GWinF_wood {
+  glass : townv2_Glass { Position: {0, 0, 0.016}; Box: {0.94, 1.12, 0.024} }
+  jamb_l : townv2_Joinery {
+    Position: {-0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  jamb_r : townv2_Joinery {
+    Position: {0.52, 0, 0.07}
+    Box: {0.12, 1.14, 0.14}
+    Bevel: {radius: 0.015}
+  }
+
+  head : townv2_BeamH { Position: {0, 0.63, 0.097}; Box: {1.32, 0.16, 0.18}; Bevel: {radius: 0.02} }
+  sill : townv2_BeamH { Position: {0, -0.6, 0.132}; Box: {1.26, 0.1, 0.24}; Bevel: {radius: 0.02} }
+  bar_v : townv2_Joinery { Position: {0, 0, 0.046}; Box: {0.05, 1.1, 0.03} }
+  bar_h : townv2_Joinery { Position: {0, 0.176, 0.056}; Box: {0.92, 0.05, 0.03} }
+  shut_l : townv2_Shutter_wood {
+    Position: {-0.834, 0, 0.11}
+    Rotation: {0, 0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_wood { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_wood { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  shut_r : townv2_Shutter_wood {
+    Position: {0.834, 0, 0.11}
+    Rotation: {0, -0.3, 0}
+    Box: {0.51, 1.16, 0.05}
+    Bevel: {radius: 0.012}
+    bt : townv2_Shutter_wood { Position: {0, 0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+    bb : townv2_Shutter_wood { Position: {0, -0.33, 0.035}; Box: {0.45, 0.09, 0.02} }
+  }
+
+  fbox : townv2_Planter { Position: {0, -0.553, 0.05} }
+}

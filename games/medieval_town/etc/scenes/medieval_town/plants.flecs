@@ -17,6 +17,7 @@ vegetation {
     Rgb: {255, 255, 255}
     PbrTextures: {albedo: bark_grey, normal: bark_n}
   }
+
   prefab BarkDark : vegetation.Bark { Rgb: {150, 128, 116} }
 
   prefab LeavesHazel : vegetation.Foliage { Rgb: {104, 158, 50} }
@@ -81,13 +82,15 @@ vegetation {
     disc_src { nodes.Shape: {entity: Disc} }
     disc { nodes.Transform: {input: disc_src, scale: {width * 0.14, 1, width * 0.14}} }
     roots { nodes.PointsOnMesh: {mesh: disc, count: stems, vertical: true, seed: s} }
-    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: spread, scale_min: 0.6, scale_max: 1, seed: s + 1} }
+    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: spread, scale_min: 0.6, scale_max: 1,
+      seed: s + 1} }
     stems_c {
       nodes.Stem: {
         points: splayed, length: height * 0.78, segments: 6, radius: 0.014 + height * 0.012,
         taper: 0.7, noise: 0.7, noise_frequency: 1.4, seed: s + 2
       }
     }
+
     twigs_c {
       nodes.Branches: {
         curves: stems_c, count: branches, start: 0.12, end: 0.95, distribution: Spiral,
@@ -97,15 +100,19 @@ vegetation {
         roll_variation: 0.9, length_variation: 0.4, seed: s + 3
       }
     }
+
     bark_mesh { nodes.Tube: {curves: twigs_c, sides: 5, v_scale: 0.6, thin: 0.5, rings: 0.6} }
 
     clump_src { nodes.Shape: {entity: ClumpSphere} }
-    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.1, frequency: 1.9, octaves: 2, seed: s + 5} }
+    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.1, frequency: 1.9, octaves: 2,
+      seed: s + 5} }
     clump_soft { nodes.Normals: {mesh: clump_lumpy} }
-    clump_full { nodes.Transform: {input: clump_soft, position: {0, 0.32, 0}, scale: {1, 1, squash}} }
+    clump_full { nodes.Transform: {input: clump_soft, position: {0, 0.32, 0},
+      scale: {1, 1, squash}} }
     clump_far_src { nodes.Shape: {entity: ClumpCoarse} }
     clump_far_soft { nodes.Normals: {mesh: clump_far_src} }
-    clump_far { nodes.Transform: {input: clump_far_soft, position: {0, 0.32, 0}, scale: {1.05, 1.05, squash}} }
+    clump_far { nodes.Transform: {input: clump_far_soft, position: {0, 0.32, 0},
+      scale: {1.05, 1.05, squash}} }
     clump { nodes.Detail: {levels: [clump_full, clump_far]} }
     clump_points {
       nodes.Leaves: {
@@ -114,6 +121,7 @@ vegetation {
         size_variation: 0.45, seed: s + 9
       }
     }
+
     clump_cards { nodes.Cards: {points: clump_points, mesh: clump, flutter: 0.25} }
     crowned { nodes.Crown: {mesh: clump_cards, shape: Density, normals: 0.55, occlusion: 0.65} }
 
@@ -121,7 +129,8 @@ vegetation {
       (IsA, $bark_material)
       Position: {0, 0, 0}
       Graph: {output: bark_mesh, levels: 2}
-      WindSway: {bend: 0.006, height: height, base: 0, pivots: true, branch: 0.05, branch_frequency: 0.6}
+      WindSway: {bend: 0.006, height: height, base: 0, pivots: true, branch: 0.05,
+        branch_frequency: 0.6}
     }
 
     foliage {
@@ -136,8 +145,10 @@ vegetation {
 
     if flower_material != 0 {
       flower_src { nodes.Shape: {entity: HeadSphere} }
-      flower_points { nodes.PointsOnMesh: {mesh: clump_cards, count: flowers, min_spacing: 0.12, seed: s + 11} }
-      flower_sized { nodes.Jitter: {points: flower_points, scale_min: flower_size * 0.7, scale_max: flower_size * 1.3, seed: s + 12} }
+      flower_points { nodes.PointsOnMesh: {mesh: clump_cards, count: flowers, min_spacing: 0.12,
+        seed: s + 11} }
+      flower_sized { nodes.Jitter: {points: flower_points, scale_min: flower_size * 0.7,
+        scale_max: flower_size * 1.3, seed: s + 12} }
       flower_mesh { nodes.InstanceOnPoints: {points: flower_sized, instance: flower_src} }
 
       flowers_shape {
@@ -161,15 +172,18 @@ vegetation {
     disc_src { nodes.Shape: {entity: Disc} }
     disc { nodes.Transform: {input: disc_src, scale: {width * 0.12, 1, width * 0.12}} }
     roots { nodes.PointsOnMesh: {mesh: disc, count: canes, vertical: true, seed: s} }
-    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: 0.9, scale_min: 0.7, scale_max: 1, seed: s + 1} }
+    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: 0.9, scale_min: 0.7, scale_max: 1,
+      seed: s + 1} }
     canes_c {
       nodes.Stem: {
         points: splayed, length: width * 0.6, segments: 8, radius: 0.012, taper: 0.6,
         noise: 0.5, noise_frequency: 1.2, gravitropism: -2.6, seed: s + 2
       }
     }
+
     clump_src { nodes.Shape: {entity: ClumpCoarse} }
-    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.12, frequency: 2.2, octaves: 1, seed: s + 5} }
+    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.12, frequency: 2.2, octaves: 1,
+      seed: s + 5} }
     clump_soft { nodes.Normals: {mesh: clump_lumpy} }
     clump { nodes.Transform: {input: clump_soft, position: {0, 0.25, 0}, scale: {1, 0.8, 0.75}} }
     clump_points {
@@ -179,12 +193,15 @@ vegetation {
         size_variation: 0.4, seed: s + 9
       }
     }
+
     clump_cards { nodes.Cards: {points: clump_points, mesh: clump, flutter: 0.2} }
     crowned { nodes.Crown: {mesh: clump_cards, shape: Density, normals: 0.5, occlusion: 0.6} }
 
     berry_src { nodes.Shape: {entity: FruitSphere} }
-    berry_points { nodes.PointsOnMesh: {mesh: clump_cards, count: berries, min_spacing: 0.1, seed: s + 11} }
-    berry_sized { nodes.Jitter: {points: berry_points, scale_min: 0.05, scale_max: 0.07, seed: s + 12} }
+    berry_points { nodes.PointsOnMesh: {mesh: clump_cards, count: berries, min_spacing: 0.1,
+      seed: s + 11} }
+    berry_sized { nodes.Jitter: {points: berry_points, scale_min: 0.05, scale_max: 0.07,
+      seed: s + 12} }
     berry_mesh { nodes.InstanceOnPoints: {points: berry_sized, instance: berry_src} }
 
     foliage {
@@ -213,13 +230,15 @@ vegetation {
     disc_src { nodes.Shape: {entity: Disc} }
     disc { nodes.Transform: {input: disc_src, scale: {0.05, 1, 0.05}} }
     roots { nodes.PointsOnMesh: {mesh: disc, count: fronds, vertical: true, seed: s} }
-    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: 0.8, scale_min: 0.8, scale_max: 1, seed: s + 1} }
+    splayed { nodes.Jitter: {points: roots, spin: 3.14, tilt: 0.8, scale_min: 0.8, scale_max: 1,
+      seed: s + 1} }
     fronds_c {
       nodes.Stem: {
         points: splayed, length: size, segments: 6, radius: 0.008, taper: 0.8,
         noise: 0.08, noise_frequency: 1.5, gravitropism: -1.8, seed: s + 2
       }
     }
+
     rachis { nodes.Tube: {curves: fronds_c, sides: 3, lod_sides: -1} }
     pinna_points {
       nodes.Leaves: {
@@ -228,14 +247,17 @@ vegetation {
         tilt: 0.04, bank: 0.04, size: width * 1.35, size_tip: 0.2, size_variation: 0.06, seed: s + 3
       }
     }
-    pinnae { nodes.Cards: {points: pinna_points, shape: Bent, width: 0.36, bend: 0.2, segments: 2, flutter: 0.25} }
+
+    pinnae { nodes.Cards: {points: pinna_points, shape: Bent, width: 0.36, bend: 0.2, segments: 2,
+      flutter: 0.25} }
     fern_mesh { nodes.Merge: {inputs: [rachis, pinnae]} }
 
     fronds_shape {
       (IsA, $leaf_material)
       Position: {0, 0, 0}
       Graph: {output: fern_mesh, levels: 2}
-      WindSway: {bend: 0.01, height: size, base: 0, pivots: true, branch: 0.1, branch_frequency: 0.8}
+      WindSway: {bend: 0.01, height: size, base: 0, pivots: true, branch: 0.1,
+        branch_frequency: 0.8}
     }
   }
 
@@ -254,6 +276,7 @@ vegetation {
         noise_frequency: 0.5, twist: 0.3, seed: s
       }
     }
+
     limbs_c {
       nodes.Branches: {
         curves: trunk, count: stubs, start: 0.25, end: 0.85, distribution: Alternate,
@@ -261,7 +284,9 @@ vegetation {
         roll_variation: 1.2, length_variation: 0.5, seed: s + 1
       }
     }
-    bark_mesh { nodes.Tube: {curves: limbs_c, sides: 10, v_scale: 0.5, square_uv: true, caps: true} }
+
+    bark_mesh { nodes.Tube: {curves: limbs_c, sides: 10, v_scale: 0.5, square_uv: true,
+      caps: true} }
 
     bark {
       (IsA, LogBark)
@@ -282,6 +307,7 @@ vegetation {
         length: height, segments: 3, radius: radius, taper: 0.1, noise: 0.1, seed: s
       }
     }
+
     bark_mesh {
       nodes.Tube: {
         curves: trunk, sides: 11, v_scale: 0.5, square_uv: true, caps: true, flutes: 5,
@@ -307,12 +333,17 @@ vegetation {
     const s = seed * 16
 
     core_src { nodes.Shape: {entity: CoreSphere} }
-    core { nodes.Transform: {input: core_src, position: {0, height * 0.4, 0}, scale: {length * 0.5, height * 0.45, depth * 0.38}} }
-    core_lumpy { nodes.Displace: {mesh: core, amount: height * 0.3, frequency: 0.7, octaves: 2, seed: s} }
-    clump_points { nodes.PointsOnMesh: {mesh: core_lumpy, count: length * 5, min_spacing: 0.42, seed: s + 1} }
-    clump_sized { nodes.Jitter: {points: clump_points, spin: 3.14, tilt: 0.5, scale_min: height * 0.42, scale_max: height * 0.8, seed: s + 2} }
+    core { nodes.Transform: {input: core_src, position: {0, height * 0.4, 0},
+      scale: {length * 0.5, height * 0.45, depth * 0.38}} }
+    core_lumpy { nodes.Displace: {mesh: core, amount: height * 0.3, frequency: 0.7, octaves: 2,
+      seed: s} }
+    clump_points { nodes.PointsOnMesh: {mesh: core_lumpy, count: length * 5, min_spacing: 0.42,
+      seed: s + 1} }
+    clump_sized { nodes.Jitter: {points: clump_points, spin: 3.14, tilt: 0.5,
+      scale_min: height * 0.42, scale_max: height * 0.8, seed: s + 2} }
     clump_src { nodes.Shape: {entity: ClumpSphere} }
-    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.1, frequency: 1.9, octaves: 2, seed: s + 3} }
+    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.1, frequency: 1.9, octaves: 2,
+      seed: s + 3} }
     clump_soft { nodes.Normals: {mesh: clump_lumpy} }
     clump { nodes.Transform: {input: clump_soft, scale: {1, 0.8, 1}} }
     clump_cards { nodes.Cards: {points: clump_sized, mesh: clump, flutter: 0.15} }
@@ -348,6 +379,7 @@ vegetation {
         noise: 0.18, noise_frequency: 0.4, twist: 0.6, seed: s
       }
     }
+
     limbs_c {
       nodes.Branches: {
         curves: trunk, count: 8, start: 0.45, end: 1, distribution: Spiral,
@@ -357,6 +389,7 @@ vegetation {
         roll_variation: 0.4, length_variation: 0.2, seed: s + 1
       }
     }
+
     shoots_c {
       nodes.Branches: {
         curves: limbs_c, count: 8, start: 0.2, end: 1, distribution: Alternate,
@@ -365,13 +398,16 @@ vegetation {
         seed: s + 2
       }
     }
+
     shaped {
       nodes.Prune: {
         curves: shoots_c, shape: Ellipsoid, center: {0, crown_bottom + crown_h, 0},
         size: {crown_r, crown_h * 1.1, crown_r}, level: 1, shorten: true, lod_drop: -1
       }
     }
-    piped { nodes.PipeModel: {curves: shaped, exponent: 2.6, tip_length: 0.5, min_radius: 0.025, lod_drop: 0.06} }
+
+    piped { nodes.PipeModel: {curves: shaped, exponent: 2.6, tip_length: 0.5, min_radius: 0.025,
+      lod_drop: 0.06} }
     bark_mesh {
       nodes.Tube: {
         curves: piped, sides: 10, v_scale: 0.4, square_uv: true, thin: 0.3, rings: 0.75,
@@ -380,12 +416,15 @@ vegetation {
     }
 
     clump_src { nodes.Shape: {entity: ClumpSphere} }
-    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.06, frequency: 1.6, octaves: 1, seed: s + 5} }
+    clump_lumpy { nodes.Displace: {mesh: clump_src, amount: 0.06, frequency: 1.6, octaves: 1,
+      seed: s + 5} }
     clump_soft { nodes.Normals: {mesh: clump_lumpy} }
-    clump_full { nodes.Transform: {input: clump_soft, position: {0, 0.5, 0}, scale: {0.42, 1.5, 0.36}} }
+    clump_full { nodes.Transform: {input: clump_soft, position: {0, 0.5, 0},
+      scale: {0.42, 1.5, 0.36}} }
     clump_far_src { nodes.Shape: {entity: ClumpCoarse} }
     clump_far_soft { nodes.Normals: {mesh: clump_far_src} }
-    clump_far { nodes.Transform: {input: clump_far_soft, position: {0, 0.5, 0}, scale: {0.46, 1.55, 0.4}} }
+    clump_far { nodes.Transform: {input: clump_far_soft, position: {0, 0.5, 0},
+      scale: {0.46, 1.55, 0.4}} }
     clump { nodes.Detail: {levels: [clump_full, clump_far]} }
     clump_points {
       nodes.Leaves: {
@@ -394,6 +433,7 @@ vegetation {
         size_variation: 0.25, seed: s + 9
       }
     }
+
     clump_cards { nodes.Cards: {points: clump_points, mesh: clump, flutter: 0.4} }
     crowned { nodes.Crown: {mesh: clump_cards, shape: Ellipsoid, normals: 0.5, occlusion: 0.6} }
 
@@ -401,7 +441,8 @@ vegetation {
       (IsA, BarkGrey)
       Position: {0, 0, 0}
       Graph: {output: bark_mesh, levels: 3}
-      WindSway: {bend: height * 0.0028, height: height, base: 0, pivots: true, branch: 0.06, branch_frequency: 0.4}
+      WindSway: {bend: height * 0.0028, height: height, base: 0, pivots: true, branch: 0.06,
+        branch_frequency: 0.4}
     }
 
     foliage {
@@ -503,48 +544,116 @@ vegetation {
   }
 }
 
-prefab flora_HazelA { vegetation.Shrub shrub(seed: 101, height: 2.4, width: 2.6, stems: 7, spread: 0.35, branches: 4, clumps: 3, clump_size: 0.8) { Position: {0, 0, 0} } }
-prefab flora_HazelB { vegetation.Shrub shrub(seed: 102, height: 1.8, width: 2.2, stems: 5, spread: 0.5, branches: 4, clumps: 3, clump_size: 0.7) { Position: {0, 0, 0} } }
-prefab flora_Hawthorn { vegetation.Shrub shrub(seed: 103, height: 2.0, width: 2.4, stems: 4, spread: 0.6, branches: 5, branch_length: 0.6, clumps: 3, clump_size: 0.65, squash: 0.7, leaf_material: LeavesHawthorn, flower_material: Blossom, flowers: 160, flower_size: 0.1) { Position: {0, 0, 0} } }
-prefab flora_Elder { vegetation.Shrub shrub(seed: 104, height: 2.6, width: 2.8, stems: 5, spread: 0.55, branches: 4, branch_length: 0.55, clumps: 3, clump_size: 0.75, droop: 0.15, leaf_material: LeavesElder, flower_material: Elderflower, flowers: 45, flower_size: 0.22) { Position: {0, 0, 0} } }
-prefab flora_Blackthorn { vegetation.Shrub shrub(seed: 105, height: 1.4, width: 2.0, stems: 6, spread: 0.7, branches: 5, branch_length: 0.55, clumps: 3, clump_size: 0.5, squash: 0.7, leaf_material: LeavesDark, flower_material: Berries, flowers: 90, flower_size: 0.07) { Position: {0, 0, 0} } }
-prefab flora_Broom { vegetation.Shrub shrub(seed: 106, height: 1.3, width: 1.6, stems: 8, spread: 0.4, branches: 3, branch_length: 0.4, clumps: 4, clump_size: 0.42, squash: 0.65, leaf_material: LeavesBramble, flower_material: Gorse, flowers: 90, flower_size: 0.09) { Position: {0, 0, 0} } }
-prefab flora_Bramble { vegetation.Bramble bush(seed: 107, height: 0.9, width: 2.6) { Position: {0, 0, 0} } }
-prefab flora_BrambleLow { box.render.DrawRange: {far_: 80, fade: 8}; vegetation.Bramble bush(seed: 108, height: 0.7, width: 1.9, canes: 7, berries: 14) { Position: {0, 0, 0} } }
+prefab flora_HazelA { vegetation.Shrub shrub(seed: 101, height: 2.4, width: 2.6, stems: 7,
+  spread: 0.35, branches: 4, clumps: 3, clump_size: 0.8) { Position: {0, 0, 0} } }
+prefab flora_HazelB { vegetation.Shrub shrub(seed: 102, height: 1.8, width: 2.2, stems: 5,
+  spread: 0.5, branches: 4, clumps: 3, clump_size: 0.7) { Position: {0, 0, 0} } }
+prefab flora_Hawthorn { vegetation.Shrub shrub(seed: 103, height: 2.0, width: 2.4, stems: 4,
+  spread: 0.6, branches: 5, branch_length: 0.6, clumps: 3, clump_size: 0.65, squash: 0.7,
+  leaf_material: LeavesHawthorn, flower_material: Blossom, flowers: 160,
+  flower_size: 0.1) { Position: {0, 0, 0} } }
+prefab flora_Elder { vegetation.Shrub shrub(seed: 104, height: 2.6, width: 2.8, stems: 5,
+  spread: 0.55, branches: 4, branch_length: 0.55, clumps: 3, clump_size: 0.75, droop: 0.15,
+  leaf_material: LeavesElder, flower_material: Elderflower, flowers: 45,
+  flower_size: 0.22) { Position: {0, 0, 0} } }
+prefab flora_Blackthorn { vegetation.Shrub shrub(seed: 105, height: 1.4, width: 2.0, stems: 6,
+  spread: 0.7, branches: 5, branch_length: 0.55, clumps: 3, clump_size: 0.5, squash: 0.7,
+  leaf_material: LeavesDark, flower_material: Berries, flowers: 90,
+  flower_size: 0.07) { Position: {0, 0, 0} } }
+prefab flora_Broom { vegetation.Shrub shrub(seed: 106, height: 1.3, width: 1.6, stems: 8,
+  spread: 0.4, branches: 3, branch_length: 0.4, clumps: 4, clump_size: 0.42, squash: 0.65,
+  leaf_material: LeavesBramble, flower_material: Gorse, flowers: 90,
+  flower_size: 0.09) { Position: {0, 0, 0} } }
+prefab flora_Bramble { vegetation.Bramble bush(seed: 107, height: 0.9,
+  width: 2.6) { Position: {0, 0, 0} } }
+prefab flora_BrambleLow {
+  box.render.DrawRange: {far_: 80, fade: 8}
+  vegetation.Bramble bush(seed: 108, height: 0.7, width: 1.9, canes: 7,
+    berries: 14) { Position: {0, 0, 0} }
+}
 
-prefab flora_Fern { box.render.DrawRange: {far_: 70, fade: 8}; vegetation.Fern fern(seed: 111, size: 0.8, fronds: 10, width: 0.17) { Position: {0, 0, 0} } }
-prefab flora_FernSmall { box.render.DrawRange: {far_: 70, fade: 8}; vegetation.Fern fern(seed: 112, size: 0.55, fronds: 8, width: 0.13) { Position: {0, 0, 0} } }
-prefab flora_Bracken { box.render.DrawRange: {far_: 70, fade: 8}; vegetation.Fern fern(seed: 113, size: 1.1, fronds: 7, width: 0.2, leaf_material: LeavesBracken) { Position: {0, 0, 0} } }
+prefab flora_Fern {
+  box.render.DrawRange: {far_: 70, fade: 8}
+  vegetation.Fern fern(seed: 111, size: 0.8, fronds: 10, width: 0.17) { Position: {0, 0, 0} }
+}
 
-prefab flora_LogA { vegetation.Log log(seed: 121, length: 3.8, radius: 0.24) { Position: {0, 0, 0} } }
-prefab flora_LogB { vegetation.Log log(seed: 122, length: 2.6, radius: 0.18, stubs: 2) { Position: {0, 0, 0} } }
-prefab flora_Stump { vegetation.Stump stump(seed: 123, height: 0.45, radius: 0.32) { Position: {0, 0, 0} } }
+prefab flora_FernSmall {
+  box.render.DrawRange: {far_: 70, fade: 8}
+  vegetation.Fern fern(seed: 112, size: 0.55, fronds: 8, width: 0.13) { Position: {0, 0, 0} }
+}
 
-prefab flora_FlowersWhite { box.render.DrawRange: {far_: 50, fade: 6}; vegetation.Flowers patch(seed: 131, radius: 0.35, flowers: 12, petal_material: PetalsWhite) { Position: {0, 0, 0} } }
-prefab flora_FlowersYellow { box.render.DrawRange: {far_: 50, fade: 6}; vegetation.Flowers patch(seed: 132, radius: 0.3, flowers: 10, petal_material: PetalsYellow) { Position: {0, 0, 0} } }
-prefab flora_FlowersRed { box.render.DrawRange: {far_: 50, fade: 6}; vegetation.Flowers patch(seed: 133, radius: 0.3, flowers: 9, petal_material: PetalsRed) { Position: {0, 0, 0} } }
-prefab flora_FlowersBlue { box.render.DrawRange: {far_: 50, fade: 6}; vegetation.Flowers patch(seed: 134, radius: 0.3, flowers: 10, height: 0.35, petal_material: PetalsBlue) { Position: {0, 0, 0} } }
-prefab flora_Tussock { box.render.DrawRange: {far_: 50, fade: 6}; vegetation.Grass tuft(seed: 135, height: 0.7, radius: 0.22, blades: 34) { Position: {0, 0, 0} } }
+prefab flora_Bracken {
+  box.render.DrawRange: {far_: 70, fade: 8}
+  vegetation.Fern fern(seed: 113, size: 1.1, fronds: 7, width: 0.2,
+    leaf_material: LeavesBracken) { Position: {0, 0, 0} }
+}
+
+prefab flora_LogA { vegetation.Log log(seed: 121, length: 3.8,
+  radius: 0.24) { Position: {0, 0, 0} } }
+prefab flora_LogB { vegetation.Log log(seed: 122, length: 2.6, radius: 0.18,
+  stubs: 2) { Position: {0, 0, 0} } }
+prefab flora_Stump { vegetation.Stump stump(seed: 123, height: 0.45,
+  radius: 0.32) { Position: {0, 0, 0} } }
+
+prefab flora_FlowersWhite {
+  box.render.DrawRange: {far_: 50, fade: 6}
+  vegetation.Flowers patch(seed: 131, radius: 0.35, flowers: 12,
+    petal_material: PetalsWhite) { Position: {0, 0, 0} }
+}
+
+prefab flora_FlowersYellow {
+  box.render.DrawRange: {far_: 50, fade: 6}
+  vegetation.Flowers patch(seed: 132, radius: 0.3, flowers: 10,
+    petal_material: PetalsYellow) { Position: {0, 0, 0} }
+}
+
+prefab flora_FlowersRed {
+  box.render.DrawRange: {far_: 50, fade: 6}
+  vegetation.Flowers patch(seed: 133, radius: 0.3, flowers: 9,
+    petal_material: PetalsRed) { Position: {0, 0, 0} }
+}
+
+prefab flora_FlowersBlue {
+  box.render.DrawRange: {far_: 50, fade: 6}
+  vegetation.Flowers patch(seed: 134, radius: 0.3, flowers: 10, height: 0.35,
+    petal_material: PetalsBlue) { Position: {0, 0, 0} }
+}
+
+prefab flora_Tussock {
+  box.render.DrawRange: {far_: 50, fade: 6}
+  vegetation.Grass tuft(seed: 135, height: 0.7, radius: 0.22, blades: 34) { Position: {0, 0, 0} }
+}
 
 prefab flora_WillowA { vegetation.Willow tree(seed: 141, height: 7.5) { Position: {0, 0, 0} } }
-prefab flora_WillowB { vegetation.Willow tree(seed: 142, height: 6.2, crown: 1.1) { Position: {0, 0, 0} } }
+prefab flora_WillowB { vegetation.Willow tree(seed: 142, height: 6.2,
+  crown: 1.1) { Position: {0, 0, 0} } }
 prefab flora_Poplar { vegetation.Poplar tree(seed: 143, height: 14) { Position: {0, 0, 0} } }
 prefab flora_AshA { vegetation.Ash tree(seed: 144, height: 10.5) { Position: {0, 0, 0} } }
-prefab flora_AshB { vegetation.Ash tree(seed: 145, height: 8.5, crown: 1.1, leaf_material: LeavesMaple) { Position: {0, 0, 0} } }
+prefab flora_AshB { vegetation.Ash tree(seed: 145, height: 8.5, crown: 1.1,
+  leaf_material: LeavesMaple) { Position: {0, 0, 0} } }
 prefab flora_Beech { vegetation.Beech tree(seed: 146, height: 9.5) { Position: {0, 0, 0} } }
-prefab flora_CopperBeech { vegetation.Beech tree(seed: 147, height: 8.5, leaf_material: LeavesCopper) { Position: {0, 0, 0} } }
-prefab flora_Turning { vegetation.Ash tree(seed: 148, height: 7.5, crown: 1.05, leaf_material: LeavesTurning) { Position: {0, 0, 0} } }
+prefab flora_CopperBeech { vegetation.Beech tree(seed: 147, height: 8.5,
+  leaf_material: LeavesCopper) { Position: {0, 0, 0} } }
+prefab flora_Turning { vegetation.Ash tree(seed: 148, height: 7.5, crown: 1.05,
+  leaf_material: LeavesTurning) { Position: {0, 0, 0} } }
 prefab flora_ThornA { vegetation.Thorn tree(seed: 149, height: 4.4) { Position: {0, 0, 0} } }
-prefab flora_ThornB { vegetation.Thorn tree(seed: 150, height: 3.6, crown: 1.1, blossom: 40) { Position: {0, 0, 0} } }
+prefab flora_ThornB { vegetation.Thorn tree(seed: 150, height: 3.6, crown: 1.1,
+  blossom: 40) { Position: {0, 0, 0} } }
 prefab flora_PineA { vegetation.Pine tree(seed: 151, height: 11) { Position: {0, 0, 0} } }
 prefab flora_PineB { vegetation.Pine tree(seed: 152, height: 9) { Position: {0, 0, 0} } }
 prefab flora_Spruce { vegetation.Spruce tree(seed: 153, height: 10) { Position: {0, 0, 0} } }
 prefab flora_PearA { vegetation.Pear tree(seed: 154, height: 5.8) { Position: {0, 0, 0} } }
-prefab flora_PearB { vegetation.Pear tree(seed: 155, height: 5.0, crown: 1.1, fruits: 18) { Position: {0, 0, 0} } }
+prefab flora_PearB { vegetation.Pear tree(seed: 155, height: 5.0, crown: 1.1,
+  fruits: 18) { Position: {0, 0, 0} } }
 prefab flora_CherryA { vegetation.Cherry tree(seed: 156, height: 5.2) { Position: {0, 0, 0} } }
-prefab flora_CherryB { vegetation.Cherry tree(seed: 157, height: 4.4, crown: 1.1, fruits: 40) { Position: {0, 0, 0} } }
+prefab flora_CherryB { vegetation.Cherry tree(seed: 157, height: 4.4, crown: 1.1,
+  fruits: 40) { Position: {0, 0, 0} } }
 
-prefab flora_HedgeA { vegetation.WildHedge hedge(seed: 161, length: 6, height: 1.5) { Position: {0, 0, 0} } }
-prefab flora_HedgeB { vegetation.WildHedge hedge(seed: 162, length: 6, height: 1.2, leaf_material: LeavesHazel) { Position: {0, 0, 0} } }
-prefab flora_HedgeC { vegetation.WildHedge hedge(seed: 163, length: 4, height: 1.7, depth: 1.3, leaf_material: LeavesElder) { Position: {0, 0, 0} } }
-prefab flora_HedgeD { vegetation.WildHedge hedge(seed: 164, length: 4, height: 1.1, leaf_material: LeavesDark) { Position: {0, 0, 0} } }
+prefab flora_HedgeA { vegetation.WildHedge hedge(seed: 161, length: 6,
+  height: 1.5) { Position: {0, 0, 0} } }
+prefab flora_HedgeB { vegetation.WildHedge hedge(seed: 162, length: 6, height: 1.2,
+  leaf_material: LeavesHazel) { Position: {0, 0, 0} } }
+prefab flora_HedgeC { vegetation.WildHedge hedge(seed: 163, length: 4, height: 1.7, depth: 1.3,
+  leaf_material: LeavesElder) { Position: {0, 0, 0} } }
+prefab flora_HedgeD { vegetation.WildHedge hedge(seed: 164, length: 4, height: 1.1,
+  leaf_material: LeavesDark) { Position: {0, 0, 0} } }

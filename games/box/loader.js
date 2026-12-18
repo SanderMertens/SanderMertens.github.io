@@ -1,7 +1,7 @@
 (function () {
-  var VERSION = '24445272e510';
+  var VERSION = 'e7f3d22bfc78';
   var ENGINE = 'boxweb';
-  var WASM_SIZE = 16226164;
+  var WASM_SIZE = 16831865;
   var script = document.currentScript;
   var base = script.src.substring(0, script.src.lastIndexOf('/') + 1);
   var game = window.BOX_GAME;

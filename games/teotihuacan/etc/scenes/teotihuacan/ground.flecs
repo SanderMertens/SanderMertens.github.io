@@ -2,6 +2,7 @@ using flecs.script
 using flecs.script.math
 using box.material
 using box.texture
+using box.terrain
 using state
 
 state {
@@ -21,11 +22,13 @@ assets {
 
     warp_n { nodes.Noise: {channels: 3, frequency: 5, octaves: 2, seed: seed} }
     warp { nodes.Warp: {offset: warp_n, amount_value: 0.05} }
-    tufts { nodes.Noise: {coords: warp, frequency: 48, octaves: 3, fractal: NoiseBillow, seed: seed + 1} }
+    tufts { nodes.Noise: {coords: warp, frequency: 48, octaves: 3, fractal: NoiseBillow,
+      seed: seed + 1} }
     blades { nodes.Noise: {coords: warp, frequency: 320, octaves: 2, seed: seed + 2} }
     patch { nodes.Noise: {frequency: 6, octaves: 3, seed: seed + 3} }
     height { nodes.Mix: {a: tufts, b: blades, factor_value: {0.45, 0, 0, 0}} }
-    soil { nodes.Smoothstep: {input: height, edge0_value: {0.34, 0, 0, 0}, edge1_value: {0.2, 0, 0, 0}} }
+    soil { nodes.Smoothstep: {input: height, edge0_value: {0.34, 0, 0, 0},
+      edge1_value: {0.2, 0, 0, 0}} }
 
     if map == MAP_ALBEDO {
       tone {
@@ -42,7 +45,8 @@ assets {
       }
 
       straw {
-        nodes.Ramp: {input: patch, keys: [{0.35, {230, 245, 225}}, {0.55, {255, 255, 255}}, {0.75, {255, 232, 178}}]}
+        nodes.Ramp: {input: patch,
+          keys: [{0.35, {230, 245, 225}}, {0.55, {255, 255, 255}}, {0.75, {255, 232, 178}}]}
       }
 
       dried { nodes.Multiply: {a: tone, b: straw} }
@@ -54,7 +58,8 @@ assets {
     } else if map == MAP_HEIGHT {
       Graph: {output: height, width: GROUND_RES, format: GraphSingle}
     } else {
-      occlusion { nodes.Remap: {input: height, from_min: 0.15, from_max: 0.6, to_min: 0.55, to_max: 1, clamp: true} }
+      occlusion { nodes.Remap: {input: height, from_min: 0.15, from_max: 0.6, to_min: 0.55,
+        to_max: 1, clamp: true} }
       orm { nodes.Combine: {r: occlusion, g_value: 0.92, b_value: 0, a_value: 1} }
       Graph: {output: orm, width: GROUND_RES}
     }
@@ -99,7 +104,8 @@ assets {
       stone_color {
         nodes.Ramp: {
           input: stone_t,
-          keys: [{0, {92, 78, 72}}, {0.4, {124, 108, 98}}, {0.7, {104, 84, 76}}, {1, {138, 124, 110}}]
+          keys: [{0, {92, 78, 72}}, {0.4, {124, 108, 98}}, {0.7, {104, 84, 76}},
+            {1, {138, 124, 110}}]
         }
       }
 
@@ -111,8 +117,10 @@ assets {
     } else if map == MAP_HEIGHT {
       Graph: {output: height, width: GROUND_RES, format: GraphSingle}
     } else {
-      rough { nodes.Remap: {input: stones, from_min: 0, from_max: 1, to_min: 0.94, to_max: 0.7, clamp: true} }
-      occlusion { nodes.Remap: {input: height, from_min: 0, from_max: 0.5, to_min: 0.7, to_max: 1, clamp: true} }
+      rough { nodes.Remap: {input: stones, from_min: 0, from_max: 1, to_min: 0.94, to_max: 0.7,
+        clamp: true} }
+      occlusion { nodes.Remap: {input: height, from_min: 0, from_max: 0.5, to_min: 0.7, to_max: 1,
+        clamp: true} }
       orm { nodes.Combine: {r: occlusion, g: rough, b_value: 0, a_value: 1} }
       Graph: {output: orm, width: GROUND_RES, format: GraphLinear}
     }
@@ -136,23 +144,35 @@ assets {
   TeoEarthMap teo_rock_orm(map: MAP_ORM, seed: 130, rock: 1)
 
   teo_scrub {
-    PbrTextures: {albedo: teo_scrub_albedo, normal: teo_scrub_normal, orm: teo_scrub_orm}
-    texture.Transform: {scale_x: 32, scale_y: 32}
+    PbrTextures: {
+      albedo: teo_scrub_albedo, normal: teo_scrub_normal, orm: teo_scrub_orm,
+      height: teo_scrub_height
+    }
+    TerrainMaterial: {size: GROUND_MAP_SIZE / 32, sharpness: 6, variation: {macro: 0.4}}
   }
 
   teo_field {
-    PbrTextures: {albedo: teo_field_albedo, normal: teo_field_normal, orm: teo_field_orm}
-    texture.Transform: {scale_x: 40, scale_y: 40}
+    PbrTextures: {
+      albedo: teo_field_albedo, normal: teo_field_normal, orm: teo_field_orm,
+      height: teo_field_height
+    }
+    TerrainMaterial: {size: GROUND_MAP_SIZE / 40, sharpness: 6, variation: {macro: 0.4}}
   }
 
   teo_earth {
-    PbrTextures: {albedo: teo_earth_albedo, normal: teo_earth_normal, orm: teo_earth_orm}
-    texture.Transform: {scale_x: 48, scale_y: 48}
+    PbrTextures: {
+      albedo: teo_earth_albedo, normal: teo_earth_normal, orm: teo_earth_orm,
+      height: teo_earth_height
+    }
+    TerrainMaterial: {size: GROUND_MAP_SIZE / 48, sharpness: 6, variation: {macro: 0.4}}
   }
 
   teo_rock {
-    PbrTextures: {albedo: teo_rock_albedo, normal: teo_rock_normal, orm: teo_rock_orm}
-    texture.Transform: {scale_x: 20, scale_y: 20}
+    PbrTextures: {
+      albedo: teo_rock_albedo, normal: teo_rock_normal, orm: teo_rock_orm, height: teo_rock_height
+    }
+    TerrainMaterial: {size: GROUND_MAP_SIZE / 20, sharpness: 6, triplanar: true,
+      variation: {macro: 0.4}}
   }
 
   teo_clouds {

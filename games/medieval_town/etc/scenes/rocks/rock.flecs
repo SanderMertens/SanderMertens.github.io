@@ -6,10 +6,11 @@ using box.material
 using box.mesh
 using rocks
 
-// The Rock template: one rock as one MeshGraph shape. An icosphere is stretched to the
-// proportions of the rock, displaced by broad lumps and finer fractal noise, layered into strata,
-// split along joint planes (Cut) and cut flat underneath so it sits on the ground, then shaded
-// with hard edges where the faces meet at an angle.
+// The Rock template: one rock as one MeshGraph shape.
+
+// An icosphere is stretched to the proportions of the rock, displaced by broad lumps and finer
+// fractal noise, layered into strata, split along joint planes (Cut) and cut flat underneath so it
+// sits on the ground, then shaded with hard edges where the faces meet at an angle.
 rocks {
   // The spheres the rocks are made of, sources of the mesh graphs; prefabs do not draw
   prefab RockSphere { IcoSphere: {radius: 1, segments: 5, smooth: true} }
@@ -63,7 +64,8 @@ rocks {
 
     sphere { nodes.Shape: {entity: RockSphere} }
     shaped { nodes.Transform: {input: sphere, scale: {sx, sy, sz}} }
-    lumps { nodes.Displace: {mesh: shaped, amount: strength * 0.65, frequency: 0.8, octaves: 3, seed: seed} }
+    lumps { nodes.Displace: {mesh: shaped, amount: strength * 0.65, frequency: 0.8, octaves: 3,
+      seed: seed} }
     detail {
       nodes.Displace: {
         mesh: lumps,
@@ -73,6 +75,7 @@ rocks {
         seed: seed + 101
       }
     }
+
     layered {
       nodes.Strata: {
         mesh: detail,
@@ -83,20 +86,29 @@ rocks {
         seed: seed + 202
       }
     }
-    joint0 { nodes.Cut: {mesh: layered, position: {cos(a0) * d0, 0, sin(a0) * d0}, normal: {cos(a0), t0, sin(a0)}, relief: relief, frequency: 3, seed: seed + 1} }
-    joint1 { nodes.Cut: {mesh: joint0, position: {cos(a1) * d1, 0, sin(a1) * d1}, normal: {cos(a1), t1, sin(a1)}, relief: relief, frequency: 3, seed: seed + 2} }
-    joint2 { nodes.Cut: {mesh: joint1, position: {cos(a2) * d2, 0, sin(a2) * d2}, normal: {cos(a2), t2, sin(a2)}, relief: relief, frequency: 3, seed: seed + 3} }
-    joint3 { nodes.Cut: {mesh: joint2, position: {cos(a3) * d3, 0, sin(a3) * d3}, normal: {cos(a3), t3, sin(a3)}, relief: relief, frequency: 3, seed: seed + 4} }
-    topped { nodes.Cut: {mesh: joint3, position: {0, top, 0}, normal: {lean * 0.2, 1, 0}, relief: relief * 0.6, frequency: 2, seed: seed + 5} }
+
+    joint0 { nodes.Cut: {mesh: layered, position: {cos(a0) * d0, 0, sin(a0) * d0},
+      normal: {cos(a0), t0, sin(a0)}, relief: relief, frequency: 3, seed: seed + 1} }
+    joint1 { nodes.Cut: {mesh: joint0, position: {cos(a1) * d1, 0, sin(a1) * d1},
+      normal: {cos(a1), t1, sin(a1)}, relief: relief, frequency: 3, seed: seed + 2} }
+    joint2 { nodes.Cut: {mesh: joint1, position: {cos(a2) * d2, 0, sin(a2) * d2},
+      normal: {cos(a2), t2, sin(a2)}, relief: relief, frequency: 3, seed: seed + 3} }
+    joint3 { nodes.Cut: {mesh: joint2, position: {cos(a3) * d3, 0, sin(a3) * d3},
+      normal: {cos(a3), t3, sin(a3)}, relief: relief, frequency: 3, seed: seed + 4} }
+    topped { nodes.Cut: {mesh: joint3, position: {0, top, 0}, normal: {lean * 0.2, 1, 0},
+      relief: relief * 0.6, frequency: 2, seed: seed + 5} }
     bedded { nodes.Cut: {mesh: topped, position: {0, 0 - bed, 0}, normal: {0, -1, 0}} }
     shaded { nodes.Normals: {mesh: bedded, angle: 0.55 + roundness * 0.5} }
-    placed { nodes.Transform: {input: shaded, position: {0, (bed - 0.04) * half, 0}, rotation: {0, yaw, 0}, scale: {half, half, half}} }
+    placed { nodes.Transform: {input: shaded, position: {0, (bed - 0.04) * half, 0},
+      rotation: {0, yaw, 0}, scale: {half, half, half}} }
     Graph: {output: placed}
 
     Rgb: {255, 255, 255}
+
     if stone == ROCK_SANDSTONE {
       PbrMaterial: {roughness: 0.95}
-      PbrTextures: {albedo: rock_sandstone_albedo, normal: rock_sandstone_normal, orm: rock_sandstone_orm}
+      PbrTextures: {albedo: rock_sandstone_albedo, normal: rock_sandstone_normal,
+        orm: rock_sandstone_orm}
       texture.Mapping: {mode: MappingObject, size: ROCK_MAP_SIZE * 1.6, blend: 0.4}
     } else if stone == ROCK_FOREST {
       PbrMaterial: {roughness: 0.9}
